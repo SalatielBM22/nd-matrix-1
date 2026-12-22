@@ -136,9 +136,9 @@ def compare(
     trials: int,
     stage: int,
     table_type: int,
-    csv_path: Path,
+    csv_path: Path | None,
 ) -> tuple[int, int]:  # pragma: no cover
-    tabs = ft.load_csv(csv_path)
+    tabs = ft.load_tables(csv_path)
     table = tabs[table_type]
     words_csv = wo_words(table_type)
     lines = listing(disasm, image, stage)
@@ -171,10 +171,10 @@ def model_py(stage: int, image_bytes: bytes, pre: dict[int, int]) -> dict[int, i
 
 
 def compare_model(
-    disasm: str, image: str, trials: int, stage: int, table_type: int, csv_path: Path
+    disasm: str, image: str, trials: int, stage: int, table_type: int, csv_path: Path | None
 ) -> tuple[int, int]:  # pragma: no cover
     """Equation model against the listing interpreter on random pokes: `(equal, total)` words."""
-    table = ft.load_csv(csv_path)[table_type]
+    table = ft.load_tables(csv_path)[table_type]
     words_csv = wo_words(table_type)
     lines = listing(disasm, image, stage)
     img = Path(image).read_bytes()
@@ -206,11 +206,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     ap.add_argument("--trials", type=int, default=10)
     ap.add_argument("--stage", type=lambda v: int(v, 0), default=0x124269)
     ap.add_argument("--type", type=int, default=49)
-    ap.add_argument(
-        "--tables",
-        type=Path,
-        default=Path(__file__).resolve().parents[1] / "docs/research/data/synth-fm-tables.csv",
-    )
+    ap.add_argument("--tables", type=Path, help="local capture file; default: the generator")
     ap.add_argument("--model", action="store_true", help="compare the equation model, no oracle")
     ns = ap.parse_args(argv)
     if ns.model:

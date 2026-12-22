@@ -133,7 +133,6 @@ impl SynthUi {
     pub fn alias_lit(&self, b: Btn) -> bool {
         let l = self.layer();
         match b {
-            Btn::On => self.solo,
             Btn::Mode => l.extern_on,
             Btn::PitchSmp => l.env_to_pitch,
             Btn::OscEnvelope => l.osc_vel,

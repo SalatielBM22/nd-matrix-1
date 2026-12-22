@@ -9,7 +9,7 @@ use crate::sound_bind::PianoLayer;
 use crate::tiers::ArmTier;
 use nord_arm::machine::system::Message;
 use nord_core::lle_io::PanelEvent;
-use nord_core::sinc::step_join::table_entry_for_key;
+use nord_core::sinc::step_join::standin_entry_for_key;
 
 /// Runs `inner`, calling [`bind_samples`] once before tick number `at` (0 = before the first).
 pub struct BindAtArm {
@@ -62,9 +62,9 @@ impl BindAtArm {
     }
 
     /// Writes the SY pitch entry `e` of slot 0 just before the GO of voice 0, from the last note on
-    /// (`table_entry_for_key`). ASSUMED stand-in: no ARM message, DSP store or DMA writes `e` in any
-    /// run (`docs/research/sy-pitch-entry-writer.md`), so this is the entry the model needs, not one
-    /// read from firmware.
+    /// (`standin_entry_for_key`). ASSUMED stand-in for runs without the voice cores' link to the SY
+    /// (`fw_route::sy_pitch`, `docs/research/sy-pitch-sport3.md`): half the firmware's entry, which
+    /// suits the two SY interrupts per pass of these runs.
     pub fn with_pitch_entry(mut self) -> Self {
         self.pitch_entry = true;
         self
@@ -126,7 +126,7 @@ impl ArmHost for BindAtArm {
                 if m.comm == SY_COMM && m.word1 == STATE_WORD0 && m.word2 == GO {
                     out.push(Message {
                         word1: PITCH_ENTRY0,
-                        word2: u32::from(table_entry_for_key(i32::from(key))),
+                        word2: u32::from(standin_entry_for_key(i32::from(key))),
                         ..m
                     });
                 }

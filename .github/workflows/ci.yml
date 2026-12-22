@@ -254,11 +254,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Fail when a job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      # Allow-list, not a list of bad results: a job whose hosted runner was never acquired reports
+      # `abandoned`, which is neither `failure` nor `cancelled`.
+      - name: Fail unless every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "A required job did not succeed: ${{ join(needs.*.result, ', ') }}"
-          exit 1
-
-      - name: All jobs that ran passed
-        run: echo "ok (${{ join(needs.*.result, ', ') }})"
+          for result in $RESULTS; do
+            case "$result" in
+              success | skipped) ;;
+              *)
+                echo "A required job did not succeed: $RESULTS"
+                exit 1
+                ;;
+            esac
+          done
+          echo "ok ($RESULTS)"

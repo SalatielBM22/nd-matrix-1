@@ -9,7 +9,7 @@ settled harness):
 
     uv run --with unicorn --with capstone python tools/synth_fm_tables.py capture \
         target/fw_unpacked/bank0_CODE.bin target/fw_unpacked/bank0_SRAM.bin \
-        --cache target/settled.snap --out docs/research/data/synth-fm-tables.csv
+        --cache target/settled.snap --out target/synth-fm-tables.csv
 
 Strip fields that change the table (`probe`): see `docs/research/fm-banks-1-2.md` s6.
 
@@ -65,6 +65,16 @@ def load_csv(path: Path) -> dict[int, dict[int, int]]:
         for r in csv.DictReader(fh):
             out.setdefault(int(r["type"]), {})[int(r["dm"], 0)] = int(r["word"], 0)
     return out
+
+
+def load_tables(path: Path | None = None) -> dict[int, dict[int, int]]:
+    """`{type: {dm: word}}`: a local capture file, else the default tables of the ARM generator
+    (`synth_fm_generator`, bit exact against the run; no capture is tracked, D128)."""
+    if path is not None:
+        return load_csv(path)
+    import synth_fm_generator as g
+
+    return {t: {g.TABLE_BASE + k: w for k, w in enumerate(g.table(t))} for t in TYPES}
 
 
 def table(words: dict[int, int]) -> list[float]:

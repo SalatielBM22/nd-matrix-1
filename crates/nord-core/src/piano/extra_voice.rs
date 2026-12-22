@@ -91,7 +91,7 @@ impl PianoLayer {
         let detune = unison.map_or(0.0, |(d, ..)| d);
         for (position, voice) in voices.iter().enumerate() {
             // The SMP mutes every voice but the last (ramp `F-2 = F3 = 0`): not started.
-            if self.firmware_slew && position != last {
+            if (self.firmware_slew || self.smp_gain_unit()) && position != last {
                 continue;
             }
             self.start_level_voice(
@@ -466,12 +466,12 @@ mod tests {
         assert!(!r.slew.is_active() && r.amp < 0.31);
     }
 
-    /// OQ20 trace (`docs/research/piano-slew-ring-gap.md`): with the slew the native level sits
-    /// `2 / 0.55` (11.2 dB) under the SMP ring float, because the ring converts a bus word with
-    /// `2^-29` (VERIFIED) while the engine unit uses 0.55 per `y / 8192`. The opt-in ring scale
-    /// closes exactly that factor and nothing else.
+    /// OQ20 trace (`docs/research/piano-slew-ring-gap.md`): the SMP lane reads `2.0` per
+    /// `y / 8192` and unit SMP gain (`2^-29` ring word, VERIFIED). The level unit (0.55) takes the
+    /// slew as a shape (`smp_unit`), so the ring switch moves the slewed level by
+    /// `2 x 0.21875 / 0.55`.
     #[test]
-    fn smp_ring_scale_lifts_the_slew_level_by_the_ring_over_legacy_factor() {
+    fn smp_ring_scale_puts_the_slew_level_on_the_ring_float() {
         let image = two_voice_image();
         let rms = |ring: bool| {
             let mut layer = layer_with(&image, 3, true);
@@ -487,10 +487,8 @@ mod tests {
         };
         let (base, ring) = (rms(false), rms(true));
         assert!(base > 0.0, "the render is not silent");
-        let want = f64::from(super::super::downstream::SMP_RING_SAMPLE_SCALE)
+        let want = f64::from(super::super::downstream::SMP_RING_SAMPLE_SCALE) * 0.21875
             / f64::from(super::super::downstream::LEGACY_SAMPLE_SCALE);
-        assert!((want - 2.0 / 0.55).abs() < 1e-6, "the literal ratio 3.636");
-        assert!((ring / base - 3.6364).abs() < 4e-3, "{}", ring / base);
         assert!((ring / base - want).abs() < 1e-3 * want, "{}", ring / base);
     }
 

@@ -70,16 +70,17 @@ impl LayerFxChain {
         let hard = ty & 1 == 1;
         let amount = (self.mod1_amount.clamp(0.0, 1.0) * 127.0).round() as u32;
         let rate = u32::from(rate);
+        let frac = self.mod1_rate_frac;
         match &mut self.fw_mod1 {
-            Some(st) if st.shape() == shape && st.hard() == hard => st.set_params(rate, amount),
+            Some(st) if st.shape() == shape && st.hard() == hard => {
+                st.set_rate_fraction(frac);
+                st.set_params(rate, amount);
+            }
             slot => {
-                *slot = Some(fw_mod1::FwMod1Stage::new(
-                    shape,
-                    hard,
-                    rate,
-                    amount,
-                    self.sample_rate,
-                ));
+                let mut st = fw_mod1::FwMod1Stage::new(shape, hard, rate, amount, self.sample_rate);
+                st.set_rate_fraction(frac);
+                st.set_params(rate, amount);
+                *slot = Some(st);
             }
         }
         self.fw_mod1.as_mut().map(|st| st.process_frame([l, r]))
@@ -98,10 +99,11 @@ impl LayerFxChain {
     ) -> Option<[f32; 2]> {
         self.fw_mod1 = None;
         let amount = (self.mod1_amount.clamp(0.0, 1.0) * 127.0).round() as u32;
-        let rate = if ty == 9 && self.mod1_ped {
-            (self.mod1_ped_pos.clamp(0.0, 1.0) * 127.0).round() as u32
+        let (rate, frac) = if ty == 9 && self.mod1_ped {
+            let pedal = (self.mod1_ped_pos.clamp(0.0, 1.0) * 127.0).round() as u32;
+            (pedal, 0.0)
         } else {
-            rate
+            (rate, self.mod1_rate_frac)
         };
         match &mut self.fw_mod1_rest {
             Some(st) if st.ty() == ty => {
@@ -109,6 +111,7 @@ impl LayerFxChain {
                 st.set_exact_clock(self.firmware_fx.pump_clock_law);
                 st.set_clock_word(self.pump_clock_word);
                 st.set_clock_period(clock_period);
+                st.set_rate_fraction(frac);
                 st.set_params(rate, amount);
             }
             slot => {
@@ -125,6 +128,7 @@ impl LayerFxChain {
                     st.set_exact_clock(self.firmware_fx.pump_clock_law);
                     st.set_clock_word(self.pump_clock_word);
                     st.set_clock_period(clock_period);
+                    st.set_rate_fraction(frac);
                     st.set_params(rate, amount);
                 }
             }

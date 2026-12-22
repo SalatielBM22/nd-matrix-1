@@ -35,9 +35,9 @@ Each case copies the routine (and what it calls) into the simulator and the mode
 | spin | 3 | 24 | exact (PNO case 2 did not return while `CBUFEN` was off) |
 | Leslie `0x1256AD` | PNO (only copy) | 6 (calls 0, 1, 7, 40, 200, 600) | exact |
 | multi-tap reverb `0x120FDB` | FX 2, FX 1 | 12 | exact, with edited tap words (see below) |
-| multi-tap reverb `0x120DFF` | PNO | 12 | **differs** in all 12 (`R8`, `R10`, `S8`, `S10`, `STKY`, delay-line words); the 21489-rules model differs too, beyond flags. Cause not investigated |
+| multi-tap reverb `0x120DFF` | PNO | 12 | exact, with edited tap words (its tap lists are at PM `0x95000`; the earlier difference was the scenario not setting them) |
 | spring reverb `0x12435C` and its core `0x123F61` | FX 2 | 24 (types 0 and 1, 16 / 24 word delay lines) | exact |
-| piano multi-tap reverb `0x1211C1` | FX 2 | 0 | not run: it calls the same core `0x120D8A` as `0x120FDB` |
+| piano multi-tap reverb `0x1211C1` (`0x120FE5` in PNO) | 3 | 12 | exact, with edited tap words |
 
 The same cases on a 21489-rules core (the rules of the `sharc-fx` oracle) differ from the simulator only in flag registers for every exact routine (`adsp21489_beyond_flags` 0 in the report).
 
@@ -51,7 +51,28 @@ In SIMD mode the simulator applies system-register operations to the complement 
 | `BIT TST/XOR` | PEy's `BTF` (`ASTATy` bit 18) holds the test of the complement register; of the register itself if it has none (`MODE1`) |
 | immediate load of `USTAT` | both registers, in both directions |
 
-328 bit-operation cases, 0 differences after the fix ([D1095](../decisions/D1095-simd-bit-operations-and-ustat-loads-also-act-on-the-complement.md)). Tests: `simd_bit_tests_give_pey_the_complement_registers_result`, `simd_bit_writes_apply_to_the_complement_register_too`, `simd_immediate_loads_of_the_user_status_registers_fill_both`. Not measured: `STKYy` to `STKYx`, immediate loads of `ASTATy`/`STKYy`, `USTAT` register moves and memory loads in SIMD.
+328 bit-operation cases, 0 differences after the fix ([D1095](../decisions/D1095-simd-bit-operations-and-ustat-loads-also-act-on-the-complement.md)). Tests: `simd_bit_tests_give_pey_the_complement_registers_result`, `simd_bit_writes_apply_to_the_complement_register_too`, `simd_immediate_loads_of_the_user_status_registers_fill_both`.
+
+### Moves, loads and stores (D1138)
+
+The same complement rule holds for every other access: the PEy side of a paired register is its complement, whichever of the two the instruction names.
+
+| Form (SIMD) | PEx | PEy |
+|---|---|---|
+| `pair = Dreg`, `pair = DM(a)`, `pair = imm` | named register | complement (from `Sn`, `a + 1`, the same value) |
+| `Dreg = pair`, `DM(a) = pair` | named register | complement (to `Sn`, `a + 1`) |
+| `pair = pair` | named = source | complement = source's complement (`ASTATx = ASTATy` swaps) |
+| `pair = I0` | named | the same value |
+| `STKYx/y = STKYy/x`, SHARC+ only | named = source | the named register's new value (sequential) |
+
+```bash
+uv run python -I docs/research/sharc-seq/simd_sysreg_probe.py OUT/fx21.dxe docs/research/sharc-seq/fx21_fixture.txt \
+  --work WORK --easm CCES/easm21k.exe --elfdump CCES/elfdump.exe --census-run target/release/sharc_census_run
+```
+
+(21489: the census probe, `census_fixture.txt`, `--target 21489`.) 294 cases, 0 differences on both simulators.
+
+All effect routines were run again after D1138: every row of the table above is exact.
 
 ## Circular buffers and the multi-tap reverb (D1110)
 
@@ -71,7 +92,9 @@ The multi-tap reverb had not returned on the simulator: it stalled at the delay-
 | exact arithmetic without overflow | 280 |
 | unsigned compare (the model before) | 232 |
 
-The ADSP-21489 simulator matches the unsigned rule, unchanged in the model, in 338 of 400 and the signed one in 205; its rule is not established.
+The ADSP-21489 simulator matches the unsigned rule, unchanged in the model, in 338 of 400 and the signed one in 205. With `|M| < L`, `I` inside the buffer and the buffer below `0x80000000` it matches the unsigned rule in 32 of 33; the other misses have oversized steps or addresses above `0x80000000`. Its exact rule is not established.
+
+**Flagged tap words.** What the hardware reads through them is not decidable here: the address they produce is outside memory the simulator maps, and such a load stalls it. The model reads zero there.
 
 ```bash
 uv run python -I docs/research/sharc-seq/dag_probe.py IMG/FX/core2_sram.bin OUT/fx21.dxe \
@@ -110,5 +133,4 @@ uv run python -I docs/research/sharc-seq/fx_sim_diff.py IMG OUT/fx21.dxe docs/re
 
 ## Follow-ups
 
-- PNO copy of the multi-tap reverb and the piano wrapper `0x1211C1`: bean `ns4-xawx`.
-- Measure the unmeasured SIMD system-register forms listed above.
+- Flagged tap words and the 21489 circular-buffer rule: bean `ns4-xawx`.

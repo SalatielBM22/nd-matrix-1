@@ -173,7 +173,7 @@ The factory B3 program stores `rotary_drive` 2.44 of 10, i.e. `v = 31` and word 
 
 | Element | Result | Tag |
 |---|---|---|
-| `0x1250CF` (`0xB0479`, state `0xE376A` / `0xE38DC`) | an in-place stereo filter (state at `I1 - 32 .. -5`); boot state, noise at 0.03 / 0.3 / 1.0: output 0.0132 / 0.132 / 0.439 rms, ratios 10.0 and 3.33, **linear**, -2.4 dB | VERIFIED (run) |
+| `0x1250CF` (`0xB0479`, state `0xE376A` / `0xE38DC`) | the Amp EQ tone stack ([organ-amp-copies](organ-amp-copies.md)): an in-place stereo filter (state at `I1 - 32 .. -5`); boot state, noise at 0.03 / 0.3 / 1.0: output 0.0132 / 0.132 / 0.439 rms, ratios 10.0 and 3.33, **linear**, -2.4 dB | VERIFIED (run) |
 | `0x125371` (`0xB047A`) | `sharc-fx` stops at `0x1253D3` (unimplemented, parcels `0D00 0080 0090`) | blocked |
 | `0x1235AA` (`0xB0482`) | stops at its `DO ... UNTIL LCE, LCNTR = Rn` ([pno-module-chain](pno-module-chain.md) s6, the known limit) | blocked |
 

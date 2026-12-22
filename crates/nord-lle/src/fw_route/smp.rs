@@ -51,7 +51,9 @@ pub fn rx_slots(fx: &[Desc]) -> Result<Slots, String> {
     let split = ring.len() == 8
         && at.at == first
         && ring
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .all(|p| p[0].0 == 0 && p[1].0 == 1 && p[0].1 == p[1].1);
     if !split {
         return Err(bad());
@@ -85,14 +87,14 @@ impl SmpFeed {
         nodes: &mut [Box<dyn BusNode>],
         levels: &Levels,
     ) {
-        let units: Vec<&[Frame]> = self.pending.chunks_exact(UNIT_PAIRS).collect();
+        let (units, _) = self.pending.as_chunks::<UNIT_PAIRS>();
         if units.is_empty() {
             return;
         }
         for (t, &dm) in self.slots.0[half].iter().enumerate() {
             let unit = units[t * units.len() / 2];
             let words: Vec<u32> = unit.iter().flatten().map(|x| x.to_bits()).collect();
-            for (k, part) in words.chunks_exact(SLOT_WORDS as usize).enumerate() {
+            for (k, part) in words.as_chunks::<UNIT_PAIRS>().0.iter().enumerate() {
                 let Some(c) = fx[k].and_then(|n| nodes[n].core_mut()) else {
                     continue;
                 };

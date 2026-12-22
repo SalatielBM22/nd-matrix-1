@@ -311,12 +311,13 @@ fn unison_weights_drop_the_voice_count_normalisation() {
         s.note_on(57, 100);
         render_n(&mut s, 2_400)
     };
-    // two voices: sqrt(2) in amplitude (+3.0 dB), four voices: 2 (+6.0 dB); the filter is
-    // not linear at this level, so the energy ratio is checked loosely
+    // two and four voices: sqrt(2) in amplitude (+3.0 dB) over the default sum, as the firmware
+    // lowers `P[16]` by sqrt(2) with the second oscillator pair; the filter is not linear at this
+    // level, so the energy ratio is checked loosely
     let (a1, b1) = (energy(&render(1, false)), energy(&render(1, true)));
     let (a3, b3) = (energy(&render(3, false)), energy(&render(3, true)));
     assert!((1.7..2.4).contains(&(b1 / a1)), "unison 1: {}", b1 / a1);
-    assert!((3.2..5.0).contains(&(b3 / a3)), "unison 3: {}", b3 / a3);
+    assert!((1.7..2.4).contains(&(b3 / a3)), "unison 3: {}", b3 / a3);
     assert_eq!(render(0, true), render(0, false), "unison 0 has no sum");
 }
 

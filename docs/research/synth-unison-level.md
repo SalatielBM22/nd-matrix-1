@@ -6,6 +6,8 @@
 
 Tags follow `.agents/rules/provenance-in-code.md`.
 
+> **Correction, 2026-12-22 ([synth-unison-loudness](synth-unison-loudness.md)):** the ARM lowers `P[16]` to `0.25 / sqrt(2)` at Unison 2 and 3. The firmware unison is as loud as one voice, so the structural gap is `+3 dB` at every setting, not `+6 dB` at Unison 2 and 3. The switch now uses `sqrt(2 / N)`; the rows of s1 to s4 below were measured with a gain of 1.0.
+
 ## 1. Short answer
 
 | Item | Result | Tag |

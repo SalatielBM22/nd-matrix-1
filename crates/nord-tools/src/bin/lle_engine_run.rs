@@ -9,15 +9,18 @@
 //!                [--arm-tier baseline|sb|sb-native] [--sharc-tier interp|uop|uop-native]
 //!                [--warmup N] [--telemetry FILE] [--check-baseline]
 //!                [--tick-budget legacy|hardware|N] [--delivery] [--input-mode instant|paced]
-//!                [--cc TICK:CONTROLLER:VALUE]... [--bend TICK:VALUE]... [--boot-log FILE] [--volume 0..127]
+//!                [--cc TICK:CONTROLLER:VALUE]... [--bend TICK:VALUE]... [--pc TICK:PROGRAM]... [--boot-log FILE] [--volume 0..127]
 //!                [--library FILE.npno [--library-entry N]] [--library-bind-after TICK] [--library-layer A|B]
 //!                [--library-second FILE.npno [--library-entry-second N]]
 //!                [--no-dsp-ready] [--trace-smp-voice] [--irq-tick-step N] [--trace-sy-store ADDR:LEN] [--sy-service-feed] [--boot-gpio-ready] [--boot-budget N]
 //!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
-//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware] [--smp-bus-tap]
+//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware [--sy-pitch-link]] [--smp-bus-tap]
 //!   --fx-routing  opt-in (D482, D1106): `firmware` wires the tone chips to the FX cores as the images'
 //!            SPORT DMA descriptors do; default `assumed`
+//!   --sy-pitch-link  opt-in, with the firmware routing: the voice cores write the SY pitch table
+//!            as its serial port 3 receives it and the SY runs one interrupt per pass; `--sample`
+//!            then binds without the stand-in entry (`docs/research/sy-pitch-sport3.md`)
 //!   --fx-reverb  opt-in (D455): serve the FX pool sizes and run the stage pumps; a type also
 //!            selects that program reverb (v1.66 images; `off` is the dry reference)
 //!   --smp-bus-tap  opt-in: the piano chip is read at its layer bus (unity stand-in, ASSUMED level);
@@ -155,7 +158,8 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
         t.elapsed().as_secs_f64()
     );
     let (routes, fw_plan) = if a.fw_routing {
-        let plan = nord_lle::fw_route::plan_for(&a.dir, &images)?;
+        let mut plan = nord_lle::fw_route::plan_for(&a.dir, &images)?;
+        plan.sy_pitch = a.sy_pitch_link;
         (nord_lle::fw_route::routes(&names)?, Some(plan))
     } else {
         (default_routes(&chips), None)
@@ -209,9 +213,12 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
             );
             let host: Box<dyn ArmHost> = match (&sample, a.input) {
                 (Some(smp), mode) => {
-                    let bound = BindAtArm::new(arm, smp.clone(), a.sample.tick())
-                        .with_irq_delay()
-                        .with_pitch_entry();
+                    let mut bound =
+                        BindAtArm::new(arm, smp.clone(), a.sample.tick()).with_irq_delay();
+                    // with the link the firmware's own entry reaches the SY
+                    if !a.sy_pitch_link {
+                        bound = bound.with_pitch_entry();
+                    }
                     match (a.fx, mode) {
                         (None, InputMode::Instant) => Box::new(bound),
                         (None, mode) => Box::new(PacedHost::new(bound, mode)),

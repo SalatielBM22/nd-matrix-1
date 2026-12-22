@@ -1,7 +1,7 @@
 # ARM to DSP parameter messages: senders, channel tables, targets
 
 - **Checked:** 2026-11-12
-- **Sources (local, never committed):** `target/fw_unpacked/bank0_CODE.bin` (OS v1.66, ARM mode, base `0xC0000000`), `tools/arm_params.py` (new, tests in `tools/tests/test_arm_params.py`), `tools/arm_xref.py`, `capstone` 5 and `unicorn` 2 (`uv run --with capstone --with unicorn`), the DSP images from `tools/ns4_dsp_images.py` + `tools/ns4_dsp_ldr.py`, [arm-dsp-protocol](arm-dsp-protocol.md), [dsp-rx-protocol](dsp-rx-protocol.md), [org-stage-map](org-stage-map.md), [sy-dsp-map](sy-dsp-map.md). Derived data committed: [arm-param-table.csv](arm-param-table.csv) (sender census), [arm-chan-tables.csv](arm-chan-tables.csv) (channel records). No firmware bytes are committed (addresses and small integers only).
+- **Sources (local, never committed):** `target/fw_unpacked/bank0_CODE.bin` (OS v1.66, ARM mode, base `0xC0000000`), `tools/arm_params.py` (new, tests in `tools/tests/test_arm_params.py`), `tools/arm_xref.py`, `capstone` 5 and `unicorn` 2 (`uv run --with capstone --with unicorn`), the DSP images from `tools/ns4_dsp_images.py` + `tools/ns4_dsp_ldr.py`, [arm-dsp-protocol](arm-dsp-protocol.md), [dsp-rx-protocol](dsp-rx-protocol.md), [org-stage-map](org-stage-map.md), [sy-dsp-map](sy-dsp-map.md). Derived data: `arm-param-table.csv` (sender census) and `arm-chan-tables.csv` (channel records) are not tracked (D128); the commands in s8 rebuild them under `target/`.
 - **Question:** What concrete `(address, value)` messages does the ARM send to each DSP: which functions send them, what do they add to the channel base, where do the 12/14/48-entry channel tables come from at run time, which DSP does a channel address, and which senders carry the organ parameters?
 
 Tags follow `.agents/rules/provenance-in-code.md`: **VERIFIED** = reproduced by the command shown, **EMPIRICAL** = measured but not proven, **ASSUMED** = structural reading.
@@ -51,9 +51,9 @@ Target to chip: strip default pattern `0x80120BF7` (org-dsp-map section 4) appea
 
 Two stats on the recovered tables: the table region is one contiguous array of records (the 78 "tables" are slices), and a logical channel on PNO/ORG owns **three** consecutive records, one per receiving core. A sender writes one record; the callers repeat it for the other two (the apply method `0xC0017088` makes 32 wrapper calls).
 
-## 4. Sender census (VERIFIED, [arm-param-table.csv](arm-param-table.csv))
+## 4. Sender census (VERIFIED, `target/arm-param-table.csv`)
 
-`python tools/arm_params.py senders bank0_CODE.bin --mem MEM.bin --csv docs/research/arm-param-table.csv`. Columns: `function`, `flow_control_calls`, `wrapper_calls`, `table`, `word_offsets` (path 1), `byte_offsets_path2` (`4 x`), `other_immediates` (unpaired adds, usually `base + n` index arithmetic), `first_record`.
+`python tools/arm_params.py senders bank0_CODE.bin --mem MEM.bin --csv target/arm-param-table.csv`. Columns: `function`, `flow_control_calls`, `wrapper_calls`, `table`, `word_offsets` (path 1), `byte_offsets_path2` (`4 x`), `other_immediates` (unpaired adds, usually `base + n` index arithmetic), `first_record`.
 
 | Family | Functions | Table | Offsets (word) | Value |
 |---|---|---|---|---|
@@ -95,8 +95,8 @@ Why open: the call-site chain from the UI objects to the senders goes through vi
 python tools/arm_params.py flags   target/fw_unpacked/bank0_CODE.bin
 uv run --with unicorn python tools/arm_params.py emulate target/fw_unpacked/bank0_CODE.bin MEM.bin
 python tools/arm_params.py tables  MEM.bin --table 0xC05490B8:12 --table 0xC0548FD8:14
-python tools/arm_params.py senders target/fw_unpacked/bank0_CODE.bin --mem MEM.bin --csv docs/research/arm-param-table.csv
-python tools/arm_params.py records target/fw_unpacked/bank0_CODE.bin --mem MEM.bin --csv docs/research/arm-chan-tables.csv
+python tools/arm_params.py senders target/fw_unpacked/bank0_CODE.bin --mem MEM.bin --csv target/arm-param-table.csv
+python tools/arm_params.py records target/fw_unpacked/bank0_CODE.bin --mem MEM.bin --csv target/arm-chan-tables.csv
 ```
 
 ## Implications

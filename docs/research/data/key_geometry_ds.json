@@ -1,0 +1,12 @@
+{
+ "description": "Keyboard rows of the DSoundman clips of key_truth_v2.json, in pixels of the 3840x2160 frame, read by eye from one frame per video (EMPIRICAL, about +-10 px). top = back end of the black keys, black_bottom = front end of the black keys, front = front edge of the white keys, band = rows of the white-key backs used by the key-edge cue. sound = what the program on the screen plays in the window (piano sample, organ model or synth), read from the screen. The horizontal geometry is label_geometry in the truth file (least-squares fit of the black keys, EMPIRICAL).",
+ "frame": [3840, 2160],
+ "sound": {"v01_a": "organ", "v01_b": "piano", "v03_a": "synth", "v03_b": "synth", "v03_c": "synth",
+  "v04_a": "piano", "v04_b": "piano", "v08_a": "organ", "v08_b": "organ"},
+ "videos": {
+  "zhdWGoWux1w": {"top": 1104, "black_bottom": 1504, "front": 1724, "band": [1106, 1146]},
+  "9OQdETpuIE8": {"top": 1224, "black_bottom": 1584, "front": 1776, "band": [1230, 1270]},
+  "hR31DQrxfT4": {"top": 1390, "black_bottom": 1756, "front": 1950, "band": [1396, 1436]},
+  "SuilmCpKeps": {"top": 1074, "black_bottom": 1424, "front": 1616, "band": [1082, 1122]}
+ }
+}

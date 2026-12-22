@@ -3,7 +3,8 @@
 use nord_arm::machine::system::Message;
 use nord_core::lle_io::LleEvent;
 
-/// `TICK:NOTE:VEL` of `--note-on`, `TICK:NOTE` of `--note-off`, `TICK:CC:VALUE` of `--cc`.
+/// `TICK:NOTE:VEL` of `--note-on`, `TICK:NOTE` of `--note-off`, `TICK:CC:VALUE` of `--cc`,
+/// `TICK:PROGRAM` of `--pc`.
 pub(super) fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String> {
     let f: Vec<u64> = v
         .split(':')
@@ -36,6 +37,13 @@ pub(super) fn parse_event(kind: &str, v: &str) -> Result<(u64, LleEvent), String
                 channel: 0,
                 controller: u8::try_from(*c).map_err(|_| bad())?,
                 value: u8::try_from(*v).map_err(|_| bad())?,
+            },
+        )),
+        ("--pc", [t, p]) => Ok((
+            *t,
+            LleEvent::ProgramChange {
+                channel: 0,
+                program: u8::try_from(*p).map_err(|_| bad())?,
             },
         )),
         _ => Err(bad()),
@@ -110,6 +118,22 @@ mod tests {
             )
         ));
         assert!(parse_event("--cc", "5:64:128").is_err());
+    }
+
+    #[test]
+    fn a_program_change_is_parsed_as_an_event() {
+        assert!(matches!(
+            parse_event("--pc", "6000:0").unwrap(),
+            (
+                6000,
+                LleEvent::ProgramChange {
+                    channel: 0,
+                    program: 0
+                }
+            )
+        ));
+        assert!(parse_event("--pc", "6000:128").is_err());
+        assert!(parse_event("--pc", "6000").is_err());
     }
 
     #[test]

@@ -1,20 +1,15 @@
 //! UI-only state of the Fx area (widgets that have no engine field of their own).
 //!
 //! `FxUi` holds a [`ChainUi`] mirror for each of the six FX focus slots, the GROUP / GLOBAL
-//! sharing sources, button gesture trackers and the delay tap tempo. The legacy fields of
-//! `Stage4PanelState` (`mod1_type`, `reverb_mix`, ...) are kept as a write-through view of the
-//! focused chain so `apply_program` keeps working: [`FxUi::pull_external`] adopts what a program
-//! load changed there (`StateEcho`).
+//! sharing sources, button gesture trackers and the delay tap tempo.
 
 mod chain;
-mod echo;
 mod section;
 mod tables;
 mod tap;
 mod unit_edits;
 
 pub use chain::{ChainUi, Tone, Unit};
-pub use echo::StateEcho;
 pub use tables::{
     mst_beats, next_supported, Choice, DELAY_FX, MOD1, MOD2, MST_LABELS, REVERB,
     REVERB_CHORALE_FROM, REVERB_DEFAULT,
@@ -89,7 +84,6 @@ pub struct FxUi {
     /// Mode and rack-power edits the audio queue refused (full); the modern bay re-sends them in
     /// order before anything newer, so the panel and the engine cannot stay apart.
     pub pending_edits: Vec<FxEdit>,
-    echo: Option<StateEcho>,
 }
 
 impl FxUi {
@@ -246,21 +240,6 @@ impl FxUi {
         out.extend(self.chains[slot].edits(unit, slot as u8));
         out.extend(self.section_edits(slot, unit));
         out
-    }
-
-    /// Adopt what an external writer (program load) changed in the legacy state view since the
-    /// last frame, into the chain of `slot`. The first call only records the baseline.
-    pub fn pull_external(&mut self, now: StateEcho, slot: usize) {
-        if let Some(prev) = self.echo {
-            if prev != now {
-                echo::adopt(&mut self.chains[slot], &prev, &now);
-            }
-        }
-    }
-
-    /// Record the legacy state view after this frame wrote it.
-    pub fn set_echo(&mut self, echo: StateEcho) {
-        self.echo = Some(echo);
     }
 
     /// Label of the delay feedback effect LED `i` (for tooltips and tests).

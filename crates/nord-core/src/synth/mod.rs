@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 pub use crate::synth_sample::{LoadedSynthSample, SampleTimbre, SynthSampleSound};
 use crate::synth_tables::{
-    lfo_pitch_semitones, UNISON_VOICES, UNISON_VOICE_COUNT, UNISON_WEAK_CHANNEL_GAIN,
+    lfo_pitch_semitones, unison_voice_gain, UNISON_VOICES, UNISON_VOICE_COUNT,
+    UNISON_WEAK_CHANNEL_GAIN,
 };
 pub use crate::synth_types::{
     ArpMode, FilterModel, LfoDestination, LfoShape, NotePriority, SynthOscMode, VaWaveform,
@@ -24,6 +25,7 @@ mod arp_pool;
 pub mod arp_rate;
 mod dsp;
 pub mod filter_gain;
+mod fm_unison;
 mod fw_adr_chain;
 mod fw_adr_law;
 mod fw_coef_memo;
@@ -84,6 +86,8 @@ pub mod sample_preset;
 mod sound_init;
 mod strip_map;
 mod strip_path;
+#[cfg(test)]
+mod tests_fixed_osc_ctrl;
 pub use arp_order::{extra_notes, zigzag_index, MAX_RANGE_EXTRA_THIRDS};
 use dsp::unison_pan;
 pub use dsp::{poly_blep, ZdfFilter, FM_RATIOS};
@@ -370,10 +374,13 @@ pub struct SynthLayer {
     /// unison sum (`1 / sqrt(N)` by default). The hardware lane weights are a unit-norm rotation
     /// (`docs/research/synth-unison-level.md`), the native sum keeps half that power per channel.
     pub unison_gain: f32,
-    /// Opt-in (default off, `--synth-unison-weights`): the analog unison voices keep the fixed
-    /// per-voice weights of the firmware lane mix (`cos` / `sin` of pi/8, no `1 / sqrt(N)`), i.e.
-    /// `unison_gain` is applied to a per-voice gain of `1.0` instead of `1 / sqrt(N)`.
+    /// Opt-in (default off, `--synth-unison-weights`): the analog and wavetable unison sums are as
+    /// loud as one voice, as the firmware words make them: `unison_gain` is applied to a per-voice
+    /// gain of `sqrt(2 / N)` instead of `1 / sqrt(N)` (`synth_tables::unison_voice_gain`).
+    /// SAMPLES are not affected.
     pub unison_fw_weights: bool,
+    /// FM sounds play Unison as detuned, panned copies (OQ80, opt-in, [`fm_unison`]).
+    pub fm_unison: bool,
     /// Opt-in (default off, `--synth-filter-gain`): the filter output is scaled by the oracle gain
     /// of its type ([`filter_gain::filter_gain`], D195).
     pub filter_type_gain: bool,
@@ -410,7 +417,8 @@ pub struct SynthLayer {
     pub fw_osc_pre_filter: bool,
     /// Opt-in (default off, `--synth-fw-adr-law`, D210): the oracle envelope law of `fw_adr_law.rs`:
     /// the amp attack index of a negative word is scaled by `g / 127` (key byte `g`) per voice and
-    /// the decay records of both chains stop at the sustain level 0.5. Strip chain only.
+    /// the filter decay record stops at the sustain level 0.5. The amp decay falls as without the
+    /// switch (D1153). Strip chain only.
     pub fw_adr_law: bool,
     /// Opt-in (default off, `--synth-settled-rates`, D237): the strip chain reads the settled rate
     /// tables (`fw_env_settled.rs`) without the rest of `fw_adr_law`.
@@ -455,6 +463,12 @@ pub struct SynthLayer {
     strip_cache: Option<(StripKey, StripParams)>,
     ctrl_counter: u32,
     pub pulse_width: f32,
+    /// Table duty of a loaded PURE pulse wave (square, pulse 33, pulse 10), `None` for any other
+    /// sound. An explicit panel width edit clears it; Osc Ctrl knob and morph writes do not.
+    /// VERIFIED: the ARM writes the width word per wave type (`synth-p-words.csv`, types 3..5).
+    pub pure_pulse_width: Option<f32>,
+    /// WAVE and PURE pulse sounds ignore Osc Ctrl, as the DSP stages do (OQ67, opt-in).
+    pub osc_ctrl_fixed: bool,
     pub fm_amount: f32,
     pub fm_ratio: f32,
     pub fm_feedback: f32,
@@ -572,6 +586,9 @@ pub struct SynthLayer {
     /// Stored RANGE value `0..=127` of the program (`apply_arp_modes`); the firmware walk reads its
     /// span while it still projects onto `arp_octave_range` and `perf.range_extra_thirds`.
     pub arp_range_raw: u8,
+    /// Range raw under a Morph, what the firmware walk plays instead of the panel value
+    /// (`synth_morph.rs`; `None` without a depth). The panel fields keep the base.
+    pub arp_range_morphed: Option<u8>,
     /// Arp / Poly notes end after the firmware gate (2/3 of a step for the plain arpeggio and an
     /// `E` step, see `arp_gate.rs`) instead of lasting to the next step. On by default (D168): the
     /// ARM never writes the pattern object flag after its constructor, so 2/3 is the firmware
@@ -614,6 +631,7 @@ impl SynthLayer {
             filter_raw3: false,
             unison_gain: 1.0,
             unison_fw_weights: false,
+            fm_unison: false,
             filter_type_gain: false,
             fw_env_law: false,
             fw_lfo_law: false,
@@ -660,6 +678,7 @@ impl SynthLayer {
             filter_raw3: false,
             unison_gain: 1.0,
             unison_fw_weights: false,
+            fm_unison: false,
             filter_type_gain: false,
             fw_env_law: false,
             fw_lfo_law: true,
@@ -683,6 +702,8 @@ impl SynthLayer {
             strip_cache: None,
             ctrl_counter: 0,
             pulse_width: 0.5,
+            pure_pulse_width: None,
+            osc_ctrl_fixed: false,
             fm_amount: 0.35,
             fm_ratio: 2.0,
             fm_feedback: 0.0,
@@ -752,6 +773,7 @@ impl SynthLayer {
             arp_firmware_walk: true,
             arp_range_law: false,
             arp_range_raw: 0,
+            arp_range_morphed: None,
             arp_firmware_gate: true,
             arp_rate_bpm: 120.0,
             arp_step: 0,

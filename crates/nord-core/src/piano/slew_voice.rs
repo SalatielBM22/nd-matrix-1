@@ -22,7 +22,7 @@ const RELEASE_Y_STATE: u32 = 0x3F7F_BB6E;
 /// One Q31 unit.
 const Q31: f32 = 2_147_483_648.0;
 /// Hold gain per unit of level word (VERIFIED: `tests::hold_gain_is_a_fifth_of_the_level_and_release_decays`).
-const HOLD_GAIN: f32 = 0.21875;
+pub(super) const HOLD_GAIN: f32 = 0.21875;
 /// Below this gain (about -120 dB of full scale) a released voice is done.
 const DONE_GAIN: f32 = 1e-6;
 
