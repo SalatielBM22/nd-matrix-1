@@ -57,7 +57,7 @@ The routine clips, so its level depends on the scale of the samples it gets. **A
 
 ## Implications
 
-- `FirmwareFx::clean_drive` (on by default since D1198a, `--legacy-clean-drive` opts out) replaces the `tanh` drive on amp off, `LP24` and `HP24`, after the EQ, and on `To Rotary` for the organ layers only. Factory programs with drive up there: 40 (amp off) and 2 (`LP24`).
+- `FirmwareFx::clean_drive` (on by default since D1208, `--legacy-clean-drive` opts out) replaces the `tanh` drive on amp off, `LP24` and `HP24`, after the EQ, and on `To Rotary` for the organ layers only. Factory programs with drive up there: 40 (amp off) and 2 (`LP24`).
 - With the amp off and drive 0 (171 programs) nothing needs porting: the routine is the identity.
 
 ## Follow-ups

@@ -1,7 +1,7 @@
 # The same signal through the oracle and native FX chains
 
 - **Checked:** 2026-12-22 (branch from `main` at `7ae089b7`; tables identical to the run at `cad33ed4`), OS v1.66, release build.
-- **Sources (local, never committed):** the oracle renders of [native-vs-lle-full-sound](native-vs-lle-full-sound.md); `fx_same_input`, `tools/lle_fx_same_input.py`. Data (numbers and program names only, D20, D128): [fx-same-input.csv](data/fx-same-input.csv) (default, clean drive on since D1198a), [fx-same-input-tanh-drive.csv](data/fx-same-input-tanh-drive.csv) (`--fx-on no_clean_drive`, the default before it).
+- **Sources (local, never committed):** the oracle renders of [native-vs-lle-full-sound](native-vs-lle-full-sound.md); `fx_same_input`, `tools/lle_fx_same_input.py`. Data (numbers and program names only, D20, D128): [fx-same-input.csv](data/fx-same-input.csv) (default, clean drive on since D1208), [fx-same-input-tanh-drive.csv](data/fx-same-input-tanh-drive.csv) (`--fx-on no_clean_drive`, the default before it).
 - **Question:** given an identical input, where do the native effects differ from the firmware's?
 
 Every number is **EMPIRICAL**.
@@ -29,7 +29,7 @@ This removes the source differences. It does not remove the oracle's limits: the
 | piano | 62 | 30 | -0.9 | 3.3 | -0.3 | -0.2 |
 | synth | 49 | 33 | -0.1 | 1.7 | -0.1 | -0.9 |
 
-Median gaps. Most programs match; the large ones are listed below. With the `tanh` drive of before D1198a: 95 within limits.
+Median gaps. Most programs match; the large ones are listed below. With the `tanh` drive of before D1208: 95 within limits.
 
 ## 3. Which unit
 
@@ -75,7 +75,7 @@ Level gap, dB. D1198 takes 0.5.
 ## Implications
 
 - The FX chain is mostly faithful; the census' effect shares were largely the sources' doing.
-- The drive with the amp off was the largest fault. The clean drive closes most of it and is on by default (D1198a).
+- The drive with the amp off was the largest fault. The clean drive closes most of it and is on by default (D1208).
 - The `Twin` and `JC` voicings are still approximations (bean `ns4-4p0s`): they need the firmware cabinet, not a switch.
 
 ## Follow-ups

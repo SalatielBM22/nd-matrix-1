@@ -183,7 +183,7 @@ pub struct FirmwareFx {
     /// instead of the engine's `tanh` ahead of it. Latency: one unit block (2 or 4 DSP frames),
     /// plus the converter's with the FX rate match, only while the drive is up.
     ///
-    /// On by default since D1198a (owner decision 2026-12-22; `--legacy-clean-drive` restores the
+    /// On by default since D1208 (owner decision 2026-12-22; `--legacy-clean-drive` restores the
     /// `tanh` drive). The input scale is EMPIRICAL (D1198). On in `ALL` and `PARITY`.
     pub clean_drive: bool,
     /// Opt-in: the firmware Amp EQ and compressor run once per DSP frame (43,402.34 Hz) behind

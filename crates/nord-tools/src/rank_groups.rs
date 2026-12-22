@@ -60,7 +60,7 @@ pub const SUBGROUPS: [(&str, Revert); 7] = [
     // flip against a `--legacy-lp24` (or older) baseline switches the firmware stage on for the
     // two filters.
     ("fx_amp_lp24", |o, d| o.fx.lp24 = d.fx.lp24),
-    // The clean drive (default since D1198a): a change only against a `--legacy-clean-drive`
+    // The clean drive (default since D1208): a change only against a `--legacy-clean-drive`
     // (or older) baseline, like `fx_amp_lp24`.
     ("fx_clean_drive", |o, d| o.fx.clean_drive = d.fx.clean_drive),
 ];
@@ -305,7 +305,7 @@ mod tests {
                 compressor_row: false,
                 lp24: false, // a subgroup too (D188, D325): the flip from `pre()` leaves it off
                 mod_fx_laws: false, // a subgroup too (D380): the flip from `pre()` leaves it off
-                clean_drive: false, // a subgroup too (D1198a)
+                clean_drive: false, // a subgroup too (D1208)
                 ..FirmwareFx::PARITY
             }
         );

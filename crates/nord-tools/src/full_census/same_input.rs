@@ -13,7 +13,7 @@ const ORGAN: u8 = 0b11;
 const SETTLE_FRAMES: usize = 48_000;
 
 /// The changes to the default `FirmwareFx` this harness can apply: each off-by-default switch by
-/// field name, and `no_clean_drive` for the `tanh` drive of before D1198a.
+/// field name, and `no_clean_drive` for the `tanh` drive of before D1208.
 pub const FX_SWITCHES: [&str; 13] = [
     "mod1_unit_calls",
     "compressor_first",

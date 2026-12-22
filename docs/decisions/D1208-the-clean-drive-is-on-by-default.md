@@ -1,4 +1,4 @@
-### D1198a. The clean drive is on by default
+### D1208. The clean drive is on by default
 
 - **Status:** accepted 2026-12-22
 - **Decided by:** the owner, in the session that opened PR #1198 ("Make clean drive default")

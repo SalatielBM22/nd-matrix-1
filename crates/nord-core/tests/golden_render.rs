@@ -62,12 +62,12 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
         800000,
         0.990823,
         0.189000,
-        // D1198a (clean drive on): Linux x86_64 release; not yet re-run on Windows.
+        // D1208 (clean drive on): Linux x86_64 release; not yet re-run on Windows.
         "e7affa74a07e72386d12b61fc702bf2b0b69bd36d70fcf240bb9d477b7bf8883",
     ),
 ];
 
-/// Whole-file SHA-256 of `render_hash` (the five segments joined). Since D1198a the value of a
+/// Whole-file SHA-256 of `render_hash` (the five segments joined). Since D1208 the value of a
 /// Linux x86_64 release build; not yet re-run on Windows.
 const WHOLE: &str = "4701b41ea1927d0c0b7fdd5d02867389dd63754132bc58e092984fe2903cfe03";
 

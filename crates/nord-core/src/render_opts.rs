@@ -1287,7 +1287,7 @@ impl FirmwareOptions {
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.delay_swing |= has("--fx-delay-swing");
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
-        // D1198a: the firmware clean drive is the default; the opt-out restores the `tanh` drive.
+        // D1208: the firmware clean drive is the default; the opt-out restores the `tanh` drive.
         // `--fx-clean-drive` stays accepted.
         o.fx.clean_drive |= has("--fx-clean-drive");
         if has("--legacy-clean-drive") {
@@ -1366,7 +1366,7 @@ impl FirmwareOptions {
             c.firmware_fx.lp24 = self.fx.lp24;
             // On in the engine default (D380): `--legacy-mod-fx-laws` has to switch it off.
             c.firmware_fx.mod_fx_laws = self.fx.mod_fx_laws;
-            // On in the engine default (D1198a): `--legacy-clean-drive` has to switch it off.
+            // On in the engine default (D1208): `--legacy-clean-drive` has to switch it off.
             c.firmware_fx.clean_drive = self.fx.clean_drive;
             // The parity ports are on in the engine default (D163, D173), so the opt-outs
             // (`--legacy-fx-ports`, `--legacy-mod2`) have to switch them off.
