@@ -19,7 +19,10 @@ impl OrganLayer {
     /// stage is not built and the layer plays the stage-off model (D22). Turning it on selects the
     /// plain wheel tables (no B3 tail).
     pub fn set_b3_processor(&mut self, on: bool) {
-        let image = if on && self.b3_fw.is_none() {
+        if on && self.b3_fw.is_none() {
+            self.b3_fw = self.parts.b3_fw.take();
+        }
+        let image = if on && self.b3_fw.is_none() && self.parts.may_load() {
             from_env().ok().flatten()
         } else {
             None

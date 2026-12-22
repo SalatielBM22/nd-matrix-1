@@ -80,12 +80,12 @@ impl Stage4Engine {
         match (&clip.panel, id) {
             (LayerPanel::Organ(l), LayerId::OrganA) => {
                 let mut new = l.clone();
-                new.swap_leslie(&mut self.organ_a);
+                new.swap_engine_owned(&mut self.organ_a);
                 self.organ_a = new;
             }
             (LayerPanel::Organ(l), LayerId::OrganB) => {
                 let mut new = l.clone();
-                new.swap_leslie(&mut self.organ_b);
+                new.swap_engine_owned(&mut self.organ_b);
                 self.organ_b = new;
             }
             (LayerPanel::Piano(l), LayerId::PianoA) => self.piano_a = l.clone(),
