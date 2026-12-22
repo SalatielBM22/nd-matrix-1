@@ -6,9 +6,11 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D490](#d490-synth-cutoff-follows-the-firmware-knob-word-opt-in---synth-knob-words-the-stage-selection-is-verified) | 2026-12-22 | Stored knob to common word 1 to corner, opt-in; `kFltType` and `osc_wave` stage selection verified on 225 recalled layers | proposed (renumber on merge) |
 | [D487](#d487-modern-ui-layer-select-and-layer-onoff-are-separate-buttons) | 2026-12-21 | Modern UI: layer select and layer on/off are separate buttons | proposed |
 | [D463](#d463-the-plugin-editor-skips-the-egui-pass-while-nothing-changed) | 2026-12-22 | The plugin editor runs the egui pass only on input, a due repaint, a change its probe sees or a 250 ms heartbeat; passes go from about 64/s to 4/s when idle | proposed (renumber on merge) |
 | [D502](#d502-plugin-editor-on-windows-follows-the-monitor-dpi-and-fits-the-work-area) | 2026-12-22 | Windows editor renders at the monitor DPI while the host sets no content scale, and shrinks to fit the work area (issue #994) | proposed (renumber on merge) |
+| [D466](#d466-the-b3-bass-stage-follows-drawbars-and-percussion-harmonic-g-stops-halving-after-three-steps) | 2026-12-22 | Opt-in Bass stage reads per footage and per harmonic key tables; `phi` capped | proposed (renumber on merge) |
 | [D443](#d443-the-plugin-editor-paints-only-when-the-picture-changes) | 2026-12-21 | The plugin editor paints only when the picture changes, with a 250 ms heartbeat; idle CPU in a software GL test falls from 249 to 52 percent of one core | proposed |
 | [D442](#d442-the-plugin-reset-swaps-in-a-spare-engine-instead-of-building-one) | 2026-12-21 | The plugin `reset()` swaps in a spare engine built off the audio thread; 18 to 29 ms and 194 allocations become 0.08 ms and none | proposed |
 | [D441](#d441-real-time-callers-of-the-engine-run-with-flush-to-zero) | 2026-12-21 | Real-time callers of the engine run with flush-to-zero; the standalone release tail drops from 16.9 to 0.83 ms per 128-frame block | proposed |
@@ -32,6 +34,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D425](#d425-the-library-note-on-fault-is-the-frozen-tick-word-in-injected-irqs-plus-an-abandoned-handler) | 2026-12-21 | Cause of the tick 557 fault; `irq_tick_step = 1` makes the note-on complete; new `Machine::irq_unfinished` counter | proposed |
 
 | [D362](#d362-kcmpresponse-writes-the-compressor-attack-and-release-pairs-opt-in---fx-compressor-response) | 2026-12-21 | `kCmpResponse` (Q16.16 cell) writes the compressor attack / release words; wired opt-in, default unchanged | proposed |
+| [D483](#d483-the-firmware-leslie-is-built-with-the-engine-and-rebooted-in-place) | 2026-12-22 | Switching the opt-in firmware Leslie on, or a host reset with it on, allocated 2.6 MB on the audio thread; it is now reserved, parked when off and rebooted in place | accepted (renumber on merge) |
 | [D480](#d480-the-firmware-reverbs-and-fx-stages-are-built-with-the-engine-not-on-the-first-block) | 2026-12-22 | The plugin built no FX stage ahead of time and the reserve call did not cover the reverbs, so the first `process()` block built seven multi-tap reverbs (21 allocator calls); now built with the engine, re-initialised in place, page table shared | accepted (renumber on merge) |
 | [D481](#d481-switching-the-fx-rate-match-parks-the-converters-instead-of-rebuilding-them) | 2026-12-22 | The firmware preset buttons toggled the rate match on the audio thread, building 14 converters and their sinc tables; they are now parked and reset | accepted (renumber on merge) |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
@@ -4272,7 +4275,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Decision:** `FirmwareFx::delay_fb_filter` (`--fx-delay-fb-filter`) runs that pair on what enters the line, in place of the engine filter. Corners are evaluated at the engine rate.
 - **Why:** Closed form within 2 ulp of the ARM words, kernel null 3.8e-7 against the oracle.
 - **Alternatives:** A 1,024-word table per unit kind (rejected: firmware-derived data, D128, and the closed form is exact enough); wait for the whole routine (rejected: its waveshaper and damping words are not captured).
-- **Impact:** `fx/fw_delay_fb.rs`, shared with `FwDelay`. Flip proposed here.
+- **Impact:** `fx/fw_delay_fb.rs`, shared with `FwDelay`. Flip proposed: 144 factory renders change, median 0.02 dB, max 1.94 dB, no new clipping ([fx-delay-feedback-words](research/fx-delay-feedback-words.md) s7).
 
 ### D486. The firmware ping-pong matrix is opt-in
 
@@ -4281,7 +4284,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Decision:** `FirmwareFx::delay_ping_pong` (`--fx-delay-ping-pong`) uses the ARM's matrix on ping-pong programs. On an Analog delay the engine's `tanh(1.15 x)` drive then applies only to the pass scaled by the feedback (the unity crossing uses `tanh(x)`), so the repeats fade up to the same feedback as without ping-pong (ASSUMED).
 - **Why:** Words VERIFIED on the ARM, null 7.7e-8 against the oracle sends.
 - **Alternatives:** Flip directly (rejected: D22, no default change here).
-- **Impact:** `fx/delay.rs`. Flip proposed here.
+- **Impact:** `fx/delay.rs`. Flip proposed: 80 factory renders change, median 0.10 dB, max 2.84 dB, one program newly clips ([fx-delay-feedback-words](research/fx-delay-feedback-words.md) s7).
 
 ### D435. Key detector: a frozen held-out truth set, labelled from frames only
 
@@ -4332,6 +4335,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** Each upgrade has a cited word or instruction; the two left have none.
 - **Alternatives:** Move A4 to the firmware's -0.35 cent (rejected: below the tune-table step and changes the default).
 - **Impact:** Doc comments and two tests. Default render unchanged.
+- **Update 2026-12-22:** Fine Tune is `VERIFIED` (value = cents, `tools/arm_fine_tune.py`). The earlier "0.5 cent per unit" reading took the divide by 50 for a divide by 100.
 
 ### D481. Switching the FX rate match parks the converters instead of rebuilding them
 
@@ -4351,7 +4355,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Decision:** (1) `reserve_firmware_stages` also builds both reverbs; `reserve_audio_stages` also covers the shared (GLOBAL) reverb chain; the plugin calls it in `new_plugin_engine`. (2) `FwReverb::set_type` and the existing `FwReverbMulti::set_type` re-initialise in place; an instance with no amount set yet is settled, as a newly built one is. (3) The multi-tap page table is built once per process and shared.
 - **Why:** Allocation and first-touch page faults in the callback are unbounded and happen exactly when the host starts, resets or changes a program.
 - **Alternatives:** build the needed reverb on a helper thread and swap it in (rejected: the block that needs it would have no reverb, so output would differ); reserve only the type of the loaded program (rejected: a type change would allocate again).
-- **Impact:** `fx/{reverb,modulation,fw_reverb,fw_rvb_core,fw_rvbm,fw_leslie_core,fw_leslie_pages}.rs`, `engine/program_fx.rs`, `nord-plugin/src/lib.rs`, `AudioCallback` exported for tests. Measured on a Linux cloud host (release, 48 kHz, 1024 frames, four notes, 3 runs): first block 27.5 to 31.9 ms before, 10.3 to 11.9 ms after (steady p50 10.5 to 11.2 ms in both); a program load block and the steady state are unchanged within noise; `initialize` 107 to 109 ms before, 111 to 138 ms after. `ns4 bench` hashes of `worst`, `typical`, `idle`, `worst-fw-chorus` and `worst-fw-spin` are unchanged. A `--legacy-reverb` user now holds the unused reverb memory too (about 100 KB per chain plus the one table).
+- **Impact:** `fx/{reverb,modulation,fw_reverb,fw_rvb_core,fw_rvbm,fw_leslie_core,fw_leslie_pages}.rs`, `engine/program_fx.rs`, `nord-plugin/src/lib.rs`, `AudioCallback` exported for tests. Measured on a Linux cloud host (release, 48 kHz, 1024 frames, four notes, 3 runs): first block 27.5 to 31.9 ms before, 10.3 to 11.9 ms after (steady p50 10.5 to 11.2 ms in both); a program load block and the steady state are unchanged within noise; `initialize` 107 to 109 ms before, 111 to 138 ms after. `ns4 bench` hashes of `worst`, `typical`, `idle`, `worst-fw-chorus` and `worst-fw-spin` are unchanged. A `--legacy-reverb` user now holds the unused reverb memory too (about 100 KB per chain plus the one table). Since #1048 the page map also holds a per-page fast path table (about 17 MB), shared the same way, so the two tables are about 23 MB per process.
 
 ### D470. FX enable gating is recorded from the ARM stage pump, and the native gate stays as it is
 
@@ -4403,6 +4407,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** flip the default (rejected: no hardware clip, D22); a fitted exponential (rejected: the curve reaches silence, an exponential does not); apply it to Poly percussion (rejected: not measured).
 - **Impact:** `organ/{percussion_fw_env,drawbar_sum,b3_weights,mod}.rs`, `render_opts.rs`, `parity_variants.rs`, `b3_bass_fw/perc_env_oracle.rs`, [organ-engine](specs/organ-engine.md) 3.1.10, OQ19, ROADMAP.
 
+### D466. The B3 Bass stage follows drawbars and percussion harmonic; `G` stops halving after three steps
+
+- **Status:** proposed 2026-12-22 (renumber on merge). No default changes.
+- **Decided by:** task (ROADMAP 7b.3 B3 Bass item); owner decides any default (D22).
+- **Context:** The opt-in Bass stage wrote the `888888888` key tables for every registration, and its `G = phi(S)` halved without limit.
+- **Decision:** The stage takes window words and `S` steps per drawbar footage (firmware drawbar law) and window 2 per percussion harmonic, from ARM captures ([bass-fw-keys.csv](research/data/bass-fw-keys.csv), [bass-voice-perc3.csv](research/data/bass-voice-perc3.csv)); `phi` stops halving at `2^-3` in both firmware organ stages. Evidence: [organ-bass-key-tables](research/organ-bass-key-tables.md).
+- **Why:** The mixed registrations equal the ARM run word for word; the capped law matches `DM 0xB44C9` to 3.6e-7 over 85 keys where the old one was 0.008 off.
+- **Alternatives:** Capture every registration (rejected: 9^9 settings, and the law is exact); run the ARM key-down at render time (rejected: no ARM in the native core); also follow percussion on, speed and level (rejected: they do not change the key-down words).
+- **Impact:** `organ/b3_fw_keys.rs`, `b3_bass_stage.rs`, `b3_bass_voice.rs`, `b3_bass_state.rs` (now test only), four tools and tests, spec, research. `--b3-bass-processor on` changes at registrations other than `888888888`; `--b3-processor on` changes only for chords past `S` = 2; default renders and `render_hash` unchanged.
+
 ### D450. Dyn Comp as on the LLE is an opt-in; the layer level law needs no change
 
 - **Status:** accepted (renumber on merge; D450 was free on `origin/main` and every open PR on 2026-12-21).
@@ -4438,7 +4452,7 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Status:** proposed 2026-12-22 (renumber on merge). No default changes.
 - **Context:** Several pedal and stick laws of the native core were `ASSUMED`. The ARM computes some of them ([arm-control-laws](research/arm-control-laws.md)).
 - **Decision:** Add `ControlLaws` (all off) with `--firmware-swell-law` (word `520 v^2 / 2^23`, B3 bleed), `--firmware-volume-law` (dB-linear between 9 knots) and `--firmware-bend-law` (whole cents, floor). Not part of `--firmware-all`. Half pedal band, output trim, Program Levels range and the Aux KB exponents stay `ASSUMED`.
-- **Why:** Swell and `CC7` are bit exact or within 2e-6 dB on the firmware run; defaults move only with owner approval (D22).
+- **Why:** The swell word and `CC7` are bit exact or within 2e-6 dB on the firmware run (that `CC4` reaches the B3 word `0xB44CD` is `ASSUMED`); defaults move only with owner approval (D22).
 - **Alternatives:** Flip the defaults now (rejected: owner decision, up to 20 dB of change); commit the 128-entry volume table (rejected: D128, the knot law is enough); a scalar B3 floor (rejected: 1.3 dB error).
 - **Impact:** `engine/control_laws.rs`, `render_opts.rs`, `tools/arm_control_laws.py`, [midi-and-control](specs/midi-and-control.md), [organ-engine](specs/organ-engine.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). `render_hash` unchanged.
 
@@ -4519,6 +4533,25 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Measured:** standalone plugin build under Xvfb with llvmpipe (sRGB off for the test), dummy audio backend, 20 s idle, two runs each: passes about 64/s to 4/s; editor window thread 16.1 and 16.3 % of one core before, 10.4 and 9.8 % after. The rest of that thread is the 4 heartbeat paints (about 15 ms CPU each with llvmpipe) and baseview's frame loop. A click redraws within 100 ms, a held keybed key lights, and the picture after unmap and map is identical. Not measured: Windows, macOS, a GPU, a DAW.
 - **Alternatives:** A slower frame tick (slows input). Telling the editor about parameter changes through `Editor::param_value_changed` instead of hashing (rejected: depends on each wrapper calling it for every path; the hash costs microseconds).
 - **Impact:** `vendor/egui-baseview/{src/pass_gate.rs,src/window.rs}`, `vendor/nih_plug_egui/src/editor.rs`, `nord-plugin/src/editor/{idle_probe.rs,idle_repaint_tests.rs,index.rs,draw.rs}`, `egui-baseview` moves from a dev-dependency to a dependency, [daw-plugin](specs/daw-plugin.md). Data other than parameters, telemetry and level (a load status, a device list) can show up to 250 ms late.
+
+### D490. Synth cutoff follows the firmware knob word (opt-in `--synth-knob-words`); the stage selection is verified
+
+- **Status:** proposed (renumber on merge)
+- **Context:** All ANALOG stage models exist, but the knob to strip word maps and the stage selection were tagged ASSUMED ([ROADMAP](ROADMAP.md) 7b.6, TD-11). The host turned the displayed cutoff into a strip word with the inverse of the idle ramp and back, which saturates at 10.9 kHz.
+- **Decision:** `SynthLayer::knob_words` (`--synth-knob-words`, default off) maps the stored cutoff knob to the corner the DSP computes from common word 1: `fc = 13.75 Hz * 2^((word / 2^24 + 52) / 12)`, `R` clipped at 1.99. It drops the round trip through `strip_cutoff_hz`. The `kFltType` identity table and the mode and wave to stage selection are tagged VERIFIED. No default changes.
+- **Why:** The real ARM hands the stored knob to the cutoff sender on 225 of 225 recalled layers and selects the same stage words as the host; the ORG core 2 pass reproduces the law for all 128 knobs within 2.8 cent after the harness offset ([synth-knob-words](research/synth-knob-words.md)). The default is not flipped because the guard scores (`synth_validate.py`) were not measured.
+- **Alternatives:** Flip the default now (rejected: no hardware clip score). Drop the fitted type and row factors together with the map (rejected: separate question, `--synth-filter-law` already does it, and D121 scored them better).
+- **Impact:** Default renders and `render_hash` are unchanged. With the flag, corners above 10.9 kHz open up to 30.5 kHz. New: `synth/fw_knob_words.rs`, `SynthLayerDecoded::filter_cutoff_knob`, `synth_knob_dump`, `tools/synth_knob_words.py`, two data CSVs.
+
+### D483. The firmware Leslie is built with the engine and rebooted in place
+
+- **Status:** accepted 2026-12-22 (renumber on merge; D480 to D489 were given for this task). Output unchanged.
+- **Decided by:** task from the repository owner (remove worst-block spikes on the audio thread, issues #654 and #691).
+- **Context:** `FirmwareOptions::apply_exact` runs on the audio thread for a firmware panel change and, since D442, when `reset()` restores the loaded options into the spare engine. With `leslie_firmware` on it built a `FwLeslie` per organ layer there (12 allocator calls, 2.6 MB); switching it off freed them.
+- **Decision:** `reserve_audio_stages` builds both processors and parks them; switching on reboots the parked one in place (`Leslie::reset`), switching off parks it again. An engine that was not reserved builds it where it did before. The processors belong to the engine, not to a program: the parked ones live in `Stage4Engine`, program snapshots and clipboards carry none, and undo, paste, swap, Layer Init and `apply_state` hand the live organ layer's Leslie (processor, gain, drive switch) to the layer that replaces it, so a restored program no longer changes the Leslie option.
+- **Why:** The reset path must stay allocation free with any loaded option.
+- **Alternatives:** have the spare-engine builder apply the loaded options (rejected: covers `reset()` only, not the panel switch); build it only when the option is loaded (rejected: the first switch happens on the audio thread).
+- **Impact:** `fx/{fw_leslie,fw_leslie_core,fw_leslie_tail}.rs`, `organ/mod.rs`, `render_opts.rs`, `engine/{mod,program_fx,snapshot,clipboard,handoff,layer_init}.rs`, `tests/first_block.rs`, `tests/leslie_is_engine_owned.rs`. Every reserved engine holds 2.6 MB more and takes about 1 ms longer to build (measured, Linux cloud host, release). The other opt-in organ processors read the OS update file when first switched on; that file read on the audio thread is not covered here.
 
 ### D487. Modern UI: layer select and layer on/off are separate buttons
 

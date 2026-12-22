@@ -36,7 +36,7 @@ The routine runs the sends (input and repeats) through `HP(a1)` then `LP(-a2)`, 
 | 2 High-pass | 87.5 .. 62.5 | 7500 |
 | 3 Band-pass | 87.5 .. 50 | 750 .. 1000 |
 
-"Bypass" still filters. Synth units hold the words for `F = 43,402.34 Hz`, piano and organ units for half that rate: the corners in Hz are the same. All 128 `kDlyFbkAmt` values of modes 1 to 3 on a synth and a piano unit: **worst 2 ulp**. `kDlyMix` does not move the words.
+"Bypass" still filters. Synth units hold the words for `F = 43,402.34 Hz`, piano and organ units for half that rate: the corners in Hz are the same. All 128 `kDlyFbkAmt` values of all four modes on a synth and a piano unit: **worst 2 ulp**. `kDlyMix` does not move the words.
 
 ## 4. Compressor response
 
@@ -80,9 +80,27 @@ Not covered: the engine delay is not the whole routine (no waveshaper, level rat
 | Master compressor | `MasterBus::set_fw_compressor`, no engine switch | as the compressor |
 | ENS / CHOR as **delay** feedback effects | **no**: the delay unit's instance words are not captured; the engine models stay | routines verified as Mod 2 |
 
+## 7. Default flip proposals (factory bank)
+
+`program_sweep` over all 384 factory programs, 96,000 frames each with the tool's default notes and velocity, one run without and one with each switch. The default and `firmware` modes of the sweep gave the same numbers. RMS and peak are whole-render changes against the baseline.
+
+| Switch | Programs with the feature | Renders changed | \|RMS change\| median / p90 / max | Over 0.5 / 1 dB | Max peak change | New clipping / NaN / silence |
+|---|---|---|---|---|---|---|
+| `--fx-compressor-response` (D362) | 14 with a fast compressor | 11 | 0.80 / 1.16 / 1.19 dB | 8 / 2 | 0.57 dB | 0 / 0 / 0 |
+| `--fx-delay-fb-filter` (D485) | 163 with a delay | 144 | 0.02 / 0.15 / 1.94 dB | 6 / 3 | 2.35 dB | 0 / 0 / 0 |
+| `--fx-delay-ping-pong` (D486) | 97 with a ping-pong delay | 80 | 0.10 / 0.85 / 2.84 dB | 17 / 7 | 3.65 dB | 1 / 0 / 0 |
+
+No program outside the feature's group changed. Ping-pong is `delay_mode & 1`; the program JSON field named `delay_ping_pong` holds a filter bit.
+
+| Switch | Proposal for the owner | Check before flipping |
+|---|---|---|
+| Compressor response | flip | `comp_fast` = response 1 is ASSUMED |
+| Delay feedback filter | flip | the engine delay is not the whole routine (s5) |
+| Ping-pong matrix | flip | `Synth Clarinet` (Bank F) newly clips 338 samples: with `kDlyFbkAmt` 0 the unity crossing adds a full-level right repeat that the engine did not have |
+
 ## Implications
 
-- Flip proposals are in [DECISIONS](../DECISIONS.md) D485, D486; none is flipped here.
+- Flip proposals are in s7; none is flipped here (D362, D485, D486).
 
 ## Follow-ups
 

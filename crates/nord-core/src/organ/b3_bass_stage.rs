@@ -8,17 +8,17 @@
 //! taps, biquads, DC blocker, 40 bit float) on a DM image of the installed model 5, both built at
 //! setup time from the user's own OS update file (D128, no file: no stage), and feeds them
 //! the key-down state the ARM would write: the weight windows and `G`
-//! ([`super::b3_bass_state`]), the generator weights ([`super::b3_bass_gen`]) and the voice records
+//! ([`super::b3_fw_keys`]), the generator weights ([`super::b3_bass_gen`]) and the voice records
 //! ([`super::b3_bass_voice`]). Two output samples per call at the DSP frame rate
 //! ([`super::farfisa_wheels::DSP_FRAME_RATE`]) are resampled to the host rate (cubic Hermite).
 //!
 //! Tags: routines and window / weight / `G` state VERIFIED (bit exact against `sharc-chain` for the
-//! recorded states); voice record jitter, the slot reuse, `DM 0xB44CB`, the drawbar and percussion
-//! settings (the tables are the `888888888` key-down) and the `G` resync after a key-up ASSUMED.
+//! recorded states), drawbar and percussion harmonic tables VERIFIED (ARM runs, D466); voice record
+//! jitter, the slot reuse, `DM 0xB44CB`, the voice records of other drawbar groups, a registration
+//! change under held keys and the `G` resync after a key-up ASSUMED.
 
 use super::b3_bass_fw::{from_env, BassImage, Machine, B3_INSTALL_DELTA};
 use super::b3_bass_gen::GenWeights;
-use super::b3_bass_state::BassState;
 use super::b3_bass_voice::{word_addr, VoiceTable, SLOTS};
 use super::b3_fw_keys::B3Keys;
 use super::farfisa_wheels::DSP_FRAME_RATE;
@@ -53,11 +53,14 @@ pub(super) fn cubic(h: &[f32; 4], mu: f32) -> f32 {
 #[derive(Debug, Clone)]
 pub(super) struct B3BassStage {
     machine: Machine,
-    state: BassState,
     gen: GenWeights,
     voices: VoiceTable,
-    /// B3 key-down state (`Some`: the stage runs the B3 processor `0x121E2B`, not the Bass).
-    pub(super) b3: Option<B3Keys>,
+    /// Key-down tables of the model: window words and `G` per drawbar footage.
+    pub(super) tables: B3Keys,
+    /// The stage runs the B3 processor `0x121E2B`, not the Bass.
+    pub(super) is_b3: bool,
+    /// Percussion on the 3rd harmonic (Bass tables only).
+    third: bool,
     /// Transposed key registered by `note_on` of each note (`-1` = none).
     keys: [i16; 128],
     /// Key-downs since the last idle period (selects the voice slot).
@@ -82,10 +85,11 @@ impl B3BassStage {
         machine.enable_native();
         Self {
             machine,
-            state: BassState::new(),
             gen: GenWeights::new(),
             voices: VoiceTable::new(),
-            b3: None,
+            tables: B3Keys::new_bass(),
+            is_b3: false,
+            third: false,
             keys: [-1; 128],
             presses: 0,
             cooldown: 0,
@@ -108,17 +112,15 @@ impl B3BassStage {
         s.machine.load_image(B3_INSTALL_DELTA);
         s.machine.set_programs(Some(&image.gen), &image.b3);
         s.voices = VoiceTable::new_b3();
-        s.b3 = Some(B3Keys::new());
+        s.tables = B3Keys::new();
+        s.is_b3 = true;
         s
     }
 
     /// Writes the held-key state words into the machine DM.
     fn push_state(&mut self) {
         let m = &mut self.machine;
-        let (w1, w2) = match &self.b3 {
-            Some(b) => b.windows(),
-            None => self.state.windows(),
-        };
+        let (w1, w2) = self.tables.windows();
         for (k, &v) in w1.iter().enumerate() {
             m.wr_f(W1_ADDR + k as u32, v);
         }
@@ -128,16 +130,15 @@ impl B3BassStage {
         for note in GEN_NOTES {
             m.wr_f(GEN_ADDR + (note - 36) as u32, self.gen.weight(note));
         }
-        m.wr_f(
-            G_ADDR,
-            self.b3.as_ref().map_or_else(|| self.state.g(), B3Keys::g),
-        );
+        m.wr_f(G_ADDR, self.tables.g());
     }
 
-    /// New drawbar levels of the B3 key tables; held keys are replayed into the machine at once
-    /// (a drawbar move or the first render after a key-down must reach the DM words).
-    pub(super) fn set_b3_drawbars(&mut self, d: &[u8; 9]) {
-        if self.b3.as_mut().is_some_and(|b| b.set_drawbars(d)) {
+    /// Drawbar levels and percussion harmonic of the key tables; held keys are replayed into the
+    /// machine at once (a move or the first render after a key-down must reach the DM words).
+    /// The B3 processor reads no percussion weight, so its table has the 2nd harmonic only.
+    pub(super) fn set_registration(&mut self, d: &[u8; 9], third: bool) {
+        self.third = third && !self.is_b3;
+        if self.tables.set_registration(d, self.third) {
             self.push_state();
         }
     }
@@ -157,12 +158,9 @@ impl B3BassStage {
             self.presses = 0;
         }
         self.keys[note] = key as i16;
-        self.state.key_down(key as u8);
-        if let Some(b) = self.b3.as_mut() {
-            b.key_down(key as u8);
-        }
+        self.tables.key_down(key as u8);
         self.gen.key_down(key as usize);
-        if let Some(words) = self.voices.words(key as usize) {
+        if let Some(words) = self.voices.words(key as usize, self.third) {
             let slot = self.presses % SLOTS;
             for (i, &w) in words.iter().enumerate() {
                 self.machine.wr(word_addr(slot, i), w);
@@ -180,10 +178,7 @@ impl B3BassStage {
             return;
         }
         self.keys[note] = -1;
-        self.state.key_up(key as u8);
-        if let Some(b) = self.b3.as_mut() {
-            b.key_up(key as u8);
-        }
+        self.tables.key_up(key as u8);
         self.gen.key_up(key as usize);
         self.push_state();
         if !self.keys.iter().any(|&k| k >= 0) {
@@ -312,8 +307,11 @@ impl OrganLayer {
     /// Key event hook of `note_on` / `note_off`.
     pub(super) fn b3_bass_key(&mut self, note: usize, down: bool) {
         let oct = i32::from(self.octave_shift.clamp(-2, 2)) * 12;
+        let drawbars = *self.active_drawbars();
+        let third = self.percussion_third_harmonic;
         if let Some(b) = self.b3_bass.as_mut() {
             if down {
+                b.set_registration(&drawbars, third);
                 b.note_on(note, note as i32 + oct);
             } else {
                 b.note_off(note);
@@ -325,7 +323,13 @@ impl OrganLayer {
     pub(super) fn sum_b3_bass(&mut self) -> f32 {
         let level = super::b3_weights::DRY_GAIN * self.level_law().bus_gain();
         let fs = self.sample_rate;
-        level * self.b3_bass.as_mut().map_or(0.0, |b| b.process(fs))
+        let drawbars = *self.active_drawbars();
+        let third = self.percussion_third_harmonic;
+        level
+            * self.b3_bass.as_mut().map_or(0.0, |b| {
+                b.set_registration(&drawbars, third);
+                b.process(fs)
+            })
     }
 }
 
@@ -356,7 +360,7 @@ mod tests {
         }
         // the sixth press reuses slot 0: the record of key 79 sits at `0x954E6`
         let first = s.machine.rd(super::super::b3_bass_voice::word_addr(0, 4));
-        let want = s.voices.words(79).unwrap()[4];
+        let want = s.voices.words(79, false).unwrap()[4];
         assert_eq!(first, want);
         assert!(s.active());
     }

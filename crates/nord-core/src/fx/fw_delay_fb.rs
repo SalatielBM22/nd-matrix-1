@@ -83,7 +83,7 @@ fn pole(hz: f64, fs: f64) -> f64 {
 /// | Hp | 87.5 .. 62.5 | 7500 |
 /// | Bp | 87.5 .. 50 | 750 .. 1000 |
 ///
-/// VERIFIED: ARM harness, all 128 `kDlyFbkAmt` values of the three modes on a synth unit (words at
+/// VERIFIED: ARM harness, all 128 `kDlyFbkAmt` values of all four modes on a synth unit (words at
 /// 43,402.34 Hz) and a piano unit (words at half that rate), within 2 ulp
 /// (`tools/fx_delay_fb_words.py`, `docs/research/fx-delay-feedback-words.md` s3). The corner
 /// frequencies are rate independent, so the engine evaluates them at its own rate.
@@ -166,7 +166,7 @@ mod tests {
             let (g1, g2) = feedback_poles(mode, fb as f32 / 127.0, fs);
             for (got, want) in [(g1, a1), (g2, a2)] {
                 let ulp = got.to_bits().abs_diff(want);
-                assert!(ulp <= 3, "{mode:?} fb {fb} fs {fs}: {got} {ulp} ulp");
+                assert!(ulp <= 2, "{mode:?} fb {fb} fs {fs}: {got} {ulp} ulp");
             }
         }
     }

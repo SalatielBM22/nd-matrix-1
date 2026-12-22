@@ -138,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
         moving = sorted(a for a in seen[-1] if len({s.get(a) for s in seen}) > 1)
         a1_at, a2_at = moving[:2]
         worst = 0
-        for mode in (1, 2, 3):
+        for mode in (0, 1, 2, 3):
             apply(unit, "kDlyFbkFilt", mode)
             for fb in range(128):
                 apply(unit, "kDlyFbkAmt", fb)
