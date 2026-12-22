@@ -115,9 +115,17 @@ def slim(hands: Sequence[Sequence[Sequence[float]]]) -> list[list[Any]]:
 
 
 def dump_window(
-    media: Path, start_s: float, duration_s: float, fps: float, model: Path
+    media: Path,
+    start_s: float,
+    duration_s: float,
+    fps: float,
+    model: Path,
+    y0: float = DUMP_CROP_Y0,
 ) -> dict[str, Any]:
-    """Landmarks per frame for a clip (runs inside the mediapipe venv)."""
+    """Landmarks per frame for a clip (runs inside the mediapipe venv).
+
+    ``y0`` is the top of the frame part the model sees, as a fraction of the frame height.
+    """
     import key_frames  # noqa: PLC0415
     import numpy as np  # noqa: PLC0415
 
@@ -133,7 +141,7 @@ def dump_window(
         min_hand_presence_confidence=0.3,
         min_tracking_confidence=0.3,
     )
-    crop = (0.0, DUMP_CROP_Y0, 1.0, 1.0)
+    crop = (0.0, y0, 1.0, 1.0)
     frames: list[dict[str, Any]] = []
     with vision.HandLandmarker.create_from_options(options) as lm:
         for t, rgb in key_frames.iter_frames(media, start_s, duration_s, fps, crop):

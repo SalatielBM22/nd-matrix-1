@@ -101,7 +101,10 @@ impl SynthParam {
             P::OscMode(m) => l.osc_mode = m,
             P::Waveform(w) => l.waveform = w,
             P::OscCtrl(v) => apply_osc_ctrl(l, v.clamp(0.0, 1.0)),
-            P::PulseWidth(v) => l.pulse_width = v.clamp(PULSE_WIDTH_MIN, 0.95),
+            P::PulseWidth(v) => {
+                l.pulse_width = v.clamp(PULSE_WIDTH_MIN, 0.95);
+                l.pure_pulse_width = None;
+            }
             P::WavetableIndex(i) => l.wavetable_index = i.min(63),
             P::FmRatio(r) => l.fm_ratio = r.clamp(0.25, 16.0),
             P::FmSubAmount(a) => l.fm_sub_amount = a.clamp(0.0, 1.0),
@@ -427,5 +430,15 @@ mod tests {
         assert_eq!(l.perf.arp_division, ClockDivision::Quarter);
         assert!(l.perf.kb_hold && l.perf.kb_hold_exclude);
         assert_eq!(l.octave_offset, -3);
+    }
+
+    #[test]
+    fn an_explicit_width_edit_drops_the_loaded_pure_pulse() {
+        let mut l = SynthLayer::new(48_000.0);
+        l.pure_pulse_width = Some(0.33);
+        SynthParam::OscCtrl(0.5).apply(&mut l);
+        assert_eq!(l.pure_pulse_width, Some(0.33));
+        SynthParam::PulseWidth(0.2).apply(&mut l);
+        assert_eq!(l.pure_pulse_width, None);
     }
 }
