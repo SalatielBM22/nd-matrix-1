@@ -1,5 +1,6 @@
 //! The layer jobs against the frame by frame generator they replaced.
 
+use super::super::block::MIN_PARALLEL_FRAMES;
 use super::*;
 use crate::bench::Scenario;
 use crate::engine::TriggerPoint;
@@ -10,7 +11,8 @@ impl Stage4Engine {
     fn generate_frame(&mut self) -> [[f32; 2]; 7] {
         self.master_clock.advance(self.sample_rate);
         self.pedals.triple.tick();
-        self.organ_trigger.tick(&mut self.organ_a, &mut self.organ_b);
+        self.organ_trigger
+            .tick(&mut self.organ_a, &mut self.organ_b);
         let bpm = self.master_clock.bpm;
         let mut reset = false;
         for synth in [&mut self.synth_a, &mut self.synth_b, &mut self.synth_c] {
@@ -139,7 +141,14 @@ fn render(
     block: usize,
     chunk: fn(&mut Stage4Engine, &mut [[f32; 4]]),
 ) -> Rendered {
-    let mut e = busy(firmware_morph);
+    render_from(busy(firmware_morph), block, chunk)
+}
+
+fn render_from(
+    mut e: Stage4Engine,
+    block: usize,
+    chunk: fn(&mut Stage4Engine, &mut [[f32; 4]]),
+) -> Rendered {
     let mut out = vec![[0.0f32; 4]; 1600];
     let mut phases = Vec::new();
     let (first, rest) = out.split_at_mut(RESET_AT);
@@ -201,4 +210,17 @@ fn jobs_run_in_any_order() {
         all
     };
     assert_eq!(run(false), run(true));
+}
+
+#[test]
+fn a_pool_renders_the_frame_by_frame_generator_bit_for_bit() {
+    let _flush = crate::flush_denormals::FlushDenormals::enable();
+    let pool = std::sync::Arc::new(crate::fx_pool::FxPool::new(3, || {}).expect("threads start"));
+    for block in [MIN_PARALLEL_FRAMES - 1, MIN_PARALLEL_FRAMES, BLOCK_MAX] {
+        let want = render(true, block, Stage4Engine::reference_chunk);
+        let mut e = busy(true);
+        e.set_fx_pool(Some(pool.clone()));
+        let got = render_from(e, block, Stage4Engine::render_chunk);
+        assert!(got == want, "pooled output differs at {block}");
+    }
 }

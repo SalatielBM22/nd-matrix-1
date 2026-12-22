@@ -13,9 +13,9 @@
 //! program loads), so a caller that splits its buffer at an event's frame keeps the event sample
 //! accurate. Allocation free; the columns are allocated with the engine.
 //!
-//! With an [`FxPool`] set ([`Stage4Engine::set_fx_pool`]) the jobs of a range run on several
-//! cores; a job only borrows its own rack and columns, so the output does not change
-//! (`docs/specs/fx-worker-pool.md`).
+//! With an [`FxPool`] set ([`Stage4Engine::set_fx_pool`]) the jobs of the first and of the second
+//! stage run on several cores, one fork/join per stage; a job only borrows its own layers or rack
+//! and columns, so the output does not change (`docs/specs/fx-worker-pool.md`).
 
 use super::*;
 use crate::fx_pool::FxPool;
@@ -24,10 +24,10 @@ use std::sync::Arc;
 /// Longest range one pass of the three stages covers; longer buffers are split.
 pub const BLOCK_MAX: usize = 64;
 /// Shorter ranges (a host splitting at MIDI events) run their jobs on the calling thread: waking
-/// the workers would cost about as much as it saves.
-/// ASSUMED: one rack takes about 2 us per frame, so 32 frames are some 60 us of work per job
-/// against a wake-up of some 10 us. Only affects timing, never the output.
-const MIN_PARALLEL_FRAMES: usize = 32;
+/// the workers would cost about as much as it saves. The generate and the FX stage share it.
+/// ASSUMED: one rack or one synth layer takes about 2 us per frame, so 32 frames are some 60 us of
+/// work per job against a wake-up of some 10 us. Only affects timing, never the output.
+pub(super) const MIN_PARALLEL_FRAMES: usize = 32;
 
 /// The seven layer signal columns (layer output in, rack output after the FX stage) and the wet
 /// share of each rack per frame.
@@ -78,14 +78,14 @@ fn run_slot(job: &mut Option<FxJob<'_>>) {
 }
 
 impl Stage4Engine {
-    /// Runs the FX jobs of the block renderers on `pool`, or on the calling thread again with
+    /// Runs the layer and FX jobs of the block renderers on `pool`, or on the calling thread again with
     /// `None`. Call it off the audio thread: dropping the last owner of a pool joins its threads.
     /// The output does not change either way.
     pub fn set_fx_pool(&mut self, pool: Option<Arc<FxPool>>) {
         self.fx_pool = pool;
     }
 
-    /// Worker threads the FX jobs run on besides the caller; `0` without a pool.
+    /// Worker threads the jobs run on besides the caller; `0` without a pool.
     pub fn fx_workers(&self) -> usize {
         self.fx_pool.as_ref().map_or(0, |p| p.workers())
     }

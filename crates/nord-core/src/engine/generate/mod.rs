@@ -6,6 +6,7 @@
 //! may run in any order. What the layers share is constant over a range: morph controllers, tempo,
 //! swell and every switch change only between render calls.
 
+use super::block::MIN_PARALLEL_FRAMES;
 use super::*;
 use crate::synth_morph::SynthMorphSet;
 
@@ -135,19 +136,40 @@ impl GenJob<'_> {
     }
 }
 
+/// Runs the job in a pool slot (the pool hands out `&mut`, [`GenJob::run`] consumes).
+fn run_slot(job: &mut Option<GenJob<'_>>) {
+    if let Some(job) = job.take() {
+        job.run();
+    }
+}
+
 impl Stage4Engine {
     /// The generate stage of `frames` frames (at most [`BLOCK_MAX`]) into the layer columns.
     pub(super) fn run_generate_stage(&mut self, frames: usize) {
         let mut resets = [0u64; 3];
-        self.gen_jobs(frames, &mut resets)
-            .into_iter()
-            .for_each(GenJob::run);
+        // Taken out so the jobs can borrow the engine; moving the `Arc` costs nothing.
+        let pool = self.fx_pool.take();
+        match &pool {
+            Some(pool) if frames >= MIN_PARALLEL_FRAMES => {
+                let mut slots = self.gen_jobs(frames, &mut resets).map(Some);
+                if !pool.run(&mut slots, run_slot) {
+                    // Another engine holds the workers: this range runs on one core.
+                    slots.iter_mut().for_each(run_slot);
+                }
+            }
+            _ => self
+                .gen_jobs(frames, &mut resets)
+                .into_iter()
+                .for_each(GenJob::run),
+        }
+        self.fx_pool = pool;
         self.advance_clocks(frames, resets.iter().fold(0, |all, r| all | r));
     }
 
     /// The jobs of a range, the longest first (a pool claims them in order).
-    /// EMPIRICAL: with 88 keys held a synth layer takes about twice as long as the organ pair or
-    /// a piano layer (`docs/research/fx-worker-pool.md` section 6). Only affects timing.
+    /// EMPIRICAL: with 88 keys held, a synth layer takes about 0.22 ms per 128 frames, the organ
+    /// pair 0.15 ms and a piano layer 0.10 ms (temporary timers on `main` @ `6b77d355`, one
+    /// thread). Only affects timing.
     pub(super) fn gen_jobs<'a>(
         &'a mut self,
         frames: usize,
@@ -217,3 +239,20 @@ impl Stage4Engine {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_clocks {
+    use super::*;
+
+    #[test]
+    fn a_recorded_reset_restarts_the_beat_phase_at_its_frame() {
+        let mut e = Stage4Engine::new(48_000.0);
+        let mut want = Stage4Engine::new(48_000.0).master_clock;
+        e.advance_clocks(10, 1 << 4);
+        // Frames 5..10 advance from zero; frame 4 resets after its own advance.
+        for _ in 0..5 {
+            want.advance(48_000.0);
+        }
+        assert_eq!(e.master_clock.beat_phase, want.beat_phase);
+    }
+}
