@@ -43,7 +43,7 @@ Chain run, 48 kHz, filter Low-pass, `kDlyFbkAmt` 0.8, a 50 ms 1.5 kHz burst; ene
 ## 4. Still not the whole routine
 
 - **ASSUMED:** the two frame call of `0x1206B0` for every unit (synth units run `0x1208AF`, two blocks per call); the engine sample scale is the bus scale.
-- The words are per call, so their time in seconds follows the unit: synth units run at the DSP frame rate `F`, piano and organ units at `F/2` ([fx-delay-feedback-words](fx-delay-feedback-words.md)). The meters fall to 1/e in 0.23 s on a synth unit and 0.46 s on a piano or organ unit. The first version of this stage used `F` for every unit.
+- The words are the same on every unit. The meters decay once per block of 2 frames and the ratio is smoothed once per call ([fx-unit-rates](fx-unit-rates.md)): the meters fall to 1/e in 0.12 s on a synth unit and 0.23 s on a piano or organ unit, the ratio in 0.23 s on all. Corrected 2026-12-22: earlier versions assumed half these sample rates.
 - **Feedback effects** (`kDlyFbFxType`): the ARM installs a second stage record after the delay (`0x123798` / `0x1238EB` Chorus, the Mod 2 routines; `0x1243EF` Ensemble; `0x124562` Vibe; `0x123A3E` Flam; `0x123C0F` or `0x123ABE` Space). Both records name the same input buffer (`0xC0458` on synth unit 0). Read as a plain series chain, that would put the effect on the dry signal too, so how the DSP's stage walker routes it has to be decoded before any of them is ported. Not ported.
 - The organ unit's variant `0x1208D9` reads other time words; ASSUMED: its level stage is the one above.
 
