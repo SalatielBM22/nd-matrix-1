@@ -16,7 +16,7 @@ A native Rust organ that matches the firmware, with firmware emulation as oracle
 ## Acceptance Criteria
 - [x] Table per item with evidence and error (`docs/research/organ-bleed-click.md`)
 - [x] Opt-in only, default render unchanged with a test
-- [x] Decisions D500 to D502
+- [x] Decisions D500, D503, D504
 - [x] What needs real audio is listed
 
 ## Out of Scope

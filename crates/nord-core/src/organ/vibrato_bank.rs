@@ -21,7 +21,7 @@ pub const WHEEL0_MIDI: i32 = 24;
 /// Reference pitch of MIDI 69 before Fine Tune.
 ///
 /// VERIFIED to 0.35 cent: with the DSP frame rate 43 402.34375 Hz and the ARM's default tune word
-/// `0x3FA02A00` the firmware ladder is C1 -0.35 cent (`docs/research/dsp-frame-rate.md`, D502),
+/// `0x3FA02A00` the firmware ladder is C1 -0.35 cent (`docs/research/dsp-frame-rate.md`, D504),
 /// checked by `tests::firmware_wheel_0_is_c1_of_the_440_ladder`.
 pub const A4_HZ: f64 = 440.0;
 

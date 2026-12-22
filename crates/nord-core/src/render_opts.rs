@@ -854,8 +854,8 @@ impl FirmwareOptions {
         }
         if let Some(v) = value("--b3-wheel-law") {
             o.b3_wheel_law = Some(parse_on_off("--b3-wheel-law", v)?);
-            if o.b3_wheel_law == Some(true) {
-                crate::organ::b3_wheel_law_status()?;
+            if o.b3_wheel_law == Some(true) && !crate::organ::b3_wheel_law_status()? {
+                return Err("--b3-wheel-law on needs NS4_WAVE_TABLES (an OS update file)".into());
             }
         }
         if let Some(v) = value("--b3-tail") {

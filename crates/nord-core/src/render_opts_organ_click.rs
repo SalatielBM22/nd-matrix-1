@@ -54,6 +54,10 @@ mod tests {
         assert_eq!(o.b3_wheel_law, Some(false));
         assert!(o.summary().contains("b3-wheel-law=off"));
         assert!(FirmwareOptions::from_args(&args(&["--b3-wheel-law", "x"])).is_err());
+        // without an OS update file "on" must fail instead of reporting a law it cannot apply
+        if std::env::var_os("NS4_WAVE_TABLES").is_none() {
+            assert!(FirmwareOptions::from_args(&args(&["--b3-wheel-law", "on"])).is_err());
+        }
         let mut e = Stage4Engine::new(48_000.0);
         apply_b3_wheel_law(&mut e, Some(false));
         assert!(!e.organ_a.b3_wheel_law_loaded() && !e.organ_b.b3_wheel_law_loaded());

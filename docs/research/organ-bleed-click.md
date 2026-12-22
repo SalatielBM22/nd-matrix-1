@@ -15,7 +15,7 @@
 | Click Level High | +6 dB louder click (`click_scale` 2.0) | **no louder click**: a per-wheel weight curve, 0 to -5.81 dB (s3) | VERIFIED, gain error 9.1e-7; the +6 dB is rejected | what High sounds like on the instrument |
 | Click burst itself (noise, 1.8 / 2.4 kHz, Q, 2.5 ms, levels 0.16 / 0.06 / 0.05) | ASSUMED | no noise generator found: a B3 key-down is weight words only (s4) | stays ASSUMED | **yes**: transient spectrum, length and level of a recorded key-down and key-up |
 | Bank: wheel 0 = MIDI 24 | ASSUMED | ARM key map | VERIFIED ([organ-weights](organ-weights.md) s2) | no |
-| Bank: A4 = 440 | ASSUMED | ladder is C1 -0.35 cent at the DSP frame rate and default tune word | VERIFIED to 0.35 cent (D502) | the instrument's crystal ([dsp-frame-rate](dsp-frame-rate.md)) |
+| Bank: A4 = 440 | ASSUMED | ladder is C1 -0.35 cent at the DSP frame rate and default tune word | VERIFIED to 0.35 cent (D504) | the instrument's crystal ([dsp-frame-rate](dsp-frame-rate.md)) |
 | Bank: gain `raw / 2^23` | ASSUMED | ARM sends `0x3F7FFFFE` for `0x7FFFFF` | VERIFIED, bit exact | no |
 | Bank: table follows vibrato on/off | ASSUMED | level = vibrato-enable byte (s5) | VERIFIED (ARM side) | how audible the detune is |
 | Bank: Fine Tune value to cents | ASSUMED | index `r1 * 64 / 100 + 0x1F3` with 0.78125 cent steps: 0.5 cent per unit of `r1`; the menu value behind `r1` is not traced | stays ASSUMED | a pitch reading at two menu values |
@@ -56,7 +56,11 @@ NS4_WAVE_TABLES=<OS update zip> cargo test -p nord-core --lib wheel_law
 ## Implications
 
 - `--b3-wheel-law on` (D500) gives the native B3 the firmware leakage and High curve. Default off.
-- The legacy `+6 dB` of High and the 0.008 / 1.5x bleed remain only as `ASSUMED` behaviour of the default render (D501).
+- The legacy `+6 dB` of High and the 0.008 / 1.5x bleed remain only as `ASSUMED` behaviour of the default render (D503).
+
+Cost: one retarget with all 79 slots driven, Vintage 2 and High, takes 4.5 us (release build, one
+timing on a 4-core cloud container, not a unit test). It runs on the audio thread only when keys,
+drawbars, octave, law or options change; one 48 kHz sample lasts 20.8 us.
 
 ## Follow-ups
 

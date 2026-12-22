@@ -125,7 +125,7 @@ The ARM routine `0xC022D9F0(this, level)` programs the 184 increments from a tab
 | Vibrato level not 1 | exact 12-TET table `bank0_CODE@0x444188`: copies identical, spread 0.00 cent, step 100.00 cent (max 0.055 cent from `2^(w/12)`, word quantisation); gains (setter idx 5..8) `0x7FFFFF, 0, 0x7FFFFF, 0` (flag 0) | VERIFIED |
 | Vibrato level 1 | detuned table `@0x443EA8`: `DETUNE_CENTS[j]` (mean +0.11, rms 1.41, range -2.49..+2.46 cent; copies of a wheel differ 1.90 cent rms); gains `0x600000, 0x600000, 0x300000, 0x300000` (flag 0); flag-1 variants in the research doc | VERIFIED |
 | Reading of the detune | vibrato / chorus switch: the organ apply passes the vibrato-enable byte as the level ([organ-bleed-click](../research/organ-bleed-click.md) s5); manual p.21. Replaces the earlier constant `-0.945 / +0.945` cent pair (`COPY_SPREAD_CENTS`, removed) | VERIFIED |
-| Pitch anchor | wheel 0 = MIDI 24 (C1), A4 = 440 Hz; the organ is equal tempered, not Hammond gear-ratio tuned (the gear table above applies to `Legacy` only). The ARM ladder is -0.35 cent from it (D502) | VERIFIED |
+| Pitch anchor | wheel 0 = MIDI 24 (C1), A4 = 440 Hz; the organ is equal tempered, not Hammond gear-ratio tuned (the gear table above applies to `Legacy` only). The ARM ladder is -0.35 cent from it (D504) | VERIFIED |
 | Fine Tune | `OrganLayer::fine_tune_cents`, multiplies every frequency by `2^(cents/1200)`; clamped to the firmware tune table range -400..+381 cent (the Fine Tune handler writes the bank rate `DM 0xC27C5`) | range VERIFIED, mapping ASSUMED |
 | Copy mix | `OrganLayer::detuned_copies` selects the table. The mix stage applies the lane matrix `out_x = g5 tx + g8 ty`, `out_y = g6 ty + g7 tx` (`vibrato_bank::lane_matrix`, [3.1.3](#313-mix-stage-of-the-bank-oracle-chain)); the mono bus uses its mean: exact `[1, 0]`, detuned `[0.5625, 0.5625]` (+1.02 dB against exact for equal copies). `ToneBank::advance_lanes` gives both lanes (not routed to the stereo path) | matrix VERIFIED, mono mean is a modelling choice, int-to-float `raw / 2^23` VERIFIED |
 
@@ -404,7 +404,7 @@ $$out_i = \Big(w_i + 2^{-s}\sum_{j \ge j_0} M_{j,i}\, w_j\Big)\, c_i$$
 
 - `c` is 1 for Click Level Normal and the firmware curve (0 to -5.81 dB) for High. With the law active High does not raise the noise burst.
 - The law replaces the native bleed of 3.4, and Layer Init keeps it.
-- `M` (79 x 79 bytes) and `c` are read at setup from `NS4_WAVE_TABLES` (D128). Without the file the switch does nothing.
+- `M` (79 x 79 bytes) and `c` are read at setup from `NS4_WAVE_TABLES` (D128). Without the file `--b3-wheel-law on` is an error; the library call leaves the default weights.
 - Not covered: percussion, B3 Bass, the `--b3-processor` stage, other models.
 - Tests: `b3_wheel_law::tests`, `render_opts_organ_click::tests`, `tools/tests/test_arm_b3_wheel_law.py`; ARM equality by `tools/arm_b3_wheel_law.py verify`.
 
