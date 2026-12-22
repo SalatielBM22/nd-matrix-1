@@ -13,15 +13,14 @@ use super::Machine;
 use std::collections::HashMap;
 
 // Entry points of the three SPI read routines are in `layout.rs` (`spi_read4/2`, `spi_transfer`).
-/// VERIFIED: comm index of the SY chip. The ARM sends the SY image's state codes (image 3 of the
-/// download order) to comm 3 (`lle_engine_run --dump-msgs`, `lle-assumption-audit.md` s6).
-/// Kept consistent with `nord_lle::engine::SY_COMM` by `assumption_cross_checks.rs`.
+/// EMPIRICAL: comm index of the SY chip. In one `lle_engine_run --dump-msgs` run the ARM sent the
+/// SY image's state codes (image 3 of the download order) to comm 3 (`lle-assumption-audit.md`
+/// s6). Kept consistent with `nord_lle::engine::SY_COMM` by `assumption_cross_checks.rs`.
 pub const SY_CHIP: u32 = 3;
 /// ASSUMED: the decoded `SPI_READN` sites read 1 to 4 words; a larger count falls back.
 const READN_MAX: u32 = 4;
-/// VERIFIED: SY idle voice mask DM words. The frame loop zeroes them (`0x1C0719`) and only the
-/// idle stage (`0x1C07B0`, which the reset stage falls into) sets a voice's bit (`0x1C07C9`).
-/// Check: `python tools/check_sy_return.py`.
+/// VERIFIED: SY idle voice mask DM words. The frame loop zeroes them (`0x1C0719`) and `0x1C07C9`
+/// stores to them. Check: `python tools/check_sy_return.py`.
 const IDLE_MASK: u32 = 0x92196;
 /// VERIFIED: SY release mask DM words, zeroed by the same loop (`0x1C071C`); the release stage
 /// `0x1C083C` sets bit `k` (`0x1C0848`). Check: `python tools/check_sy_return.py`. The model's
@@ -42,11 +41,12 @@ pub const STATE_BASE: u32 = 0x92414;
 /// VERIFIED: DM stride between voice records, the loop's `M5` (`0x1C0711`). Check:
 /// `python tools/check_sy_return.py`.
 pub const STATE_STRIDE: u32 = 0x38;
-/// VERIFIED: the stages that set the idle bit; both codes are literals of the ARM image. Check:
-/// `python tools/check_sy_return.py`.
+/// ASSUMED: the stages that set the idle bit (idle `0x1C07B0`, and reset, which falls into it),
+/// read from the SY listing. No check reproduces it; `check_sy_return.py` only confirms that both
+/// codes are literals of the ARM image.
 pub const IDLE_STATES: [u32; 2] = [0x1C07B0, 0x1C0794];
-/// VERIFIED: the stages that do not set the idle bit (no store to `0x92196` outside `0x1C07B0`);
-/// both codes are literals of the ARM image. Check: `python tools/check_sy_return.py`.
+/// ASSUMED: the stages that do not set the idle bit, read from the SY listing (no check scans for
+/// other stores to `0x92196`). The codes themselves are literals of the ARM image.
 pub const BUSY_STATES: [u32; 2] = [0x1C07CD, 0x1C084C];
 
 /// One read the ARM made (kept only while [`DspReturn::log_cap`] is non-zero).

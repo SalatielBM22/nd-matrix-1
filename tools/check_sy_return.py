@@ -3,8 +3,10 @@
 
 The Rust constants (`dsp_return.rs`, `live_sy.rs`) are read from the sources and compared with
 
-* operands of the SY1SY2 image's per frame voice loop and of its stage A states, and
+* operands of the SY1SY2 image's per frame voice loop, and
 * literal words of `bank0_CODE.bin`, where the ARM holds the state codes it sends.
+
+It does not check which stages set the idle bit, nor the comm index of the SY chip.
 
 Only addresses of instructions are stored here, no firmware bytes or listing text. The image is the
 local, git-ignored `target/fw_unpacked/bank0_CODE.bin` (OS v1.66); without it the tool prints
@@ -46,6 +48,13 @@ def rust_const(text: str, name: str) -> list[int] | None:
     if not m:
         return None
     return [int(v.strip().replace("_", ""), 0) for v in m.group(1).split(",") if v.strip()]
+
+
+def state_word(text: str) -> int | None:
+    """`STATE_WORD`, written in the source as `REC_BASE + offset`, or None."""
+    m = re.search(r"const STATE_WORD: [^=]+= REC_BASE \+ (\w+);", text)
+    base = rust_const(text, "REC_BASE")
+    return base[0] + int(m.group(1), 0) if m and base else None
 
 
 def operand(text: str) -> int:
@@ -104,9 +113,14 @@ def compare(code: bytes, sources: list[str], measured: dict[str, list[int]]) -> 
     text = "\n".join(sources)
     bad = []
     for name, want in measured.items():
-        got = rust_const(text, name)
-        if got != want:
-            bad.append(f"{name}: source {got}, image {want}")
+        # every file that declares the name has to agree, not only the first one
+        found = [v for v in (rust_const(s, name) for s in sources) if v is not None]
+        if not found:
+            bad.append(f"{name}: not in the sources, image {want}")
+        bad += [f"{name}: source {got}, image {want}" for got in found if got != want]
+    words = [w for w in (state_word(s) for s in sources) if w is not None]
+    if "STATE_BASE" in measured and words != measured["STATE_BASE"]:
+        bad.append(f"STATE_WORD: source {words}, image {measured['STATE_BASE']}")
     states = ("STATE_IDLE", "STATE_RESET", "STATE_PREPARE", "STATE_GO")
     for name in states:
         got = rust_const(text, name)
@@ -139,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     if bad:
         return 1
-    print(f"ok: {len(measured) + 6} SY constants agree with the images")
+    print(f"ok: {len(measured) + 7} SY constants agree with the images")
     return 0
 
 

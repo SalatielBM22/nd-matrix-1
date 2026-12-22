@@ -65,3 +65,16 @@ def test_compare_reports_each_disagreement():
 def test_without_the_image_the_tool_skips(tmp_path, capsys):
     assert sy.main([str(tmp_path / "none.bin")]) == 0
     assert capsys.readouterr().out.startswith("SKIPPED")
+
+
+def test_every_declaration_and_the_state_word_are_compared():
+    other = "pub const VOICES: u32 = 40;\n"
+    bad = sy.compare(CODE, [SRC, other], {"VOICES": [56]})
+    assert bad == ["VOICES: source [40], image [56]"]
+    live = "pub const REC_BASE: u32 = 0x9_2400;\npub const STATE_WORD: u32 = REC_BASE + 0x14;\n"
+    assert sy.state_word(live) == 0x92414
+    assert sy.compare(CODE, [SRC, live], {"STATE_BASE": [0x92414]})[0].startswith("STATE_BASE")
+    wrong = live.replace("0x14", "0x18")
+    assert any(
+        x.startswith("STATE_WORD") for x in sy.compare(CODE, [wrong], {"STATE_BASE": [0x92414]})
+    )

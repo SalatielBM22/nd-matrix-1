@@ -187,10 +187,11 @@ python tools/lle_sensitivity.py --tree ../sens --images target/lle168 --out sens
 
 | Item | Result | Evidence |
 |---|---|---|
-| `IDLE_MASK` `0x92196`, `RELEASE_MASK` `0x9219A` | `VERIFIED` | zeroed by the frame loop; set by stage `0x1C07B0` and `0x1C083C` |
+| `IDLE_MASK` `0x92196`, `RELEASE_MASK` `0x9219A` | `VERIFIED` | zeroed by the frame loop; stored to at `0x1C07C9` and `0x1C0848` |
 | `VOICES` 56, `STATE_BASE` `0x92414`, `STATE_STRIDE` `0x38` | `VERIFIED` | loop count, record pointer minus 18, `M5` of the SY image |
-| `IDLE_STATES`, `BUSY_STATES`, `live_sy::STATE_*` | `VERIFIED` | SY stage code and ARM literal words; no other store to the idle mask |
-| `SY_CHIP` 3 | `VERIFIED` (run) | the ARM sends those state codes to comm 3, the fourth downloaded image |
+| `STATE_*` codes, `live_sy::STATE_WORD` | `VERIFIED` | ARM literal words; `REC_BASE + 0x14` equals the loop's state base |
+| Which states are idle or busy (`IDLE_STATES`, `BUSY_STATES`) | `ASSUMED` | read from the SY stage listing; no reproducible check |
+| `SY_CHIP` 3 | `EMPIRICAL` (one run) | the ARM sends those state codes to comm 3, the fourth downloaded image |
 
 ```bash
 python tools/check_sy_return.py
