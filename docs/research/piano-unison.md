@@ -33,6 +33,20 @@ The core's added voice (root and level) equals the ARM's on Velvet Grand notes 2
 
 `Edt_Pno_kDynComp` 0 against 3 at velocity 20, 90 (Velvet Grand, Astoria Grand) and 20, 127 (Velvet Grand, Wurlitzer 1; velocity 90 for Astoria): the ARM words of a note-on are equal except voice-slot addresses. So Dyn Comp does not change a voice's level, step or decay word in this run. This agrees with the LLE, where Dyn Comp changes nothing ([lle-layer-gain-slopes](lle-layer-gain-slopes.md)). It does not show what the instrument does.
 
+### Dyn Comp, second pass (2026-12-22): no sound word at edit, load, note or recall
+
+The run above kept only the note-on words, so a word sent at the edit itself would have been lost. This pass keeps them all (same OS v1.66 ARM image, `Velvet Grand Med 6.1`, a v6 piano, which p.25-26 requires; local scripts around the helpers of `tools/arm_piano_unison.py`).
+
+| Checked, Dyn Comp 0 against 3 | Result | Tag |
+|---|---|---|
+| Messages at the edit (`Edt_Pno_kDynComp` through the piano value store) | 3 identical words | EMPIRICAL |
+| Messages at piano load, select and note-on, velocity 20 and 127 | 497 each; the only differences are voice-slot addresses and pointers, as many as between two runs at 0 | EMPIRICAL |
+| Program recall, `dyn_comp` 0 against 3 (`tools/arm_bulk_tables.py capture`, all chips, FX included; no piano library in this run) | 95,603 log lines, identical | EMPIRICAL |
+| Stored field | the value lands in RAM (program copy `0xC055B154`, store word `0x9103DAB0`, persist block `0x98000000`) | EMPIRICAL |
+| ARM readers of the stored field (memory-read hooks on `0x9103DAB0`, `0xC055B154`) | none besides the block compare and copy routines, at note-on or load | EMPIRICAL |
+
+So there is no routine to port: on these paths the ARM never turns Dyn Comp into a sound word, for PNO, SMP or FX. `firmware_dyn_comp` (D450) matches that. Not covered: OS v1.68, the physical panel path if it differs from the value store handler, and the instrument itself.
+
 ## Implications
 
 * `PianoLayer::firmware_unison` / `--piano-unison-fw` reproduces the voices, detune and pan ratios. Default unchanged (D22).
@@ -42,5 +56,5 @@ The core's added voice (root and level) equals the ARM's on Velvet Grand notes 2
 ## Follow-ups
 
 * Confirm pan law and channel order on the PNO receiver (LLE or hardware capture). The LLE's out-of-phase channels under Unison 1 (D450) are not explained by these words.
-* Find where Dyn Comp acts, if it does (OQ73).
+* Dyn Comp on hardware: record one v6 piano note, soft and hard, at Dyn Comp off and 3 (OQ73).
 * Piano version and size gating (bean `ns4-pn7u`).
