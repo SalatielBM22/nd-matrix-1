@@ -56,9 +56,10 @@ pub const FIFO_CAP: u32 = 0x9_2180;
 /// Voice records: word 0 of voice 0 (VERIFIED `sharc-ref` `script.rs`: the state word is `+0x14`), stride.
 pub const REC_BASE: u32 = 0x9_2400;
 pub const REC_STRIDE: u32 = 0x38;
-/// Voice count (the 56 literals of the ARM record initialiser).
+/// Voice count. VERIFIED: the frame loop's `LCNTR` (`python tools/check_sy_return.py`).
 pub const VOICES: u32 = 56;
 /// ARM message address of the Stage A state of voice `k`: `REC_BASE + 0x14 + 0x38 k` (`0x92414`).
+/// VERIFIED: `python tools/check_sy_return.py`.
 pub const STATE_WORD: u32 = REC_BASE + 0x14;
 /// Stage A states the ARM sends (VERIFIED `sy-smp-audio.md` s3).
 pub const STATE_IDLE: u32 = 0x1C_07B0;

@@ -13,17 +13,19 @@ use super::Machine;
 use std::collections::HashMap;
 
 // Entry points of the three SPI read routines are in `layout.rs` (`spi_read4/2`, `spi_transfer`).
-/// ASSUMED: comm index of the SY chip (`PAD`/`COMM_TABLE` order of `tools/arm_emu.py`).
-/// Kept consistent with `nord_lle::engine::SY_COMM` by `assumption_cross_checks.rs`; the cited
-/// round-30 evidence only verifies comms 0..=2 (`lle-fx-stage-install.md`), not comm 3.
+/// VERIFIED: comm index of the SY chip. The ARM sends the SY image's state codes (image 3 of the
+/// download order) to comm 3 (`lle_engine_run --dump-msgs`, `lle-assumption-audit.md` s6).
+/// Kept consistent with `nord_lle::engine::SY_COMM` by `assumption_cross_checks.rs`.
 pub const SY_CHIP: u32 = 3;
 /// ASSUMED: the decoded `SPI_READN` sites read 1 to 4 words; a larger count falls back.
 const READN_MAX: u32 = 4;
-/// ASSUMED: SY idle voice mask DM words (`tools/arm_dsp_return.py`, from the oracle run); confirm
-/// by reading DM `0x92196` from a SY oracle run with all voices idle.
+/// VERIFIED: SY idle voice mask DM words. The frame loop zeroes them (`0x1C0719`) and only the
+/// idle stage (`0x1C07B0`, which the reset stage falls into) sets a voice's bit (`0x1C07C9`).
+/// Check: `python tools/check_sy_return.py`.
 const IDLE_MASK: u32 = 0x92196;
-/// ASSUMED: SY release mask DM words (same source and check as `IDLE_MASK`); the release state
-/// `0x1C083C` sets bit `k` (`docs/research/sy-live-chip.md` s2, `dsp-to-arm-return.md`).
+/// VERIFIED: SY release mask DM words, zeroed by the same loop (`0x1C071C`); the release stage
+/// `0x1C083C` sets bit `k` (`0x1C0848`). Check: `python tools/check_sy_return.py`. The model's
+/// timing of the bit stays ASSUMED ([`DspReturn::sy_release`]).
 const RELEASE_MASK: u32 = 0x9219A;
 /// Voice state word the ARM sends to prepare a voice. EMPIRICAL: with a bound sample the live SY
 /// moves a voice from this state to `0x1C083C` in the same pass (`golden-audio.md` s8, voice 0
@@ -31,25 +33,20 @@ const RELEASE_MASK: u32 = 0x9219A;
 const PREPARE_STATE: u32 = 0x1C07CD;
 /// Voice state words that leave the release state (go, reset, idle).
 const LEAVE_RELEASE_STATES: [u32; 3] = [0x1C084C, 0x1C0794, 0x1C07B0];
-/// ASSUMED: SY voice count (`tools/arm_dsp_return.py`). Consistency tested against
-/// `nord_sharc::runner::live_sy::VOICES` (also untagged/no standalone firmware check) by
-/// `nord-lle/tests/assumption_cross_checks.rs`.
+/// VERIFIED: SY voice count, the frame loop's `LCNTR` (`0x1C071F`). Check:
+/// `python tools/check_sy_return.py`.
 pub const VOICES: u32 = 56;
-/// ASSUMED: DM address of the SY voice-state word of voice 0 (`tools/arm_dsp_return.py`).
-/// Consistency tested against `nord_sharc::runner::live_sy::STATE_WORD` by
-/// `nord-lle/tests/assumption_cross_checks.rs`.
+/// VERIFIED: DM address of the stage A word of voice 0: the loop's record pointer `0x92426`
+/// minus 18. Check: `python tools/check_sy_return.py`.
 pub const STATE_BASE: u32 = 0x92414;
-/// ASSUMED: DM stride between voice-state words, `0x38` (`tools/arm_dsp_return.py`). Consistency
-/// tested against `nord_sharc::runner::live_sy::REC_STRIDE` by
-/// `nord-lle/tests/assumption_cross_checks.rs`.
+/// VERIFIED: DM stride between voice records, the loop's `M5` (`0x1C0711`). Check:
+/// `python tools/check_sy_return.py`.
 pub const STATE_STRIDE: u32 = 0x38;
-/// ASSUMED: cites `sy-smp-audio.md` s3 and `live_sy::{STATE_IDLE, STATE_RESET}` (consistency
-/// tested by `nord-lle/tests/assumption_cross_checks.rs`), no image-backed check; confirm with a
-/// recorded ARM image scan.
+/// VERIFIED: the stages that set the idle bit; both codes are literals of the ARM image. Check:
+/// `python tools/check_sy_return.py`.
 pub const IDLE_STATES: [u32; 2] = [0x1C07B0, 0x1C0794];
-/// ASSUMED: cites `sy-smp-audio.md` s3 and `live_sy::{STATE_PREPARE, STATE_GO}` (consistency
-/// tested by `nord-lle/tests/assumption_cross_checks.rs`), no image-backed check; confirm with a
-/// recorded ARM image scan.
+/// VERIFIED: the stages that do not set the idle bit (no store to `0x92196` outside `0x1C07B0`);
+/// both codes are literals of the ARM image. Check: `python tools/check_sy_return.py`.
 pub const BUSY_STATES: [u32; 2] = [0x1C07CD, 0x1C084C];
 
 /// One read the ARM made (kept only while [`DspReturn::log_cap`] is non-zero).
