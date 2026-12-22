@@ -28,4 +28,4 @@ OQ38 (b) and (c); EQ and delay feedback live compares.
 
 ## Summary of Changes
 
-The stage seeds its smoothed phase where the chip's glide stops. `docs/research/fx-amp-drive-127.md`.
+The stage seeds its smoothed phase where the chip's glide stops. `docs/research/fx-amp-drive-127.md`, D1105.
