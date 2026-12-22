@@ -95,6 +95,15 @@ impl SynthLayer {
 
         let bank = wavetable_bank();
         let sample_sound = self.sample_sound.as_deref();
+        // Opt-in `osc_ctrl_fixed`: the DSP stages of these sounds never read the spread word.
+        let fixed_width = self.pure_pulse_width.filter(|_| self.osc_ctrl_fixed);
+        let fixed_wave = self.osc_ctrl_fixed && self.osc_mode == SynthOscMode::Wavetable;
+        let pulse_lfo_amount = if fixed_width.is_some() && self.lfo_dest == LfoDestination::OscCtrl
+        {
+            0.0
+        } else {
+            self.lfo_amount
+        };
         let wt_pos_base = if self.lfo_dest == LfoDestination::OscCtrl {
             (self.wavetable_position + self.lfo_amount * lfo_val * 0.5).clamp(0.0, 1.0)
         } else {
@@ -326,7 +335,11 @@ impl SynthLayer {
             } else {
                 1.0
             };
-            let wt_pos = (wt_pos_base + osc_ctrl_mod * 0.5).clamp(0.0, 1.0);
+            let wt_pos = if fixed_wave {
+                0.0
+            } else {
+                (wt_pos_base + osc_ctrl_mod * 0.5).clamp(0.0, 1.0)
+            };
             let vib_amount = match self.vibrato_mode {
                 VibratoMode::Off => 0.0,
                 VibratoMode::On => 1.0,
@@ -407,9 +420,9 @@ impl SynthLayer {
                                 p_block,
                                 self.supersaw_detune,
                                 self.measured_laws,
-                                self.pulse_width,
+                                fixed_width.unwrap_or(self.pulse_width),
                                 self.lfo_dest,
-                                self.lfo_amount,
+                                pulse_lfo_amount,
                                 lfo_val,
                                 t_k,
                                 dt_k,
@@ -432,9 +445,9 @@ impl SynthLayer {
                                 p_block,
                                 self.supersaw_detune,
                                 self.measured_laws,
-                                self.pulse_width,
+                                fixed_width.unwrap_or(self.pulse_width),
                                 self.lfo_dest,
-                                self.lfo_amount,
+                                pulse_lfo_amount,
                                 lfo_val,
                                 t,
                                 dt,
@@ -579,9 +592,9 @@ impl SynthLayer {
                             p_block,
                             self.supersaw_detune,
                             self.measured_laws,
-                            self.pulse_width,
+                            fixed_width.unwrap_or(self.pulse_width),
                             self.lfo_dest,
-                            self.lfo_amount,
+                            pulse_lfo_amount,
                             lfo_val,
                             t,
                             dt,

@@ -529,6 +529,8 @@ pub struct FirmwareOptions {
     pub synth_stage3: bool,
     /// `--synth-knob-words`: `SynthLayer::knob_words` (cutoff through the firmware word, D490).
     pub synth_knob_words: bool,
+    /// `--synth-fixed-osc-ctrl`: `SynthLayer::osc_ctrl_fixed` (WAVE and PURE pulse ignore Osc Ctrl).
+    pub synth_fixed_osc_ctrl: bool,
     /// `--synth-unison-gain <factor>`: `SynthLayer::unison_gain` (opt-in, default 1.0).
     pub synth_unison_gain_milli: Option<u16>,
     /// `--synth-unison-weights`: `SynthLayer::unison_fw_weights` (per-voice gain 1, no `1 / sqrt(N)`).
@@ -690,6 +692,7 @@ impl Default for FirmwareOptions {
             synth_res_smooth: true,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_fixed_osc_ctrl: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -736,6 +739,7 @@ impl FirmwareOptions {
             synth_res_smooth: false,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_fixed_osc_ctrl: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -833,6 +837,7 @@ impl FirmwareOptions {
             synth_res_smooth: true,
             synth_stage3: false,
             synth_knob_words: false,
+            synth_fixed_osc_ctrl: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -1054,6 +1059,7 @@ impl FirmwareOptions {
         }
         o.synth_stage3 |= has("--synth-stage3");
         o.synth_knob_words |= has("--synth-knob-words");
+        o.synth_fixed_osc_ctrl |= has("--synth-fixed-osc-ctrl");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
         o.synth_fw_lfo_law |= has("--synth-fw-lfo-law");
@@ -1648,6 +1654,9 @@ impl FirmwareOptions {
         engine.synth_a.knob_words = self.synth_knob_words;
         engine.synth_b.knob_words = self.synth_knob_words;
         engine.synth_c.knob_words = self.synth_knob_words;
+        engine.synth_a.osc_ctrl_fixed = self.synth_fixed_osc_ctrl;
+        engine.synth_b.osc_ctrl_fixed = self.synth_fixed_osc_ctrl;
+        engine.synth_c.osc_ctrl_fixed = self.synth_fixed_osc_ctrl;
         engine.synth_a.knob_laws = self.synth_knob_laws;
         engine.synth_b.knob_laws = self.synth_knob_laws;
         engine.synth_c.knob_laws = self.synth_knob_laws;
@@ -1910,6 +1919,9 @@ impl FirmwareOptions {
         }
         if self.synth_stage3 {
             parts.push("stage3".into());
+        }
+        if self.synth_fixed_osc_ctrl {
+            parts.push("fixed-osc-ctrl".into());
         }
         if self.synth_knob_words {
             parts.push("knob-words".into());
