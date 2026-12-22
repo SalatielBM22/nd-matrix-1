@@ -88,13 +88,14 @@ fn every_oracle_line_of_the_seven_cases_matches_within_a_tenth_of_a_db() {
     }
 }
 
-/// Line amplitude of the layer render of `key` at 8 ft level 8 (`drawbars`), tail or stage.
+/// Line amplitude at `hz` of the layer render of `key` with `drawbars`, tail or stage.
 fn layer_line(image: &BassImage, key: u8, drawbars: [u8; 9], hz: f64, stage: bool) -> f32 {
     let mut o = super::OrganLayer::new(48_000.0);
     o.model = super::OrganModel::B3;
     o.tonewheel_source = super::ToneWheelSource::B3Wheels;
     o.rotary_enabled = false;
     o.drawbars = drawbars;
+    o.percussion_enabled = false;
     if stage {
         o.set_b3_processor_with(true, Some(image));
     } else {
@@ -121,8 +122,10 @@ fn layer_line(image: &BassImage, key: u8, drawbars: [u8; 9], hz: f64, stage: boo
         .fold(0.0, f64::max) as f32
 }
 
-/// The stage plays the oracle level, the legacy tail path is hotter by about 4.9 dB; the layer
-/// output of the stage carries [`super::b3_fw_stage::STAGE_FIT`] to keep the fitted `K` valid.
+/// EMPIRICAL: with no fitted gain the stage plays single keys within 0.8 dB of the legacy tail
+/// path (the level the output law `K` was fitted on). Percussion off: the stage does not write the
+/// percussion dry gain. The former `STAGE_FIT = 1.76` (D291) made up for key-down tables captured
+/// with the wrong gain (`docs/research/organ-keydown-gain.md`).
 #[test]
 fn the_layer_stage_sits_at_the_tail_level_within_one_db() {
     let Some(image) = real_image() else { return };
