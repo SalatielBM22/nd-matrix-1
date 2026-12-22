@@ -83,6 +83,7 @@ mod fw_pump;
 mod fw_pump_clock;
 mod fw_rate_match;
 mod idle_skip;
+mod rate_fir;
 pub(crate) use fw_pump_clock::sync_beats as pump_sync_beats;
 mod fw_reverb;
 mod fw_rm;
