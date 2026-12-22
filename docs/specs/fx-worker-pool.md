@@ -1,10 +1,10 @@
 # FX racks on several cores
 
-Issues #691 and #654. Code: `crates/nord-core/src/fx_pool.rs`, `crates/nord-core/src/engine/block.rs`. Decision: [D505](../DECISIONS.md#d505-the-fx-racks-of-a-block-can-run-on-worker-threads-off-by-default).
+Issues #691 and #654. Code: `crates/nord-core/src/fx_pool.rs`, `crates/nord-core/src/engine/block.rs`. Decision: [D1103](../decisions/D1103-the-fx-jobs-of-a-block-can-run-on-worker-threads-off-by.md).
 
 ## What runs where
 
-The block render ([effects-and-routing](effects-and-routing.md), "Block render") has three stages. Only the second moves.
+The block render ([effects-and-routing](effects-and-routing.md) section 2.11, D1097) has three stages. Only the second moves.
 
 | Stage | Threads | Why |
 |---|---|---|
@@ -30,7 +30,7 @@ Off by default. `NS4_FX_WORKERS` turns it on in the standalone app and in the pl
 
 | Concern | Handling |
 |---|---|
-| Thread creation and join | `FxPool::shared` / `from_env`, never on the audio thread: standalone stream setup; plugin `initialize` and the spare engine builder |
+| Thread creation and join | `FxPool::from_env`, never on the audio thread: standalone stream setup; plugin `initialize` and the spare engine builder |
 | Allocation | none in `FxPool::run`; the job and the task slots live on the caller's stack |
 | Locks | none on the audio path: tasks are claimed with compare-and-swap on one word (epoch, length, next index) |
 | Waking | `Thread::unpark`, which signals and returns |
