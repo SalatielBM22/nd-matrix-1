@@ -6,6 +6,12 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
 
+/// Layers with a level a load writes (`LayerId::ALL`).
+pub(super) const LAYERS: usize = 7;
+
+/// One master level per layer, as `f32` bits (0 = none).
+pub type MasterRef = [u32; LAYERS];
+
 /// The part of the hold table a save reads and a restore writes. It touches only the ids and
 /// flags, never the parameter pointers.
 #[derive(Clone, Default)]
@@ -15,32 +21,44 @@ pub struct MovedHandle {
     /// the groups).
     pub(super) exact: Arc<std::sync::atomic::AtomicBool>,
     scene_2: Arc<std::sync::atomic::AtomicBool>,
-    /// The master level at the last load (`f32` bits, 0 = none) and the one a restored project
-    /// saved.
-    master_ref: Arc<AtomicU32>,
-    restored_master: Arc<AtomicU32>,
+    /// The master level at the load that last wrote each layer's level (a Preset Library load
+    /// writes only its own), and the ones a restored project saved.
+    master_ref: Arc<[AtomicU32; LAYERS]>,
+    restored_master: Arc<[AtomicU32; LAYERS]>,
 }
 
 impl MovedHandle {
-    pub fn master_ref(&self) -> u32 {
-        self.master_ref.load(Relaxed)
+    pub fn master_ref(&self) -> MasterRef {
+        std::array::from_fn(|i| self.master_ref[i].load(Relaxed))
     }
 
-    pub(super) fn set_master_ref(&self, bits: u32) {
-        self.master_ref.store(bits, Relaxed);
-    }
-
-    /// The master level a restored project was loaded at, for the next [`ProgramHold::arm`].
-    pub fn restore_master(&self, bits: u32) {
-        self.restored_master.store(bits, Relaxed);
-    }
-
-    /// What a save records: the restored value while the restore waits, else the current one.
-    pub fn saved_master(&self, pending: bool) -> u32 {
-        match self.restored_master.load(Relaxed) {
-            bits if pending && bits != 0 => bits,
-            _ => self.master_ref(),
+    pub(super) fn set_master_ref(&self, layer: usize, bits: u32) {
+        if let Some(slot) = self.master_ref.get(layer) {
+            slot.store(bits, Relaxed);
         }
+    }
+
+    /// The master levels a restored project was loaded at, for the next [`ProgramHold::arm`].
+    pub fn restore_master(&self, saved: Option<MasterRef>) {
+        let bits = saved.unwrap_or_default();
+        for (slot, bits) in self.restored_master.iter().zip(bits) {
+            slot.store(bits, Relaxed);
+        }
+    }
+
+    pub(super) fn restored_master(&self) -> MasterRef {
+        std::array::from_fn(|i| self.restored_master[i].load(Relaxed))
+    }
+
+    /// What a save records: the restored values while the restore waits, else the current ones.
+    pub fn saved_master(&self, pending: bool) -> Option<MasterRef> {
+        let restored = self.restored_master();
+        let refs = if pending && restored != MasterRef::default() {
+            restored
+        } else {
+            self.master_ref()
+        };
+        (refs != MasterRef::default()).then_some(refs)
     }
 
     /// The engine's Layer Scene as the audio thread last saw it: a preset load is saved with it.
@@ -115,10 +133,11 @@ impl ProgramHold {
             if !exact {
                 self.arm_restored_levels();
             }
-            let bits = self.moved.restored_master.load(Relaxed);
-            if bits != 0 {
-                self.moved.set_master_ref(bits);
-                self.set_master_seen(f32::from_bits(bits));
+            for (layer, bits) in self.moved.restored_master().into_iter().enumerate() {
+                if bits != 0 {
+                    self.moved.set_master_ref(layer, bits);
+                    self.set_master_seen(layer, f32::from_bits(bits));
+                }
             }
         }
     }

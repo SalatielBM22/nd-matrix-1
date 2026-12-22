@@ -5,6 +5,7 @@
 //! defaults, so one knob turned the organ up and the pianos down. The group still arms as a whole
 //! (the project state and the panel keep working), but the sync reads which parameters moved.
 
+use super::restore::LAYERS;
 use super::{Entry, Group, ProgramHold};
 use std::sync::atomic::Ordering::Relaxed;
 
@@ -24,7 +25,15 @@ impl ProgramHold {
         let before = self
             .levels_moved()
             .unwrap_or(super::LEVEL_MASTER | super::LEVEL_COMPRESSOR | super::LEVEL_LAYERS);
+        let held = self.held.load(Relaxed) & Group::Levels.bit() != 0;
+        let refs = self.moved.master_ref();
+        let seen: [u32; LAYERS] = std::array::from_fn(|i| self.master_seen[i].load(Relaxed));
         self.hold(mask);
+        // A level this load does not write still comes from the earlier one.
+        for i in (0..LAYERS).filter(|i| held && written & (1 << i) == 0) {
+            self.moved.set_master_ref(i, refs[i]);
+            self.master_seen[i].store(seen[i], Relaxed);
+        }
         let keep = before & !(written << super::level_layer_bit(0).trailing_zeros());
         if self.moved.table.get().is_some() && keep != 0 {
             self.moved_levels.store(keep, Relaxed);
@@ -37,18 +46,19 @@ impl ProgramHold {
         }
     }
 
-    /// The master level (plain) the engine levels already carry; `fallback` before the first load.
-    pub fn master_seen(&self, fallback: f32) -> f32 {
-        let bits = self.master_seen.load(Relaxed);
-        if bits == 0 {
-            fallback
-        } else {
-            f32::from_bits(bits)
+    /// The master level (plain) layer `layer`'s engine level already carries; `fallback` before
+    /// the first load.
+    pub fn master_seen(&self, layer: usize, fallback: f32) -> f32 {
+        match self.master_seen.get(layer).map(|s| s.load(Relaxed)) {
+            Some(bits) if bits != 0 => f32::from_bits(bits),
+            _ => fallback,
         }
     }
 
-    pub fn set_master_seen(&self, plain: f32) {
-        self.master_seen.store(plain.to_bits(), Relaxed);
+    pub fn set_master_seen(&self, layer: usize, plain: f32) {
+        if let Some(slot) = self.master_seen.get(layer) {
+            slot.store(plain.to_bits(), Relaxed);
+        }
     }
 
     /// The panel shows the program's value of `id`: its group is held and that very parameter
@@ -73,16 +83,22 @@ impl ProgramHold {
             // SAFETY: see `Entry`.
             unsafe { e.ptr.preview_plain(self.read(e)) }
         });
-        self.master_seen.store(plain.to_bits(), Relaxed);
-        self.moved.set_master_ref(plain.to_bits());
+        for layer in 0..LAYERS {
+            self.set_master_seen(layer, plain);
+            self.moved.set_master_ref(layer, plain.to_bits());
+        }
     }
 
     /// The loaded levels were just put back into a fresh engine: a moved master level scales
     /// them from the value it had at the load again.
     pub fn rewind_master(&self) {
-        let bits = self.moved.master_ref();
-        if bits != 0 && self.held.load(Relaxed) & Group::Levels.bit() != 0 {
-            self.master_seen.store(bits, Relaxed);
+        if self.held.load(Relaxed) & Group::Levels.bit() == 0 {
+            return;
+        }
+        for (slot, bits) in self.master_seen.iter().zip(self.moved.master_ref()) {
+            if bits != 0 {
+                slot.store(bits, Relaxed);
+            }
         }
     }
 

@@ -146,7 +146,7 @@ fn pull_drawbar(plugin: &mut NdMatrix1Plugin) {
 /// The recording load queue holds the params; `set_param`-style edits need them alone.
 fn own_params(plugin: &mut NdMatrix1Plugin) {
     let (tx, rx) = nord_plugin::loader::load_queue(8);
-    plugin.load_tx = tx;
+    plugin.load_tx = tx.recording(plugin.params.library_state.clone());
     plugin.load_rx = rx;
 }
 
@@ -335,4 +335,35 @@ fn a_host_edit_over_a_program_survives_a_preset_load_and_a_rebuild() {
     );
     assert_eq!(a.engine.fx_chains[2].reverb_mix, 0.7, "the effect edit");
     assert_eq!(a.engine.export_program(&template), before);
+}
+
+/// Master halved over a program, then an Organ preset: the piano and synth layers stay halved
+/// after a reset and a reopen, and the preset's organ level stays as loaded.
+#[test]
+fn a_master_edit_before_a_preset_load_still_scales_the_other_sections() {
+    let mut a = activate();
+    load(&mut a, LoadJob::Program(program()));
+    own_params(&mut a);
+    halve_master(&mut a);
+    process(&mut a, &mut new_ctx());
+    // Through a file, as the editor reads a preset.
+    let organ = SectionPreset::Organ(Box::default());
+    let file = organ.to_file(0, 0, 0).expect("encodes").to_bytes();
+    load(
+        &mut a,
+        LoadJob::Preset {
+            preset: Box::new(SectionPreset::from_bytes(&file).expect("decodes")),
+            single: None,
+        },
+    );
+    process(&mut a, &mut new_ctx());
+    let levels = |p: &NdMatrix1Plugin| p.engine.layer_levels.map(|l| l.base);
+    let live = levels(&a);
+    let blob = save(&a);
+    let mut b = reopen(&blob, halve_master);
+    assert_eq!(levels(&b), live, "reopened");
+    b.reset();
+    assert_eq!(levels(&b), live, "reopened and reset");
+    a.reset();
+    assert_eq!(levels(&a), live, "reset");
 }

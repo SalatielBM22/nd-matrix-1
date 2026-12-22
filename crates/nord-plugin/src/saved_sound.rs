@@ -54,6 +54,41 @@ pub struct SavedPreset {
     /// Loaded in Layer Scene II: a preset writes the switches of the scene it is loaded in.
     #[serde(default)]
     pub scene_2: bool,
+    /// Banks picked by hand before this load, for the banks it writes: they stay only where the
+    /// preset's own sound is not in the library.
+    #[serde(default)]
+    pub under: [Option<String>; BANKS],
+}
+
+/// For each bank (piano A / B, synth A / B / C): which of the preset's sound references, in the
+/// same order, a load puts there, as the editor schedules it. One layer takes layer A of the file.
+pub fn preset_targets(preset: &SectionPreset, single: Option<LayerId>) -> [Option<usize>; BANKS] {
+    let mut targets = [None; BANKS];
+    match preset {
+        SectionPreset::Organ(_) => {}
+        SectionPreset::Piano(p) => match single {
+            Some(id) => targets[usize::from(id == LayerId::PianoB)] = Some(0),
+            None => {
+                targets[0] = p.layer_a.enabled.then_some(0);
+                targets[1] = p.layer_b.enabled.then_some(1);
+            }
+        },
+        SectionPreset::Synth(s) => match single {
+            Some(id) => {
+                let layer = usize::from(id as u8).saturating_sub(4);
+                if let Some(slot) = targets.get_mut(2 + layer) {
+                    *slot = Some(2);
+                }
+            }
+            None => {
+                let on = [s.layer_a.enabled, s.layer_b.enabled, s.layer_c.enabled];
+                for (i, on) in on.into_iter().enumerate() {
+                    targets[2 + i] = on.then_some(2 + i);
+                }
+            }
+        },
+    }
+    targets
 }
 
 impl SavedPreset {
@@ -62,6 +97,7 @@ impl SavedPreset {
             file: preset.to_file(0, 0, 0).ok()?.to_bytes(),
             single: single.map(|l| l as u8),
             scene_2,
+            under: Default::default(),
         })
     }
 
@@ -101,16 +137,30 @@ impl SavedSound {
     /// Like `LoadedPresets::load`: a whole-section load replaces its section, a single-layer load
     /// the same layer's load in the same Layer Scene.
     fn add_preset(&mut self, preset: &SectionPreset, single: Option<LayerId>, scene_2: bool) {
-        let Some(new) = SavedPreset::of(preset, single, scene_2) else {
+        let Some(mut new) = SavedPreset::of(preset, single, scene_2) else {
             return;
         };
+        let mut carried: [Option<String>; BANKS] = Default::default();
         self.presets.retain(|old| {
             let Some((kept, layer)) = old.decode() else {
                 return false;
             };
-            kept.section() != preset.section()
-                || (single.is_some() && (layer != single || old.scene_2 != scene_2))
+            let keep = kept.section() != preset.section()
+                || (single.is_some() && (layer != single || old.scene_2 != scene_2));
+            if !keep {
+                for (slot, under) in carried.iter_mut().zip(&old.under) {
+                    if under.is_some() {
+                        slot.clone_from(under);
+                    }
+                }
+            }
+            keep
         });
+        let targets = preset_targets(preset, single);
+        for (i, under) in new.under.iter_mut().enumerate() {
+            let picked = targets[i].and_then(|_| self.banks[i].take());
+            *under = picked.or(carried[i].take());
+        }
         self.presets.push(new);
     }
 

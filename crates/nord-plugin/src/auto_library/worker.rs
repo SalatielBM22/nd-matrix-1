@@ -8,6 +8,7 @@ use super::archive::{
     Wanted,
 };
 use super::handled::Handled;
+use super::restored::restored_sounds;
 use super::{report, QUEUE_WAIT, RESTORE_BANKS, WAVE_TABLES_WAIT};
 use crate::library_select::{label, location};
 use crate::library_state::LibraryPersist;
@@ -253,21 +254,14 @@ impl Worker {
         if let Some(prog) = &program {
             (pianos, samples) = wanted_sounds(&lib.archive, prog);
         }
-        for (preset, _) in sound.presets.iter().filter_map(|p| p.decode()) {
+        let [a, b] = pianos;
+        let [c, d, e] = samples;
+        let [a, b, c, d, e] = restored_sounds(&sound, [a, b, c, d, e], |preset| {
             let refs = preset.resolve_sounds(&lib.archive);
-            for (slot, named) in pianos.iter_mut().zip([refs.piano_a, refs.piano_b]) {
-                *slot = named.or(slot.take());
-            }
-            for (slot, named) in samples
-                .iter_mut()
-                .zip([refs.synth_a, refs.synth_b, refs.synth_c])
-            {
-                *slot = named.or(slot.take());
-            }
-        }
-        for (slot, picked) in pianos.iter_mut().chain(&mut samples).zip(&sound.banks) {
-            *slot = picked.clone().or(slot.take());
-        }
+            let (a, b) = (refs.piano_a, refs.piano_b);
+            [a, b, refs.synth_a, refs.synth_b, refs.synth_c]
+        });
+        let (pianos, samples) = ([a, b], [c, d, e]);
         // Without a saved program the slot program's banks stay where nothing else names one.
         self.queue_sounds(&lib, None, pianos, samples, program.is_some())
     }

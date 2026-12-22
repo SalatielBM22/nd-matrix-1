@@ -15,6 +15,7 @@ mod archive;
 mod follow;
 mod handled;
 mod log;
+mod restored;
 #[cfg(test)]
 pub(crate) mod support;
 mod worker;

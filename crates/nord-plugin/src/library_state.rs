@@ -16,6 +16,7 @@
 //! the library worker read and write the path and status under a mutex, and the audio thread only
 //! swaps the two re-arm masks (relaxed atomics, no lock).
 
+use crate::program_hold::MasterRef;
 use crate::program_hold::MovedHandle;
 use crate::saved_sound::SavedSound;
 use nih_plug::params::persist::PersistentField;
@@ -81,9 +82,10 @@ pub struct LibraryRef {
     /// Ids of the edited parameters. `None` (projects saved before): the whole armed groups.
     #[serde(default)]
     pub moved: Option<Vec<String>>,
-    /// Master level at the load (`f32` bits): a moved master level scales from it.
+    /// Master level (`f32` bits) at the load that wrote each layer's level: a moved master level
+    /// scales that layer from it.
     #[serde(default)]
-    pub master_ref: Option<u32>,
+    pub master_ref: Option<MasterRef>,
     /// The program, presets and sound choices loaded in this instance.
     #[serde(default)]
     pub sound: Option<SavedSound>,
@@ -238,7 +240,7 @@ impl<'a> PersistentField<'a, LibraryRef> for LibraryPersist {
             new_value.master_ref = None;
         }
         self.moved.restore(new_value.moved.as_deref());
-        self.moved.restore_master(new_value.master_ref.unwrap_or(0));
+        self.moved.restore_master(new_value.master_ref);
         self.pending_sound.store(new_value.sound.is_some(), Relaxed);
         self.pending_hold.store(new_value.hold_armed, Relaxed);
         self.pending_overrides
@@ -257,10 +259,9 @@ impl<'a> PersistentField<'a, LibraryRef> for LibraryPersist {
         v.overrides_armed =
             self.overrides_armed.load(Relaxed) | self.pending_overrides.load(Relaxed);
         v.moved = self.moved.moved(self.pending_hold.load(Relaxed) != 0);
-        let master = self
+        v.master_ref = self
             .moved
             .saved_master(self.pending_hold.load(Relaxed) != 0);
-        v.master_ref = (master != 0).then_some(master);
         f(&v)
     }
 }

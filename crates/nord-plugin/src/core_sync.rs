@@ -115,22 +115,21 @@ impl Stage4Params {
         if moved & LEVEL_COMPRESSOR != 0 {
             engine.master_bus.compressor_amount = self.master_compressor.value();
         }
-        let seen = self.program_hold.master_seen(master_gain);
-        let ratio = if seen > 1e-4 {
-            master_gain / seen
-        } else {
-            master_gain
-        };
-        let master_moved = moved & LEVEL_MASTER != 0 && master_gain != seen;
         for (i, (slot, level)) in engine.layer_levels.iter_mut().zip(levels).enumerate() {
             if moved & level_layer_bit(i) != 0 {
                 slot.base = level * master_gain;
-            } else if master_moved {
-                slot.base *= ratio;
+                continue;
             }
-        }
-        if master_moved {
-            self.program_hold.set_master_seen(master_gain);
+            // Each layer scales from the master level it was written at.
+            let seen = self.program_hold.master_seen(i, master_gain);
+            if moved & LEVEL_MASTER != 0 && master_gain != seen {
+                slot.base *= if seen > 1e-4 {
+                    master_gain / seen
+                } else {
+                    master_gain
+                };
+                self.program_hold.set_master_seen(i, master_gain);
+            }
         }
     }
 

@@ -31,7 +31,7 @@ mod restore;
 pub use gate::{Driven, Gate};
 pub use group::{group_of, level_bit, Group};
 pub use group::{level_layer_bit, LEVEL_COMPRESSOR, LEVEL_LAYERS, LEVEL_MASTER};
-pub use restore::MovedHandle;
+pub use restore::{MasterRef, MovedHandle};
 
 /// One tracked host parameter.
 struct Entry {
@@ -67,8 +67,9 @@ pub struct ProgramHold {
     /// (for the project state), but the sync writes only these, so one moved knob leaves the
     /// program's other levels alone (D328).
     moved_levels: AtomicU32,
-    /// Master level (plain, bits) the engine levels already carry, for the ratio of a master move.
-    master_seen: AtomicU32,
+    /// Master level (plain, bits) each engine level already carries, for the ratio of a master
+    /// move.
+    master_seen: [AtomicU32; restore::LAYERS],
     moved: MovedHandle,
     /// Set while a fresh engine is filled: every parameter drives it.
     bypass: AtomicBool,
