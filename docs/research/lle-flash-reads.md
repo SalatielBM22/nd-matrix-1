@@ -21,7 +21,7 @@ The factory bank holds 2,107 MB of pianos and 1,036 MB of samples; the tables ho
 
 ## 2. Run: zeros against the library
 
-**Run record.** One run each, 2026-12-21, cloud container (Linux 6.18, x86_64), `cargo +1.100.0 test --release`, tree at commit `04ec4c2` (this note's numbers; later commits only harden the backend and change no counter), OS v1.66 images from `ns4 inspect --unpack`, bank and EEPROM as in the header. `target/lledir/arm/eeprom-sample.bin` was built by `uv run --with unicorn --with capstone python tools/arm_screens.py boot ... --out target/oled/state.bin`, `tools/arm_store.py store ... --out target/oled/eeprom.bin`, then `uv run python tools/make_program_eeprom.py target/oled/eeprom.bin "Program/Bank A/Acoustic Guitar.ns4p" target/lledir/arm/eeprom-sample.bin` (the `.ns4p` extracted from the bank into `target/prog/`). The tag VERIFIED below means "measured in that run"; This is a single-run measurement on 2026-12-21, tree `04ec4c2`; repeating it needs the factory bank and OS v1.66 files that CI and reviewers do not have (the commands above are the re-run). The counters are deterministic for a fixed image set (the boot is single threaded), but no second run was made.
+**Run record.** One run each, 2026-12-21, cloud container (Linux 6.18, x86_64), `cargo +1.100.0 test --release`, tree at commit `04ec4c2` (this note's numbers; later commits only harden the backend and change no counter), OS v1.66 images from `ns4 inspect --unpack`, bank and EEPROM as in the header. `target/lledir/arm/eeprom-sample.bin` was built by `uv run --with unicorn --with capstone python tools/arm_screens.py boot ... --out target/oled/state.bin`, `tools/arm_store.py store ... --out target/oled/eeprom.bin`, then `uv run python tools/make_program_eeprom.py target/oled/eeprom.bin "Program/Bank A/Acoustic Guitar.ns4p" target/lledir/arm/eeprom-sample.bin` (the `.ns4p` extracted from the bank into `target/prog/`). The tag VERIFIED below means "measured in that run"; this is a single-run measurement on 2026-12-21, tree `04ec4c2`; repeating it needs the factory bank and OS v1.66 files that CI and reviewers do not have (the commands above are the re-run). The counters are deterministic for a fixed image set (the boot is single threaded), but no second run was made.
 
 Command (release, `CARGO_TARGET_DIR=target/ci1100`, boot to the main loop `0xC00A0248`, then ticks):
 
@@ -55,9 +55,9 @@ The Sample program is active: `flagged_layers` = `[0]` in both runs (layer A has
 | Same with a note on (`NS4_FLASH_NOTE=60`) | the ARM **faults at tick 557** in the main loop (`blx` through the object list at `0xC00A035C`, `r0 = 0xC029FEAC`, jump to `0xFFFEE284`, lr `0xC00A0360`); 0 and 0 before the fault. The zeros run survives 6,000 ticks with the note | VERIFIED (run); the cause is not found |
 | Computed-address messages after the directory reads | none reaches the SY window `0x93500..0x9359F`; the new SY stores are the mailbox, the voice records and the page table | VERIFIED (histogram of `(pc, address page)` per chip) |
 
-Outcome: **(2) for the boot and the idle main loop, (3) for the note-on branch.** With real directory and file reads and the Sample program loaded there is no ARM-side writer of `e` or of the step word, which is evidence consistent with a DSP-side writer (the SY DMA, D176 / D196), not a proof: it rests on 4,000 ticks, ASSUMED placement and ids, and no completed note-on. The note-on branch is not reached to completion: the library run faults first, so "no writer on a played note" is **not** shown. The fault is a new finding: something the zeros run never builds (a loaded sample object) leaves a listener list entry that the note-on handler calls. A pc watch on `0xC00A0354` at tick 557 would name the object.
+Outcome: **(2) for the boot and the idle main loop, (3) for the note-on branch.** With real directory and file reads and the Sample program loaded there is no ARM-side writer of `e` or of the step word, which is evidence consistent with a DSP-side writer (the SY DMA, D176 / D196), not a proof: it rests on 4,000 ticks, ASSUMED placement and ids, and no completed note-on. The note-on branch is not reached to completion: the library run faults first, so "no writer on a played note" is **not** shown. The fault is a new finding: something the zeros run never builds (a loaded sample object) leaves a listener list entry that the note-on handler calls. **Superseded by 3b:** the fault is a modelling gap (frozen tick word), not a library object.
 
-## 3a. The note-on fault at tick 557: what the watch shows (2026-12-21)
+## 3a. The note-on fault at tick 557: what the watch shows (2026-12-21; the "cause" paragraph is superseded by 3b)
 
 Probe additions in `crates/nord-lle/tests/library_flash_boot.rs` (test only, opt-in, default off): `NS4_FLASH_WATCH=1` captures r0..r2 and lr at `0xC00A0354` / `0xC00A035C`; `NS4_FLASH_WWATCH=LO-HI` arms the ARM store census (`arm_wwatch`) from the first boot instruction. Command (single run, 2026-12-21, tree `8d11f390`):
 
@@ -79,6 +79,68 @@ Cause, as far as the evidence goes: after the library boot the dispatch slot use
 
 Follow-ups: (1) a write watch on the table slot (`fp + 12 * idx`, idx from `0xC00A0318..0xC00A0330`) from boot to find who stores `0x900457E0` there; (2) the name of the function containing `0xC0075C3C` (`tools/arm_xref.py`), to see which object kind it builds (a sample voice or a sample layer); (3) rerun section 3 with a note once the slot is explained.
 
+## 3b. Cause of the note-on fault (2026-12-21)
+
+Run record: single runs, 2026-12-21, OS v1.66, tree `667382e` plus the uncommitted changes of this PR, stable cargo `--release` (the pinned `+1.100.0` toolchain is not installed in this container; `CARGO_TARGET_DIR=target/ci1100`). The counters are deterministic for a fixed image set; no run was repeated.
+
+The tick 557 fault is only where a runaway ends: the CPU runs garbage from about tick 8. The chain:
+
+| Step | Fact | Tag |
+|---|---|---|
+| 1 | With the library the note-on is handled in the timer handler's deferred section (kernel level `[0x8000C000] = 2`). A sample voice update waits on the 64-bit tick word `[0x80001DC0]` (innermost frame `0xC01DECD0`, deadline at `+0xF0`; chain DSR `0x8000094C`, `0xC00C8868`, `0xC00C8740`, sample manager `0xC01Dxxxx..0xC01Exxxx`) | VERIFIED (stack dump of the spinning handler) |
+| 2 | Inside an injected IRQ the tick word is frozen (`Machine::irq_tick_step` is 0 by default, the documented model gap), so the wait never ends and the handler hits its 2,000,000 instruction cap at tick 1 (`ended Budget after 2000000 instructions (level before 0x0, after 0x2)`). A 2 G cap does not return either | VERIFIED (run) |
+| 3 | `call_preserving` restores registers but leaves level 2, DSR flag 1 and counter 1 in memory. Every later ISR early-exits on the counter (555 of 563 ISRs saw level 2) | VERIFIED (`NS4_FLASH_TICKLOG`) |
+| 4 | The main loop then dispatches at level 2, whose q1/q2 ring pointers are null. It reads the zero page as a ring (descriptors `0x1 0x2 0x3`, ids `0x1000000 0x20000 0x300`) and indexes the listener table out of range (`r7 = base2 + 768 * 0x148 = 0x900457E0`), so `blx` jumps through a ROM word to `0xFFFEE284` | VERIFIED (ring and table dump in `report_listener_fault`) |
+
+The 3a guess (a wrong listener list or table slot) is wrong: the list for id `0x10` at level 2 is valid (count 2).
+
+Fix, opt-in only (no default changed): `irq_tick_step = 1` (`lle_engine_run --irq-tick-step 1`, test `NS4_FLASH_IRQ_TICK_STEP=1`) lets the handler return. A new counter `Machine::irq_unfinished` counts handlers abandoned at their cap, so a run now shows the problem instead of faulting 550 ticks later.
+
+```bash
+NS4_FLASH_NOTE=60 NS4_FLASH_TICKS=4000 NS4_FLASH_IRQ_TICK_STEP=1 \
+  NS4_LLE_FLASH_IMAGE="$PWD/.reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b" NS4_LLE_DIR=$PWD/target/lledir \
+  cargo test --release -p nord-lle --test library_flash_boot -- --nocapture
+```
+
+| Run (4,000 ticks) | Fault | `irq_unfinished` | Chip 3 messages | `e` / step word |
+|---|---|---|---|---|
+| f1 library, note, frozen tick word | tick 557 | 1 | n/a | 0 / 0 |
+| f2 library, note, `irq_tick_step = 1` | none | 0 | 28,662 | 0 / 0 |
+| f3 library, no note, `irq_tick_step = 1` | none | 0 | 28,639 | 0 / 0 |
+| f4 zeros, note | none | 0 | n/a | 0 / 0 |
+
+## 3c. A completed ARM-side note-on (2026-12-21)
+
+f2 minus f3 is exactly 23 ARM to SY stores (chip 3 message count 28,662 against 28,639; the count is the `chip 3` line the test prints with `--nocapture`, run once with `NS4_FLASH_NOTE=60` and once without, both with the 3b command; the 23 addresses are from the ARM store census of the same two runs, with no separate command kept): one complete voice update. Pcs `0xC01D66D4`, `0xC01E11AC..0xC01E2EF8`.
+
+| Stores | Addresses |
+|---|---|
+| Service words | `0x92414 <- 0x1C0794` (x2), PREPARE `0x1C07CD`, GO `0x1C084C` |
+| Pairs | `0x9240A..0x9240F` = `0x1b60 0x2980 0x1b63 0x420 0x1b63 0x600` |
+| Voice fields | `0x92413 <- 5`, `0x92416`, `0x92420/21`, `0x9219E`, `0x921A6`, `0x921AC`, `0x921B2`, `0x92432..0x92435`, `0x9243B` |
+
+None is in `0x9354A..0x935EA` or at `0x9242D`. So on a completed Sample note-on with the served library the ARM does not write `e` or the step word: consistent with a DSP-side writer (VERIFIED as a count in the run; the library placement and ids stay ASSUMED, one note, one program).
+
+## 3d. The SY side is not observable yet (2026-12-21)
+
+New opt-in `lle_engine_run` options (default off): `--irq-tick-step N`, `--trace-sy-store ADDR:LEN` (core store watch on the SY node, reports writes by core pc plus before/after peek), `--boot-gpio-ready`, `--boot-budget N`. Command (the library boot is about 6.12 G ARM instructions):
+
+```bash
+cargo run --release -p nord-tools --bin lle_engine_run -- <usual image args> \
+  --boot-gpio-ready --keep-boot-ports --boot-budget 15000000000 --irq-tick-step 1 \
+  --note-on 1500:60:100 --trace-sy-store 0x9354a:160
+```
+
+| Fact | Value | Tag |
+|---|---|---|
+| Boot | completes: 6,122,825,677 instructions, 124,194 messages, 28,639 routed to SY (counts printed by `lle_engine_run` at the end of the boot, command above) | VERIFIED (run) |
+| SY chip | faults at tick 0 pass 0: `interrupt 17 not finished in 2000000 steps (pc 0x1c0874)`, inside the ARM-claimed flash service loop (`DM(0x93DF6) != 0`, loop `0x1C05C6..0x1C0857, 0x1C0871`) | VERIFIED (run) |
+| Claim and mailbox | `DM(0x93DF6)`: 2 writes (core pcs `0x1c0648`, `0x1c085e`, value 1); read mailbox `0xB6000..0xB6002`: 128 writes; checksum mailbox `0xB6510..`: 0 writes | VERIFIED (trace) |
+| `e` window | 0 recorded writes, 65 non-zero words before and after, 0 changed | VERIFIED (trace) |
+| Step word | 1 recorded write (pc `0x1c06f7`, value 0) | VERIFIED (trace) |
+
+The engine delivers ARM messages only between passes, so the ISR waits in the service loop for the release (`0x93DF6 <- 0`) that never arrives: ASSUMED, not tested. Until that loop completes in the engine, the SY side of a played note is not observed, so the writer of `e` is **still open** and the D176 / D196 candidate (SY DMA from the ARM-claimed flash service) is neither confirmed nor ruled out. A native `with_pitch_entry` stays an ASSUMED stand-in. It would need the flash service (read mailbox served from the library) to finish in the engine and the note's voice update to run against the real tables. No native default is changed.
+
 ## 4. Do stroke tables and sample maps reach the DSP?
 
 | Item | Result | Tag |
@@ -90,12 +152,14 @@ Follow-ups: (1) a write watch on the table slot (`fp + 12 * idx`, idx from `0xC0
 ## Implications
 
 - Real sector reads work offline and cost only a read-only mapping; the zeros baseline is untouched when the flag is off.
-- The ARM does not send `e` or the step word at boot with the served library: evidence consistent with a DSP-side writer. It does not close D196: the placement and ids are ASSUMED, the run is 4,000 ticks and the note-on run faults.
-- The first real divergence between zeros and library is the note-on fault. It blocks the question "does a played Sample note make the ARM send `e`".
+- The note-on fault was the frozen tick word inside injected IRQs (3b), not the library. With `irq_tick_step = 1` a note-on completes and sends 23 stores, none to `e` or the step word (3c).
+- The writer of `e` is open: the SY ISR hangs in the flash service loop in the engine (3d), so the DSP side was not observed.
 - The placement is ASSUMED (ids, order, block numbers): a real directory dump of the hardware flash would confirm it, and only the first 28 pianos and 103 samples fit.
 
 ## Follow-ups
 
-1. Name the object behind the fault: `NS4_FLASH_NOTE=60 NS4_FLASH_TICKS=6000` run with a watch on `0xC00A0354` (`r0 = 0xC029FEAC`), then decide whether the library layout (ids, header bytes) or a missing model causes it.
-2. After the fault is fixed, repeat section 3 with a note on and a PIANO SELECT (stroke tables) and a SAMPLE select.
+1. Let the engine deliver the release message to a SY ISR waiting in the flash service loop (or serve the claim between steps), then rerun `--trace-sy-store 0x9354a:160` and `0x9242d:1` with a note.
+2. Repeat section 3 with a PIANO SELECT (stroke tables) and a SAMPLE select.
 3. Place the skipped 10 pianos and 92 samples (second SMP region, 112 blocks at `0x3F200000`, [ffs-mount](ffs-mount.md) follow-up 3).
+
+Not done: a golden comparison that the default-off options leave digests unchanged. The defaults are covered by unit tests (`irq_tick_step` 0, `irq_unfinished` counter only, `BOOT_BUDGET` unchanged); no recorded golden pins exist in this container.

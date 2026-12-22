@@ -215,6 +215,20 @@ impl Arm0 {
         keep_boot_ports: bool,
         setup: impl FnOnce(&mut Machine),
     ) -> Result<Self, String> {
+        Self::boot_with_budget(code, sram, eeprom, keep_boot_ports, BOOT_BUDGET, setup)
+    }
+
+    /// [`Arm0::boot_with_options`] with the boot's instruction budget given (`lle_engine_run
+    /// --boot-budget`): the served library scan needs about 6.1 G instructions, more than
+    /// [`BOOT_BUDGET`] (`docs/research/lle-flash-reads.md` s3b).
+    pub fn boot_with_budget(
+        code: &[u8],
+        sram: &[u8],
+        eeprom: Option<&[u8]>,
+        keep_boot_ports: bool,
+        budget: u64,
+        setup: impl FnOnce(&mut Machine),
+    ) -> Result<Self, String> {
         let mut m = Machine::new();
         m.prepare_system(code, sram)
             .map_err(|s| format!("ARM0 init array stopped: {}", m.stop_reason(s)))?;
@@ -222,20 +236,26 @@ impl Arm0 {
         if let (Some(e), Some(i2c)) = (eeprom, m.bus.i2c.as_mut()) {
             i2c.load_image(e);
         }
-        Self::boot_machine_with_options(m, keep_boot_ports)
+        Self::boot_machine_with_budget(m, keep_boot_ports, budget)
     }
 
     /// Runs `boot_system` on a prepared [`Machine`] and optionally enables
     /// `SysBus::capture_real_ports` before boot so recalled DSP words stay in `SysBus::messages`.
-    pub fn boot_machine_with_options(
+    pub fn boot_machine_with_options(m: Machine, keep_boot_ports: bool) -> Result<Self, String> {
+        Self::boot_machine_with_budget(m, keep_boot_ports, BOOT_BUDGET)
+    }
+
+    /// [`Arm0::boot_machine_with_options`] with the instruction budget of the boot given.
+    pub fn boot_machine_with_budget(
         mut m: Machine,
         keep_boot_ports: bool,
+        budget: u64,
     ) -> Result<Self, String> {
         if keep_boot_ports {
             m.bus.capture_real_ports();
         }
         let mut idle = IdleStats::default();
-        let (n, _, stop) = m.boot_system(BOOT_BUDGET, &mut idle);
+        let (n, _, stop) = m.boot_system(budget, &mut idle);
         if stop != Stop::Until && stop != Stop::StopPc {
             return Err(format!(
                 "ARM0 boot ended with {stop:?} at pc {:#x} after {n} instructions",
@@ -484,6 +504,28 @@ mod tests {
         assert_eq!(a.tick_insns, 19_000);
         a.set_tick_budget(TickBudget::Insns(12_500));
         assert_eq!(a.tick_insns, 12_500);
+    }
+
+    #[test]
+    fn the_boot_budget_is_a_parameter_and_an_exhausted_one_is_an_error() {
+        // `b .` at the application thunk: the boot never reaches the main loop
+        let spin = |m: &mut Machine| m.bus.mem.write32(m.layout.app_thunk, 0xEAFF_FFFE);
+        let mut m = Machine::new();
+        spin(&mut m);
+        let e = Arm0::boot_machine_with_budget(m, false, 3_000_000)
+            .err()
+            .expect("a spinning boot runs out of budget");
+        assert!(e.contains("Budget"), "{e}");
+        // the default entry points keep the 1.5 G budget
+        assert_eq!(BOOT_BUDGET, 1_500_000_000);
+        let mut m = Machine::new();
+        spin(&mut m);
+        // an instruction that stops at once reports the stop, not the budget
+        m.bus.mem.write32(m.layout.app_thunk, 0xE7F0_00F0);
+        assert!(!Arm0::boot_machine_with_budget(m, false, 3_000_000)
+            .err()
+            .expect("an undefined instruction fails the boot")
+            .contains("Budget"));
     }
 
     #[test]
