@@ -161,6 +161,12 @@ pub fn firmware_status() -> Result<bool, String> {
     from_env().map(|l| l.is_some())
 }
 
+/// [`firmware_status`] for the file `path` names (the `NS4_WAVE_TABLES` text the caller was
+/// given), whatever the process environment holds.
+pub fn firmware_status_of(path: Option<&str>) -> Result<bool, String> {
+    CACHE.get(path, B3WheelLaw::from_file).map(|t| t.is_some())
+}
+
 impl OrganLayer {
     /// Switches the firmware wheel law on the B3 weight path (`--b3-wheel-law`; a new layer has it
     /// off, the shared firmware options turn it on when `NS4_WAVE_TABLES` is readable, D1152). The
@@ -332,6 +338,13 @@ mod tests {
         };
         assert_ne!(run(1.0, false), run(0.0, false), "default keeps the bleed");
         assert_eq!(run(1.0, true), run(0.0, true));
+    }
+
+    #[test]
+    fn the_status_of_a_path_ignores_the_process_environment() {
+        assert_eq!(firmware_status_of(None), Ok(false));
+        assert_eq!(firmware_status_of(Some("  ")), Ok(false));
+        assert!(firmware_status_of(Some("no-such-os-update-file")).is_err());
     }
 
     #[test]

@@ -99,6 +99,7 @@ pub use b3_bass_fw::firmware_status as b3_bass_firmware_status;
 pub use b3_key_taper::firmware_status as b3_key_weights_status;
 pub use b3_keys::{A_CAPTURED_WHEELS as B3_A_CAPTURED_WHEELS, WHEEL_GAIN as B3_WHEEL_GAIN};
 pub use b3_wheel_law::firmware_status as b3_wheel_law_status;
+pub use b3_wheel_law::firmware_status_of as b3_wheel_law_status_of;
 pub use b3_wheels::{
     base_step as b3_base_step, firmware_note_hz as b3_firmware_note_hz, note_hz as b3_note_hz,
     note_step as b3_note_step, B3Wheels, ARM_FINE_WORD as B3_ARM_FINE_WORD,
