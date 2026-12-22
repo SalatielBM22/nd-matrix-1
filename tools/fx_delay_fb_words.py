@@ -80,6 +80,25 @@ def ulp(a: float, b: float) -> int:
     return abs(bits(a) - bits(b))
 
 
+# `kCmpResponse` value -> left attack and release words (D362).
+RESPONSE_WORDS = {0: (0x3DD10AC8, 0x39F18800), 1: (0x3CBA9680, 0x3B16D300)}
+MAX_ULP = 2
+
+
+def failures(worst: int, bad: int, response: dict[int, list[int]]) -> list[str]:
+    """What disagrees with the documented words: filter ulp, matrix settings, response words."""
+    out = []
+    if worst > MAX_ULP:
+        out.append(f"filter words off by {worst} ulp (limit {MAX_ULP})")
+    if bad:
+        out.append(f"{bad} send matrix settings differ")
+    for value_, words in response.items():
+        missing = [w for w in RESPONSE_WORDS[value_] if w not in words]
+        if missing:
+            out.append(f"kCmpResponse {value_} lacks {[f'{w:#010x}' for w in missing]}")
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the firmware
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("image", type=Path)
@@ -108,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
         emu.install_dsp_ports()
         last.clear()
 
+    failed: list[str] = []
     for unit, (kind, rate, _) in UNITS.items():
         # the all-pass words are the two that move with the filter value
         fresh(unit)
@@ -136,14 +156,19 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
                 got = [value(last[base + o]) for o in MATRIX_OFFSETS]
                 bad += any(abs(g - w) > 1e-6 for g, w in zip(got, matrix(ping, mix, fb)))
         print(f"unit {unit} ({kind}): send matrix, {bad} of 10 settings differ")
+        failed += [f"unit {unit}: {m}" for m in failures(worst, bad, {})]
     for unit in (0, 3, 4):
         for v in (0, 1):
             fresh(unit)
             apply(unit, "kCmpResponse", 1 - v)
             last.clear()
             apply(unit, "kCmpResponse", v)
-            print(f"unit {unit} kCmpResponse {v}:", [f"{w:#010x}" for _, w in sorted(last.items())])
-    return 0
+            words = [w for _, w in sorted(last.items())]
+            print(f"unit {unit} kCmpResponse {v}:", [f"{w:#010x}" for w in words])
+            failed += [f"unit {unit}: {m}" for m in failures(0, 0, {v: words})]
+    for m in failed:
+        print("FAIL", m)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":  # pragma: no cover

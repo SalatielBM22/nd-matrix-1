@@ -81,6 +81,26 @@ fn ping_pong_switch_crosses_at_unity_instead_of_the_feedback() {
 }
 
 #[test]
+fn analog_ping_pong_repeats_still_fade_at_feedback_point_eight() {
+    let mut fx = chain(false, true);
+    fx.delay_analog = true;
+    fx.delay_feedback = 0.8;
+    fx.delay_filter = DelayFilterMode::Off;
+    fx.snap_delay_time(120.0);
+    let out: Vec<f32> = (0..250 * DELAY)
+        .map(|n| {
+            let x = if n == 0 { [0.01, 0.0] } else { [0.0; 2] };
+            let y = fx.process_frame(x);
+            y[0].abs().max(y[1].abs())
+        })
+        .collect();
+    let peak = |r: std::ops::Range<usize>| out[r].iter().fold(0.0f32, |m, &v| m.max(v));
+    let early = peak(DELAY - 4..3 * DELAY);
+    let late = peak(240 * DELAY..250 * DELAY);
+    assert!(late < 0.01 * early, "{late} against {early}");
+}
+
+#[test]
 fn filter_switch_filters_the_first_repeat_too() {
     let first = |mut fx: LayerFxChain| {
         let mut peak = 0.0f32;

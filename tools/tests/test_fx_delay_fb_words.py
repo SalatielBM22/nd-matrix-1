@@ -17,3 +17,9 @@ def test_matrix_and_bits() -> None:
     assert w.matrix(False, 32, 127) == (0.25, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0)
     assert w.matrix(True, 127, 0) == (0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 1.0)
     assert w.bits(1.0) == struct.unpack("<I", b"\x00\x00\x80\x3f")[0]
+
+
+def test_failures_flags_each_kind_of_mismatch() -> None:
+    good = {0: list(w.RESPONSE_WORDS[0]), 1: list(w.RESPONSE_WORDS[1])}
+    assert w.failures(w.MAX_ULP, 0, good) == []
+    assert len(w.failures(w.MAX_ULP + 1, 1, {1: good[0]})) == 3

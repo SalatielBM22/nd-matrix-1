@@ -186,7 +186,11 @@ impl LayerFxChain {
         }
 
         if self.delay_analog {
-            fb_l = (fb_l * 1.15).tanh();
+            // ASSUMED: the firmware matrix crosses left to right at unity, so the drive is applied
+            // only on the pass scaled by the feedback; with it on both, the small-signal round trip
+            // is 1.15^2 * fb and grows from fb 0.76 up.
+            let unity_cross = self.delay_ping_pong && self.firmware_fx.delay_ping_pong;
+            fb_l = (fb_l * if unity_cross { 1.0 } else { 1.15 }).tanh();
             fb_r = (fb_r * 1.15).tanh();
         }
 

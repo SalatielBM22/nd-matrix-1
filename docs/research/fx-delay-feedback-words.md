@@ -57,6 +57,8 @@ Same on synth, piano and organ units. The second element's attack is 1.0 and lea
 
 `FwDelay` now uses the same two kernels, and its golden vectors still pass. Inside `LayerFxChain` the delay with both switches equals a reference loop built from the kernels (`tests_wired_words_chain.rs`). The default chain is bit identical to before (`tests_wired_words_default.rs`; `render_hash` `3e2d1bba...` before and after).
 
+On an Analog delay with the matrix, the engine's saturation drive of 1.15 is applied only to the feedback-scaled pass (ASSUMED); on both passes the small-signal round trip would be `1.15^2 fb` and grow from `fb` 0.76.
+
 Not covered: the engine delay is not the whole routine (no waveshaper, level ratio, damping filter or packed 16-bit line, so it is not null against `0x1206B0` end to end); the corners are evaluated at the engine rate (ASSUMED that the engine chain should keep Hz, as the other ports do); no hardware clip.
 
 ## 6. Ported routines and their connection
