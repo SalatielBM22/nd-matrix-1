@@ -62,6 +62,18 @@ pub(super) fn rows(state: &Stage4PanelState, modern: &ModernUiState) -> [LayerRo
     ]
 }
 
+/// The inspector column: seven layer rows do not fit a short window, so it scrolls within `height`.
+pub fn scrolling_column(
+    ui: &mut egui::Ui,
+    height: f32,
+    add: impl FnOnce(&mut egui::Ui),
+) -> egui::scroll_area::ScrollAreaOutput<()> {
+    egui::ScrollArea::vertical()
+        .id_salt("ndm1_browser_inspector")
+        .max_height(height)
+        .show(ui, add)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,5 +109,23 @@ mod tests {
         assert_eq!(r[4].sound, "Analog");
         assert_eq!(r[5].sound, "Fm");
         assert_eq!(r[6].sound, "Strings");
+    }
+
+    #[test]
+    fn a_tall_inspector_scrolls_inside_its_height() {
+        let ctx = egui::Context::default();
+        let mut sizes = None;
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let out = scrolling_column(ui, 100.0, |ui| {
+                    for n in 0..30 {
+                        ui.label(format!("row {n}"));
+                    }
+                });
+                sizes = Some((out.inner_rect.height(), out.content_size.y));
+            });
+        });
+        let (view, content) = sizes.unwrap();
+        assert!(view <= 100.0 && content > view, "{view} {content}");
     }
 }

@@ -84,9 +84,6 @@ mod tests {
                     toggled |= layer_controls(ui, "B", on, kb, Section::Piano, 1, Color32::WHITE);
                 });
             });
-            let gap: f32 = ctx
-                .data(|d| d.get_temp(egui::Id::new("gap")))
-                .unwrap_or(0.0);
             (origin, gap, toggled)
         };
         let click = |pos| {
