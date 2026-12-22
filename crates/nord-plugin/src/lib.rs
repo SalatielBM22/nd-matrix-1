@@ -141,6 +141,8 @@ fn new_plugin_engine(sample_rate: f32, telemetry: Arc<TelemetryCell>) -> Stage4E
     engine.synth_sustain_program = true;
     engine.pedals.sustped[4..7].fill(true);
     engine.refresh_pedal_routing();
+    // Firmware FX stages and reverbs are made here, not in `process()` (D480).
+    engine.reserve_audio_stages();
     engine
 }
 

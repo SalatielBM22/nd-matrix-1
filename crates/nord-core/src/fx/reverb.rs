@@ -9,20 +9,30 @@ impl LayerFxChain {
     fn process_fw_reverb(&mut self, l: f32, r: f32) -> [f32; 2] {
         let rvb_type = usize::from(self.reverb_variation);
         let ui = fw_map::unit_to_ui(self.reverb_mix.clamp(0.0, 1.0));
-        if !matches!(&self.fw_reverb, Some(rv) if rv.rvb_type() == rvb_type) {
-            let mut rv = Box::new(FwReverb::new(rvb_type));
-            rv.set_amount(ui, true);
-            self.fw_reverb = Some(rv);
+        let rv = self
+            .fw_reverb
+            .get_or_insert_with(|| Box::new(FwReverb::new(rvb_type)));
+        if rv.rvb_type() != rvb_type.min(1) {
+            rv.set_type(rvb_type);
         }
-        match &mut self.fw_reverb {
-            Some(rv) => {
-                rv.set_amount(ui, false);
-                match &mut self.fw_rate_match_rvb {
-                    Some(rm) => rm.process_frame([l, r], |f| rv.process_frame(f)),
-                    None => rv.process_frame([l, r]),
-                }
-            }
-            None => [l, r],
+        let settle = rv.is_fresh();
+        rv.set_amount(ui, settle);
+        match &mut self.fw_rate_match_rvb {
+            Some(rm) => rm.process_frame([l, r], |f| rv.process_frame(f)),
+            None => rv.process_frame([l, r]),
+        }
+    }
+
+    /// Allocates both firmware reverbs once (about 6 MB per chain, mostly the multi-tap page
+    /// table), so the first block and a type change only re-initialise them in place (D480,
+    /// called by [`LayerFxChain::reserve_firmware_stages`]). Output is unchanged
+    /// (`reserved_reverbs_render_like_lazy_ones`).
+    pub(super) fn reserve_firmware_reverbs(&mut self) {
+        if self.fw_reverb.is_none() {
+            self.fw_reverb = Some(Box::new(FwReverb::new(0)));
+        }
+        if self.fw_reverb_multi.is_none() {
+            self.fw_reverb_multi = FwReverbMulti::new(FwReverbMulti::TYPES[0]).map(Box::new);
         }
     }
 
@@ -76,16 +86,11 @@ impl LayerFxChain {
         let ui = fw_map::unit_to_ui(self.reverb_mix.clamp(0.0, 1.0));
         match &mut self.fw_reverb_multi {
             Some(rv) => {
-                if rv.rvb_type() != rvb_type && rv.set_type(rvb_type) {
-                    rv.set_amount(ui, true);
+                if rv.rvb_type() != rvb_type {
+                    rv.set_type(rvb_type);
                 }
             }
-            None => {
-                self.fw_reverb_multi = FwReverbMulti::new(rvb_type).map(|mut rv| {
-                    rv.set_amount(ui, true);
-                    Box::new(rv)
-                });
-            }
+            None => self.fw_reverb_multi = FwReverbMulti::new(rvb_type).map(Box::new),
         }
         let color = Self::fw_multi_color(self.reverb_color);
         match &mut self.fw_reverb_multi {
@@ -93,7 +98,8 @@ impl LayerFxChain {
                 if rv.color() != color {
                     rv.set_color(color);
                 }
-                rv.set_amount(ui, false);
+                let settle = rv.is_fresh();
+                rv.set_amount(ui, settle);
                 match &mut self.fw_rate_match_rvb {
                     Some(rm) => rm.process_frame([l, r], |f| rv.process_frame(f)),
                     None => rv.process_frame([l, r]),
