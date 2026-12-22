@@ -9,6 +9,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 | [D461](#d461-the-remaining-arm-side-assumptions-are-ranked-by-a-one-value-sensitivity-run-no-default-changes) | 2026-12-21 | Remaining ARM-side `ASSUMED` values ranked by a one-value sensitivity run; `tick_step`, `PAD`, `SPIBUF` and a forced `r5 = 1` at `spi_count_check` move the lane (removing that stub does not); no default changes | accepted (renumber on merge) |
 | [D460](#d460-the-am17x-addresses-and-the-timer-clock-are-retagged-verified-from-the-public-manuals-and-the-firmware) | 2026-12-21 | AM17x addresses and bit numbers checked against the public data sheet and TRM; the 24 MHz timer input is what the firmware declares; `CPU_HZ` stays `ASSUMED` | accepted (renumber on merge) |
 | [D455](#d455-lle_engine_run---fx-reverb-runs-a-firmware-installed-reverb-in-fx-core1-as-an-opt-in-with-a-dry-reference) | 2026-12-21 | `lle_engine_run --fx-reverb off\|0..=11` runs the firmware's reverb in FX Core1 of the unified engine; organ tail +10.6 dB (type 3) over the dry reference; default unchanged | proposed (renumber on merge) |
+| [D445](#d445-lle_golden-gets-an-opt-in-ns4_lle_master_clock-the-six-silent-arpeggiator-programs-sound-the-boot-log-replay-steps-them-at-120-bpm) | 2026-12-21 | Opt-in Master Clock return in the golden path: 6 of 6 silent arp programs sound; with the replayed boot log they step at 120 BPM, with the real recall at the native step | proposed (renumber on merge) |
 | [D429](#d429-library-flash-reads-report-io-errors-checked_add-for-the-word-end) | 2026-12-21 | #1007 hygiene follow-ups | proposed |
 | [D428](#d428-the-writer-of-the-sample-pitch-entry-e-stays-open-the-sy-isr-hangs-in-the-flash-service-loop-in-the-engine) | 2026-12-21 | The SY side of a played note is not observable yet; D176 / D196 candidate unconfirmed; `with_pitch_entry` stays a model | proposed |
 | [D427](#d427-a-completed-sample-note-on-sends-no-arm-store-to-e-or-the-step-word) | 2026-12-21 | With `irq_tick_step = 1` the note adds exactly 23 ARM to SY stores, none in the `e` window or at `DM(0x9242D)` | proposed |
@@ -3803,6 +3804,16 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Alternatives:** a native FX1-gain flag (rejected, above); a flat census calibration (rejected, SD 10.2 dB, correlation 0.2).
 - **Impact:** one module with tests, one research note, OQ24 and ROADMAP lines; `render_hash` unchanged. Open: the 0.811 factor of FX1 (ASSUMED) and hardware clips (follow-ups of the note).
 
+
+### D445. `lle_golden` gets an opt-in `NS4_LLE_MASTER_CLOCK`: the six silent arpeggiator programs sound; the boot-log replay steps them at 120 BPM
+
+- **Status:** proposed (renumber on merge).
+- **Decided by:** Claude, per D22; no default change.
+- **Context:** D390 left 6 arpeggiator programs silent. `lle_engine_run --master-clock` sounds them; `lle_golden` had no Master Clock return.
+- **Decision:** `NS4_LLE_MASTER_CLOCK=1|true|yes` (default off) makes `run_engine` turn on `return_feed::Feed::master_clock` through `World::master_clock()`. The firmware fingerprint gets a `master_clock` part only when set. `tools/lle_arp_census.py` writes [lle-arp-census.csv](research/data/lle-arp-census.csv). Result ([lle-arp-census](research/lle-arp-census.md)): 6 of 6 sound, six more rows than D390. The golden arp steps at 120 BPM (boot-log replay); with `--keep-boot-ports` it matches the native step (OQ87).
+- **Why:** it is the stand-in `lle_engine_run` already uses, ported with no new firmware knowledge.
+- **Alternatives:** make the feed the default (rejected: ASSUMED stand-in, would change the pins); switch the golden path to the real recall for the tempo (not done: changes every golden world, separate work).
+- **Impact:** `golden/master_clock.rs`, a `World` method, one fingerprint part, one tool, tests, a research note, one data file, spec, OQ87 and ROADMAP lines. No audio, golden digest or native default changes.
 
 ### D390. `lle_golden` gets an opt-in `NS4_LLE_SYNTH_TAP`: 181 of the 187 tap-missing programs compare; the unity-gain tap gives shape, not levels
 - **Status:** proposed (renumber on merge; D385 is the highest in open PRs on 2026-12-21, D378 on `main`).
