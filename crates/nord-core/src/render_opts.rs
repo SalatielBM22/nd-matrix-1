@@ -359,6 +359,9 @@ pub struct FirmwareOptions {
     /// `--organ-key-click on|off` (`None` = the engine default, click on): the ASSUMED contact
     /// bounce burst of `organ/keyclick.rs`, see `render_opts_organ_click`.
     pub organ_key_click: Option<bool>,
+    /// `--b3-wheel-law on|off` (`None` = off): the firmware tonewheel leakage and Click Level curve
+    /// on the `B3Wheels` drawbar weights (`organ/b3_wheel_law.rs`, D500; needs `NS4_WAVE_TABLES`).
+    pub b3_wheel_law: Option<bool>,
     /// `--farfisa-processor on|off` (`None` = off): the Farfisa key-down weights and measured line
     /// gain of the processor `0x122B85` on `--tone-source farfisa`-style `FarfisaWheels` layers.
     pub farfisa_processor: Option<bool>,
@@ -624,6 +627,7 @@ impl Default for FirmwareOptions {
             synth_chain: Some(SynthChain::FirmwareStrip),
             b3_tail: None,
             organ_key_click: None,
+            b3_wheel_law: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -760,6 +764,7 @@ impl FirmwareOptions {
             synth_chain: Some(SynthChain::FirmwareStrip),
             b3_tail: None,
             organ_key_click: None,
+            b3_wheel_law: None,
             farfisa_processor: None,
             b3_bass_processor: None,
             b3_bass_exact: None,
@@ -864,6 +869,12 @@ impl FirmwareOptions {
         }
         if let Some(v) = value("--organ-key-click") {
             o.organ_key_click = Some(parse_on_off("--organ-key-click", v)?);
+        }
+        if let Some(v) = value("--b3-wheel-law") {
+            o.b3_wheel_law = Some(parse_on_off("--b3-wheel-law", v)?);
+            if o.b3_wheel_law == Some(true) && !crate::organ::b3_wheel_law_status()? {
+                return Err("--b3-wheel-law on needs NS4_WAVE_TABLES (an OS update file)".into());
+            }
         }
         if let Some(v) = value("--b3-tail") {
             o.b3_tail = Some(parse_on_off("--b3-tail", v)?);
@@ -1275,6 +1286,7 @@ impl FirmwareOptions {
         crate::render_opts_fx_rate::apply_fx_idle_skip(engine, self.fx_idle_skip);
         apply_b3_tail(engine, self.b3_tail);
         crate::render_opts_organ_click::apply_organ_key_click(engine, self.organ_key_click);
+        crate::render_opts_organ_click::apply_b3_wheel_law(engine, self.b3_wheel_law);
         apply_farfisa_processor(engine, self.farfisa_processor);
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_processor(engine, self.b3_bass_processor);
@@ -1392,6 +1404,10 @@ impl FirmwareOptions {
         crate::render_opts_organ_click::apply_organ_key_click(
             engine,
             Some(self.organ_key_click.unwrap_or(true)),
+        );
+        crate::render_opts_organ_click::apply_b3_wheel_law(
+            engine,
+            Some(self.b3_wheel_law.unwrap_or(false)),
         );
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
@@ -1600,6 +1616,9 @@ impl FirmwareOptions {
         }
         if let Some(b) = self.organ_key_click {
             parts.push(format!("organ-key-click={}", if b { "on" } else { "off" }));
+        }
+        if let Some(b) = self.b3_wheel_law {
+            parts.push(format!("b3-wheel-law={}", if b { "on" } else { "off" }));
         }
         if let Some(b) = self.b3_tail {
             parts.push(format!("b3-tail={}", if b { "on" } else { "off" }));
