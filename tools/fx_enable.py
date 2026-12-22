@@ -12,7 +12,7 @@ opt-in LLE host `nord_lle::fx_install_at` does.
         target/fw_unpacked/bank0_SRAM.bin --cache target/settled.snap --gate gate.csv
     uv run --with unicorn python -I tools/fx_enable.py ... --sweep sweep.csv
 
-Evidence: `docs/research/fx-contexts.md` s9. Output is addresses and words only (D20).
+Evidence: `docs/research/fx-enable-gating.md` s1. Output is addresses and words only (D20).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ if __package__ in (None, ""):
 import arm_edit_capture as cap
 import fx_clients as fc
 
-# VERIFIED (disassembly of 0xC010E774 / 0xC021EB80 / 0xC021EEA0, `fx-contexts.md` s9.2):
+# VERIFIED (disassembly of 0xC010E774 / 0xC021EB80 / 0xC021EEA0, `fx-enable-gating.md` s1):
 UNIT_PUMP_OFFSET = 0xE8  # unit -> pump object
 UNIT_ENABLE_BYTE = 0xFC  # unit -> current effective Fx1 enable
 PUMP_TASK_LAST = 0x0C  # pump -> index of the last task (tasks = last + 1)
