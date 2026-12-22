@@ -38,9 +38,19 @@ The cut side is `0.25 dB` per count to five digits (`1 + F = 10^(c / 80)`), so `
 
 ## 5. The table `0x2f730c` is not the EQ
 
-`bank0_CODE.bin` at `0x2f730c` (end `0x2f970c`, 9,216 bytes; exact v1.68 match at `0x2f76ac`, delta `+0x3a0`): `3 × 6 × 128` little-endian `f32` (512 bytes/row, 3,072 bytes/group), bounded by non-table values at row `-1` (`0x2f710c`, `-2.74 .. 28`) and the Q curve `0.1 .. 10.0` at row `18` (`0x2f970c`). Rows 0 .. 5 start `1.9496, 0.3493, 1.9440, 0.3437, 0.00933, 0.00940` and end (index 127) `1.0525, 0.2841, 1.0815, 0.3281, 0.654, 0.9927`; rows 6 .. 11 and 12 .. 17 repeat the pattern with other levels (`g1/g0 ≈ 1.93–2.00`, `g2/g0 ≈ 0.50–0.52` on `A, B, A', B'` at `i=0`, `C/C' ≈ 1.0`). The captured mid words do not match any row at any index (closest relative error 0.4 to 9 % for `C` against rows 7 and 9, 4 to 67 % for `B` against rows 5, 11, 17, and two orders of magnitude for the third word against row 10), the shapes differ (the table's `C` rows start at 0.0093, the captured `B` at 0.0287), and the same word series are written by the ids of the organ, piano and synth units with their own captured values. The three 6-row sets read as three biquad stage sets of one swept filter (the `LP24` / `HP24` amps and the filter effects, `ASSUMED`), not the EQ.
+`bank0_CODE.bin` at `0x2f730c` (end `0x2f970c`, 9,216 bytes; exact v1.68 match at `0x2f76ac`, delta `+0x3a0`): `3 × 6 × 128` little-endian `f32` (512 bytes/row, 3,072 bytes/group), bounded by non-table values at row `-1` (`0x2f710c`, `-2.74 .. 28`) and the Q curve `0.1 .. 10.0` at row `18` (`0x2f970c`). Rows 0 .. 5 start `1.9496, 0.3493, 1.9440, 0.3437, 0.00933, 0.00940` and end (index 127) `1.0525, 0.2841, 1.0815, 0.3281, 0.654, 0.9927`; rows 6 .. 11 and 12 .. 17 repeat the pattern with other levels (`g1/g0 ≈ 1.93–2.00`, `g2/g0 ≈ 0.50–0.52` on `A, B, A', B'` at `i=0`, `C/C' ≈ 1.0`). The captured mid words do not match any row at any index (closest relative error 0.4 to 9 % for `C` against rows 7 and 9, 4 to 67 % for `B` against rows 5, 11, 17, and two orders of magnitude for the third word against row 10), the shapes differ (the table's `C` rows start at 0.0093, the captured `B` at 0.0287), and the same word series are written by the ids of the organ, piano and synth units with their own captured values. The three 6-row sets read as three biquad stage sets of one swept filter (`ASSUMED`), not the EQ.
 
-**Verified indexing ([oq21-oq36-verification](oq21-oq36-verification.md), D344):** `0xC02F730C` has a single literal pool reference in v1.66 `bank0_CODE.bin` at `0xC01BF094`, loaded by `0xC01BF3CC` inside `0xC01BE108` (whose own single literal pool reference is `0xC01EEBBC`). `0xC01BE108` switches on `[r0 + 0x1C8]` to store 6 row-base pointers at `[sp+0x1C, 0x20, 0x18, 0x14, 0x10, 0x0C]`: `1` → rows `0..5` (`0xC02F730C..`), `0`/default → rows `6..11` (`0xC02F7F0C..`), `2` → rows `12..17` (`0xC02F8B0C..`), then linearly interpolates adjacent entries at byte offset `sb` (`4 * idx`) in `0xC01BE4A8..0xC01BE4FC`. The stage gain table at `0x2ae5b4` (19 `f32`, 76 bytes, `10^((i-12)/20)`, max abs error `9.238e-7`) matches v1.68 verbatim at `0x2ae91c` (`+0x368`) and has 0 literal pool hits in v1.66. Caller and consumer of both tables remain open.
+**Verified indexing ([oq21-oq36-verification](oq21-oq36-verification.md), D344):** `0xC02F730C` has a single literal pool reference in v1.66 `bank0_CODE.bin` at `0xC01BF094`, loaded by `0xC01BF3CC` inside `0xC01BE108` (whose own single literal pool reference is `0xC01EEBBC`). `0xC01BE108` switches on `[r0 + 0x1C8]` to store 6 row-base pointers at `[sp+0x1C, 0x20, 0x18, 0x14, 0x10, 0x0C]`: `1` → rows `0..5` (`0xC02F730C..`), `0`/default → rows `6..11` (`0xC02F7F0C..`), `2` → rows `12..17` (`0xC02F8B0C..`), then linearly interpolates adjacent entries at byte offset `sb` (`4 * idx`) in `0xC01BE4A8..0xC01BE4FC`. The stage gain table at `0x2ae5b4` (19 `f32`, 76 bytes, `10^((i-12)/20)`, max abs error `9.238e-7`) matches v1.68 verbatim at `0x2ae91c` (`+0x368`) and has 0 literal pool hits in v1.66. The caller of `0xC01BE108`, the DSP stage that reads what it sends and the consumer of `0x2ae5b4` remain open.
+
+**Destinations (2026-12-22, `tools/arm_biquad_bank_dest.py`, harness boot of v1.66).** After the 128 step loop `0xC01BE108` sends two 129 word tables, for object index `0..5`, to three cores named by the record arrays `0xC054A468` and `0xC054A588` (`VERIFIED`, code and run):
+
+| Chip and core | DM of table 0, object 0 | DM of table 1, object 0 | Step per object |
+|---|---|---|---|
+| PNO core 2 | `0xB1CCE` | `0xB1D4F` | `0x306` |
+| ORG core 1 | `0xB1CCE` | `0xB1D4F` | `0x306` |
+| ORG core 2 | `0xB1CCE` | `0xB1D4F` | `0x306` |
+
+The comm to chip order is the `EMPIRICAL` one of [arm-param-messages](arm-param-messages.md) s3. No destination is on the FX chip or on PNO core 1, where the Amp `LP24` / `HP24` runs (FX cores for piano and synth units, PNO core 1 `0x125261` for the organ, [organ-amp-copies](organ-amp-copies.md)). So `0x2f730c` is **not** the source of the `LP24` / `HP24` words. Those come from `kAmpMidFreq` and `kAmpMid`, are ported (`fx/fw_lp24.rs`) and are verified against the FX chip oracle (D181, D188, D193; Mid settings 0.0018 dB, D234).
 
 ## 6. Compressor
 
@@ -54,11 +64,11 @@ No clip in `.reference/` isolates an Amp EQ setting (the video presets use the E
 
 - TD-10: the EQ gain count to dB link is settled for the cut side (`0.25 dB`, VERIFIED words); keep `EQ_GAIN_DB_PER_COUNT`, do not switch to the ladder.
 - The Amp EQ of the piano and organ units has a verified implementation path (`FirmwareFx::eq`); the joint mid law is what remains (the organ layout is settled, [organ-amp-copies](organ-amp-copies.md)).
-- OQ21's table question splits: `0x2f730c` is a swept filter bank, not the EQ.
+- OQ21's table question splits: `0x2f730c` is a swept filter bank of the PNO core 2 and ORG chips, not the EQ and not the Amp `LP24` / `HP24`.
 
 ## Follow-ups
 
 1. Run `tools/fx_eq_capture.py` (every mid index, the joint gain by frequency grid, treble and bass at every count) and replace the interpolation and the product form in `fw_eq_tables.rs`; then re-measure the response against the engine EQ.
 2. The synth unit's rate (the organ's routine and word layout are settled, [organ-amp-copies](organ-amp-copies.md)).
-3. Find the consumer of `0x2f730c` rows (the `LP24` / `HP24` amp types are the candidate) and of `0x2ae5b4`.
+3. Find the PNO core 2 / ORG stage that reads the two tables built from `0x2f730c` (s5), and the consumer of `0x2ae5b4`.
 4. A hardware clip with a boosted mid or treble to score `FirmwareFx::eq`.

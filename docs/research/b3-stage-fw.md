@@ -24,7 +24,7 @@ The processor replaces the 34 point tail table by the real stage and keeps the s
 
 ## 3. Limits
 
-- Percussion: window 2 is always written like the ARM does at key-down; the percussion on / off settings and the percussion words of D284 (`organ/b3_perc_fw.rs`, data only, effect not wired there either) are not wired here.
+- Percussion (wired 2026-12-22): the stage writes the block of `organ/b3_perc_fw.rs` for the layer's settings, the window 2 words of the chosen harmonic and the gate of the held keys; the processor does the rest ([organ-percussion-consumer](organ-percussion-consumer.md)). Test `the_stage_plays_the_percussion_harmonic_from_the_first_key`: on key 60 with only the 8 ft drawbar the 2nd (or 3rd) harmonic line is above half the 8 ft line with percussion on, below 0.05 of it off. Poly percussion is not modelled.
 - Per-press voice slot jitter (above); lines are exact, samples are not.
 - The B3 stage is for `OrganModel::B3` layers with `ToneWheelSource::B3Wheels`, not Bass mode, and it replaces the tail.
 - Real time cost: same machine as the Bass stage (D192).
@@ -49,5 +49,5 @@ Re-checked with this change: `tools/msg_script_scan.py` over the boot L2 script 
 ## Follow-ups
 
 1. Decode the per-press slot jitter to reach bit equality.
-2. Wire the percussion words of D284 (b3_perc_fw.rs). Reported by the percussion session (its oracle render, not re-run here): `0x121E2B` ignores the percussion block `DM 0xB44B6..0xB44BE / 0xB44EB`, the percussion key weight `0x95241 + n - 24` and the carrier `0xB44CB`; the only audible effect of percussion on is `DM 0xB44C0 = 0.7` (RMS ratio 0.7), the other percussion item words (5th voice record `0x954FA..`, `0xB4252..`) change the peak by about -25 dB. So the stage needs the ARM key-down words of the percussion item plus `0xB44C0 = 0.7`, no percussion partial.
+2. (Done 2026-12-22, section 3.) Wire the percussion words of D284 (b3_perc_fw.rs). Reported by the percussion session (its oracle render, not re-run here): `0x121E2B` ignores the percussion block `DM 0xB44B6..0xB44BE / 0xB44EB`, the percussion key weight `0x95241 + n - 24` and the carrier `0xB44CB`; the only audible effect of percussion on is `DM 0xB44C0 = 0.7` (RMS ratio 0.7), the other percussion item words (5th voice record `0x954FA..`, `0xB4252..`) change the peak by about -25 dB. So the stage needs the ARM key-down words of the percussion item plus `0xB44C0 = 0.7`, no percussion partial.
 3. L2 boot code execution for the Leslie install (section 4).

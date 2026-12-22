@@ -243,8 +243,14 @@ def audio_check(sources: Sequence[key_combine.Sources]) -> dict[str, dict[str, i
     return out
 
 
-def report(windows: Sequence[key_ds.DsWindow], store: Path = key_ds.STORE) -> dict[str, Any]:
+def report(
+    windows: Sequence[key_ds.DsWindow],
+    store: Path = key_ds.STORE,
+    train: Sequence[key_ds.DsWindow] = (),
+) -> dict[str, Any]:
+    """Scores and causes of ``windows``; ``train`` windows only add to the combiner's training."""
     sources = [load_sources(w, store) for w in windows]
+    others = [load_sources(w, store) for w in train]
     groups = {
         "all": [w.id for w in windows],
         "dev": [w.id for w in windows if w.split == "dev"],
@@ -254,7 +260,7 @@ def report(windows: Sequence[key_ds.DsWindow], store: Path = key_ds.STORE) -> di
     }
     by_id = {w.id: w for w in windows}
     detectors: dict[str, Any] = {}
-    for name, events in detector_events(sources, store).items():
+    for name, events in detector_events([*others, *sources], store).items():
         for tol in TOLERANCES:
             rows = {i: key_ds_score.score_window(by_id[i], events[i], tol) for i in by_id}
             for group, ids in groups.items():
