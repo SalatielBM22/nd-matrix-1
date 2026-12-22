@@ -7,4 +7,5 @@
 - **Why:** it matches the oracle-verified routine port on ratio and line words, and needs no firmware tables. Without it a filtered feedback loop loses level on every repeat, which the firmware does not.
 - **Alternatives:** run the whole routine port in the chain (rejected: its echo memory and time words are not those of the synth and piano units); flip the default (rejected: the FX bus scale is ASSUMED).
 - **Correction (2026-12-22):** the meter decay and ratio smoothing are per call, and piano and organ units run at half the synth frame rate. They now convert at the unit's rate; the first version used the synth rate for all.
+- **Update (2026-12-22):** the unit rates used above are half the true ones: synth units run at 86,805 Hz, piano and organ units at 43,402 Hz ([fx-unit-rates](../research/fx-unit-rates.md)). The stage now converts with the true rates.
 - **Impact:** `crates/nord-core/src/fx/{fw_delay_line,delay,firmware_fx,firmware_fx_ports,mod}.rs`, `render_opts.rs`, [effects-and-routing](../specs/effects-and-routing.md), [fx-delay-line](../research/fx-delay-line.md).

@@ -60,6 +60,7 @@ impl FirmwareFx {
         self.chorus_ext40 |= other.chorus_ext40;
         self.delay_fb_filter |= other.delay_fb_filter;
         self.delay_line |= other.delay_line;
+        self.delay_fb_unit_rate |= other.delay_fb_unit_rate;
         self.delay_analog_fw |= other.delay_analog_fw;
         self.delay_ping_pong |= other.delay_ping_pong;
         self.delay_swing |= other.delay_swing;
@@ -68,6 +69,7 @@ impl FirmwareFx {
         self.spring_color |= other.spring_color;
         self.eq_comp_rate |= other.eq_comp_rate;
         self.mod1_clock |= other.mod1_clock;
+        self.mod_call_rate |= other.mod_call_rate;
         self.mod1_rate_morph |= other.mod1_rate_morph;
         for n in PORT_NAMES {
             if other.port(n) {

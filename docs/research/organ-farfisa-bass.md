@@ -562,6 +562,35 @@ Output hashes equal: `organ_fw_bench` Bass `0xd1d697626e610cb9`, Farfisa `0x022b
 
 **Guard.** `fits()` compares row fingerprints (v1.66), `ready()` the register constants at every call; otherwise the interpreter runs.
 
+## 24. The B3 stage was never measured; it now runs the native generator (2026-12-22)
+
+Checked: 2026-12-22. Sources: `organ/b3_bass_fw/{mod,native}.rs`, `organ_fw_bench`, `ns4 bench`, the OS v1.66 update file (local). Question: what does the B3 processor stage (`--b3-processor on`) cost, and which of the native routines of s23 apply to it?
+
+**Finding.** The B3 stage runs the same generator rows `0x121BBE` as the Bass stage with its own processor `0x121E2B`. `fits()` asked for both Bass fingerprints at once, so the whole B3 stage was interpreted. The two routines are now matched one by one (`fits_gen`, `fits_main`): the B3 stage runs the native generator (exact mode) beside the interpreted processor.
+
+**Evidence** (VERIFIED, `b3_bass_fw::native::tests`, needs `NS4_WAVE_TABLES`): the whole DM window and both output words equal the interpreter after every call, over 600 calls of the B3 oracle chord (from call 300 with every data and index register and the flags overwritten before each call, so the processor does not read what the generator leaves behind) and 8 seeds x 60 calls with random windows; `ready()` holds on every call. `b3_fw_stage_tests::the_b3_stage_is_built_with_the_native_generator` checks the wiring.
+
+**Measurements** (release, one quiet 4 core host, base and branch interleaved, 5 runs, min to max; only same host numbers compare, earlier sections used other hosts):
+
+| `organ_fw_bench`, s of CPU per s of audio | Before | After |
+|---|---|---|
+| B3 (new row) | 0.564 to 0.573 | 0.395 to 0.400 |
+| B3 Bass, exact | 0.368 to 0.388 | 0.367 to 0.371 |
+| B3 Bass, fast (default of the stage) | 0.059 to 0.061 | 0.060 to 0.061 |
+| Farfisa | 0.154 to 0.157 | 0.152 to 0.180 |
+
+| `ns4 bench`, mean ms per 128 frame block | Before | After |
+|---|---|---|
+| `organ-b3` (new scenario) | 2.137 to 2.300 | 1.723 to 1.772 |
+| `organ-bass` | 1.409 to 1.431 | 1.415 to 1.593 |
+| `organ-bass-fast` | 0.797 to 0.809 | 0.788 to 0.986 |
+| `organ-farfisa` | 0.951 to 0.976 | 0.963 to 0.992 |
+| `typical` (no stage) | 0.669 to 0.682 | 0.672 to 0.868 |
+
+Output hashes equal before and after: `organ_fw_bench` B3 `0x436c0c5918d17f65`, `ns4 bench` `organ-b3` `0xe6c235462814b7f0`.
+
+**Budget.** The B3 stage is the most expensive of the three and is still over the 0.8 ms figure (inside the 2.667 ms deadline). What is left is its processor `0x121E2B`, which has no native equations. One run of the B3 stage with the fast `f64` oscillator of D299 (temporary patch, not kept) read 0.286 s; it is not bit identical, so turning it on is a separate decision.
+
 ## Implications
 
 - The Farfisa generator is fully decoded and ported; the Farfisa audio is not reachable until the ARM weights and the filter table are captured (OQ19). The documented structure (four weighted sums, biquads, 8 lattice sections, four gains) gives the model target.

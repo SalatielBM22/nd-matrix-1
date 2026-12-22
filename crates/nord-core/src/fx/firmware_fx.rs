@@ -156,6 +156,10 @@ pub struct FirmwareFx {
     /// `--legacy-delay-fb-filter`, `--legacy-fx-ports` and `--legacy-all` turn it off). Not in
     /// `FX_PORT_NAMES`.
     pub delay_fb_filter: bool,
+    /// Opt-in: the corners of the firmware feedback filter at the sample rate of the delay unit,
+    /// an octave above those of `delay_fb_filter` alone (`fw_delay_fb::design_rate`). Only where
+    /// that filter runs. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub delay_fb_unit_rate: bool,
     /// Opt-in: what the firmware routine does to the samples it writes into the delay line
     /// (`fw_delay_line`): the level ratio that makes up for the feedback filter's loss (up to
     /// +3.5 dB) and packed 16-bit float storage. Implies the `delay_fb_filter` all-passes. Not in
@@ -163,7 +167,7 @@ pub struct FirmwareFx {
     pub delay_line: bool,
     /// Opt-in: what `kDlyMode` Analog does in the firmware (`fw_delay_analog`), in place of the
     /// engine's `tanh` and 80 ms slew: a soft asymmetric saturation of the line write, a low-pass
-    /// on the wet output (cutoff per engine type) and a 150 ms time glide (the organ unit's; ASSUMED
+    /// on the wet output (cutoff per engine type) and a 75 ms time glide (the organ unit's; ASSUMED
     /// for the others). Implies the
     /// `delay_fb_filter` all-passes. No effect in Digital mode. Not in `FX_PORT_NAMES`, not in
     /// `ALL`, off by default.
@@ -210,6 +214,11 @@ pub struct FirmwareFx {
     /// engine's auto-pan and tremolo take the tempo too.
     /// Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub mod1_clock: bool,
+    /// Opt-in: the A-Pan, Tremolo and Mod 2 routines run one call per 2 frames, the firmware's
+    /// rate (`docs/research/fx-mod-call-rate.md`), in place of one per 4. Their LFOs and per call
+    /// smoothers then run twice as fast, and the stage latency is 2 frames. Not in
+    /// `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub mod_call_rate: bool,
 }
 
 impl Default for FirmwareFx {
@@ -266,6 +275,7 @@ impl FirmwareFx {
         chorus_ext40: false,
         delay_fb_filter: false,
         delay_line: false,
+        delay_fb_unit_rate: false,
         delay_analog_fw: false,
         delay_ping_pong: false,
         delay_swing: false,
@@ -275,6 +285,7 @@ impl FirmwareFx {
         eq_comp_rate: false,
         mod1_rate_morph: false,
         mod1_clock: false,
+        mod_call_rate: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -315,6 +326,7 @@ impl FirmwareFx {
         chorus_ext40: false,
         delay_fb_filter: true,
         delay_line: false,
+        delay_fb_unit_rate: false,
         delay_analog_fw: false,
         delay_ping_pong: false,
         delay_swing: false,
@@ -324,6 +336,7 @@ impl FirmwareFx {
         eq_comp_rate: false,
         mod1_rate_morph: false,
         mod1_clock: false,
+        mod_call_rate: false,
     };
 }
 

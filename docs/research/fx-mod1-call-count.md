@@ -1,5 +1,7 @@
 # Mod 1 routines: frames per call in the running instrument (OQ38)
 
+> **Update 2026-12-22 ([fx-mod-call-rate](fx-mod-call-rate.md)):** synth units run at twice the 43,402.34 Hz rate of piano and organ units, so a synth call of 4 frames and a piano call of 2 last the same time and the half rate synth RM table gives the same Hz (s5). Follow-up 1 is done as the opt-in `FirmwareFx::mod_call_rate`.
+
 - **Checked:** 2026-11-21
 - **Sources (local, never committed):** the FX Core 1 flat SRAM image (`python tools/ns4_dsp_ldr.py dsp_image_0_FX.bin --sram`), the ARM boot message scripts `target/bulk/fx_core1.script` and `target/bulk/pno_core1.script` (`tools/arm_bulk_tables.py capture`, the 96,111 messages the firmware ARM sends to the DSPs), the SHARC oracle `sharc-fxlive`, [fx-type-words.csv](data/fx-type-words.csv). Tools (new): `tools/fx_mod1_call_count.py` (`counts`, `probe`). Builds on [fx-vs-oracle](fx-vs-oracle.md) s6.2, [fx-mod-types](fx-mod-types.md) s7, [fx-routine-models](fx-routine-models.md).
 - **Question:** how many frames per call does the running instrument give the Mod 1 routines (A-PAN, TREM, RM, A-WAH, WAH, PUMP): 2 or 4? `LayerFxChain::mod1_rest_frames` was ASSUMED 2; the oracle pass is 4 frames and the port nulls it at -100 dB only with 4.

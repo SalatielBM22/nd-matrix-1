@@ -1312,6 +1312,7 @@ impl FirmwareOptions {
         o.fx.pump_clock_law |= has("--pump-clock-law");
         o.fx.compressor_response |= has("--fx-compressor-response");
         o.fx.delay_line |= has("--fx-delay-line");
+        o.fx.delay_fb_unit_rate |= has("--fx-delay-fb-rate");
         o.fx.delay_analog_fw |= has("--fx-delay-analog");
         o.fx.delay_swing |= has("--fx-delay-swing");
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
@@ -1326,6 +1327,7 @@ impl FirmwareOptions {
         o.apply_delay_args(args);
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.mod1_clock |= has("--fx-mod1-clock");
+        o.fx.mod_call_rate |= has("--fx-mod-call-rate");
         o.fx.mod1_rate_morph |= has("--fx-mod1-rate-morph");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
@@ -2235,6 +2237,7 @@ impl FirmwareOptions {
         }
         for (on, name) in [
             (self.fx.delay_line, "fx-delay-line"),
+            (self.fx.delay_fb_unit_rate, "fx-delay-fb-rate"),
             (self.fx.delay_analog_fw, "fx-delay-analog"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
             (self.fx.delay_swing, "fx-delay-swing"),
@@ -2244,6 +2247,7 @@ impl FirmwareOptions {
             (self.fx.eq_unit_calls, "eq-unit-calls"),
             (self.fx.eq_word_laws, "eq-word-laws"),
             (self.fx.mod1_clock, "fx-mod1-clock"),
+            (self.fx.mod_call_rate, "fx-mod-call-rate"),
             (self.fx.mod1_rate_morph, "fx-mod1-rate-morph"),
         ] {
             if on {

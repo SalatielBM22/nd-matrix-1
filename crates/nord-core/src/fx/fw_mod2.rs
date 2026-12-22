@@ -2,7 +2,7 @@
 //! `CHOR` variation: [`super::fw_chorus4`], [`super::fw_chorus5`]) with the words of the FX image
 //! and the laws of `kFx2Amt` / `kFx2Rate` (`FirmwareFx::mod2`, the default since D163).
 //!
-//! The routines run once per pass on 2 blocks of two stereo frames, so the stage collects 4
+//! The routines process whole blocks of two stereo frames; by default the stage collects 4
 //! frames and releases them one call later: **latency 4 frames (83 us at 48 kHz)**. The phase
 //! increment word is scaled by `FIRMWARE_FRAME_RATE_HZ / sample_rate`; the delay words (soft
 //! `c[-0x1F]`, `c[-0x19]`, `c[-0x1E]`, `c[-0x1D]`, variation `c[-0x1C]`, `c[-0x1B]`) are in DSP
@@ -10,12 +10,17 @@
 //! 256 frame ring (ASSUMED: those six words are the delays and swings, the ring size is not
 //! scaled; the biquads and smoothing poles of 43.4 kHz stay).
 //!
+//! The firmware makes one call per pass on 2 frames of 43,402.34 Hz, so the 4 frame default runs
+//! the LFO and the per call smoothers at half speed; `FirmwareFx::mod_call_rate` makes one call
+//! per 2 frames ([`super::fw_call`], `docs/research/fx-mod-call-rate.md`).
+//!
 //! Provenance (`docs/research/fx-mod2-types.md`): the routines are VERIFIED against the oracle;
 //! the static words are the image row of the synth unit L0 (dump of OS v1.66); the laws are the
 //! closed forms of `docs/research/data/fx-param-fits.csv` (11 samples each, VERIFIED at the
 //! samples, EMPIRICAL between them). The words the ARM writes per layer kind (`piano` values)
 //! are used for every layer: ASSUMED, the organ and synth rows differ in a few constants.
 
+use super::fw_call::CallFrames;
 use super::fw_chorus::{ChorusKind, FwChorus, CTX_I1, CTX_N, RING_BASE, RING_N};
 
 /// A delay or swing of `frames` DSP frames in engine frames (`ds = fs / F`), within the ring.
@@ -45,9 +50,7 @@ pub(super) struct FwMod2Stage {
     scale: f64,
     /// `fs / F`: DSP frames to engine frames.
     delay_scale: f64,
-    input: [[f32; 2]; 4],
-    output: [[f32; 2]; 4],
-    pos: usize,
+    calls: CallFrames,
 }
 
 impl FwMod2Stage {
@@ -65,9 +68,7 @@ impl FwMod2Stage {
             core,
             scale,
             delay_scale: 1.0 / scale,
-            input: [[0.0; 2]; 4],
-            output: [[0.0; 2]; 4],
-            pos: 0,
+            calls: CallFrames::default(),
         };
         st.set_params(rate, amount);
         st.settle();
@@ -221,18 +222,13 @@ impl FwMod2Stage {
     /// Pushes one frame and returns the frame of the previous block at the same position.
     #[inline]
     pub(super) fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
-        let out = self.output[self.pos];
-        self.input[self.pos] = frame;
-        self.pos += 1;
-        if self.pos == 4 {
-            self.pos = 0;
-            let mut block: [f32; 8] = std::array::from_fn(|i| self.input[i / 2][i % 2]);
-            self.core.process(&mut block);
-            for (i, o) in self.output.iter_mut().enumerate() {
-                *o = [block[2 * i], block[2 * i + 1]];
-            }
-        }
-        out
+        let core = &mut self.core;
+        self.calls.push(frame, |block| core.process(block))
+    }
+
+    /// Selects the firmware call rate (`FirmwareFx::mod_call_rate`): one call per 2 frames.
+    pub(super) fn set_short_calls(&mut self, short: bool) {
+        self.calls.set_short(short);
     }
 }
 

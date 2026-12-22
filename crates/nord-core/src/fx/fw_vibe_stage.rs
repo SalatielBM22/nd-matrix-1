@@ -2,11 +2,15 @@
 //! 6 and 7, `0x123C84`) with the words of the FX image and the laws of `kFx2Amt` / `kFx2Rate`
 //! (`FirmwareFx::mod2`, the default since D163).
 //!
-//! The routine runs once per pass on 2 blocks of two stereo frames, so the stage collects 4
+//! The routine processes whole blocks of two stereo frames; by default the stage collects 4
 //! frames and releases them one call later: **latency 4 frames (83 us at 48 kHz)**. The phase
 //! increment word is scaled by `FIRMWARE_FRAME_RATE_HZ / sample_rate`, the tap delay word (`-600`
 //! words, 300 frames of the 512 frame ring) by the inverse so that it keeps its duration in
 //! seconds (ASSUMED: the all-pass and biquad coefficients stay those of the DSP frame rate).
+//!
+//! The firmware makes one call per pass on 2 frames of 43,402.34 Hz, so the 4 frame default runs
+//! the LFO and the per call smoothers at half speed; `FirmwareFx::mod_call_rate` makes one call
+//! per 2 frames ([`super::fw_call`], `docs/research/fx-mod-call-rate.md`).
 //!
 //! Provenance (`docs/research/fx-mod2-types.md` s6): the routine is VERIFIED against the oracle;
 //! the static words are the image row of the piano / synth unit (`0xC17A0`, `0xC16FE`, dump of
@@ -17,6 +21,7 @@
 //! stage uses the words of type 6 for both (EMPIRICAL, OQ21); the laws are the closed forms of `fx-param-fits.csv` (11 samples
 //! each: VERIFIED at the samples).
 
+use super::fw_call::CallFrames;
 use super::fw_chorus::{CTX_I1, RING_BASE};
 use super::fw_mod2_run::{process, Mod2State, Routine, CTX_N};
 
@@ -50,9 +55,7 @@ const DELAY_WORD: u32 = (-600i32) as u32;
 pub(super) struct FwVibeStage {
     st: Mod2State,
     scale: f64,
-    input: [[f32; 2]; 4],
-    output: [[f32; 2]; 4],
-    pos: usize,
+    calls: CallFrames,
 }
 
 fn index(offset: i32) -> usize {
@@ -100,9 +103,7 @@ impl FwVibeStage {
         let mut st = Self {
             st: state,
             scale,
-            input: [[0.0; 2]; 4],
-            output: [[0.0; 2]; 4],
-            pos: 0,
+            calls: CallFrames::default(),
         };
         st.set_params(rate, amount);
         st
@@ -118,18 +119,14 @@ impl FwVibeStage {
     /// Pushes one frame and returns the frame of the previous block at the same position.
     #[inline]
     pub(super) fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
-        let out = self.output[self.pos];
-        self.input[self.pos] = frame;
-        self.pos += 1;
-        if self.pos == 4 {
-            self.pos = 0;
-            let mut block: [f32; 8] = std::array::from_fn(|i| self.input[i / 2][i % 2]);
-            process(Routine::Vibe, &mut self.st, &mut block);
-            for (i, o) in self.output.iter_mut().enumerate() {
-                *o = [block[2 * i], block[2 * i + 1]];
-            }
-        }
-        out
+        let st = &mut self.st;
+        self.calls
+            .push(frame, |block| process(Routine::Vibe, st, block))
+    }
+
+    /// Selects the firmware call rate (`FirmwareFx::mod_call_rate`): one call per 2 frames.
+    pub(super) fn set_short_calls(&mut self, short: bool) {
+        self.calls.set_short(short);
     }
 }
 
