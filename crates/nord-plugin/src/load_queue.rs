@@ -48,7 +48,9 @@ impl LoadSender {
     /// Queues one job; says why when it cannot.
     #[allow(clippy::result_large_err)]
     pub fn push(&self, job: LoadJob) -> Result<(), Refused> {
-        let change = self.record.as_ref().zip(SavedSound::change_of(&job));
+        let change = self.record.as_ref().and_then(|state| {
+            SavedSound::change_of(&job, state.scene_2()).map(|change| (state, change))
+        });
         match self.tx.try_send(job) {
             Ok(()) => {
                 if let Some((state, change)) = change {

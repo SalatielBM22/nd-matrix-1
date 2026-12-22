@@ -184,6 +184,12 @@ impl NdMatrix1Plugin {
             .program_overrides
             .reapply_ped_pos(&mut self.engine);
         self.params.sync_to_engine(&mut self.engine);
+        self.note_scene();
+    }
+
+    fn note_scene(&self) {
+        let scene = self.engine.scene.scene_2_active;
+        self.params.program_hold.note_scene(scene);
     }
 
     /// Applies a decoded program to the engine and makes it win over every host parameter group
@@ -329,6 +335,7 @@ impl Plugin for NdMatrix1Plugin {
 
         // Synchronize automatable parameters to engine state
         self.params.sync_to_engine(&mut self.engine);
+        self.note_scene();
 
         // Synchronize host transport tempo if available
         if let Some(transport) = context.transport().tempo {

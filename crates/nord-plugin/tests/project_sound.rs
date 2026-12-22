@@ -238,6 +238,8 @@ fn a_preset_loaded_in_scene_two_reopens_in_scene_two() {
     let mut a = activate();
     load(&mut a, LoadJob::Program(program()));
     a.engine.scene.scene_2_active = true;
+    // The audio thread publishes the scene; this stands for the block after the switch.
+    a.params.program_hold.note_scene(true);
     let mut organ = OrganPresetDecoded::default();
     organ.drawbars_a = [8; 9];
     load(

@@ -14,22 +14,18 @@ pub struct MovedHandle {
     /// The restored project named its edited parameters (projects saved before TD-21 name only
     /// the groups).
     pub(super) exact: Arc<std::sync::atomic::AtomicBool>,
-    scenes: Arc<std::sync::atomic::AtomicU32>,
+    scene_2: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl MovedHandle {
-    /// Which kept preset loads were made in Layer Scene II (bits of `saved_sound::preset_key`).
-    pub fn preset_scenes(&self) -> u32 {
-        self.scenes.load(Relaxed)
+    /// The engine's Layer Scene as the audio thread last saw it: a preset load is saved with it.
+    pub fn scene_2(&self) -> bool {
+        self.scene_2.load(Relaxed)
     }
 
-    /// Lock-free: the audio thread notes each preset load.
-    pub fn note_preset_scene(&self, key: u32, scene_2: bool) {
-        if scene_2 {
-            self.scenes.fetch_or(1 << key, Relaxed);
-        } else {
-            self.scenes.fetch_and(!(1 << key), Relaxed);
-        }
+    /// Lock-free.
+    pub fn note_scene(&self, scene_2: bool) {
+        self.scene_2.store(scene_2, Relaxed);
     }
 
     fn entries(&self) -> impl Iterator<Item = &Entry> {
@@ -64,9 +60,9 @@ impl MovedHandle {
 }
 
 impl ProgramHold {
-    /// See [`MovedHandle::note_preset_scene`].
-    pub fn note_preset_scene(&self, key: u32, scene_2: bool) {
-        self.moved.note_preset_scene(key, scene_2);
+    /// See [`MovedHandle::note_scene`].
+    pub fn note_scene(&self, scene_2: bool) {
+        self.moved.note_scene(scene_2);
     }
 
     /// Arms the held groups in `mask` again: a restored project's edits win over the program

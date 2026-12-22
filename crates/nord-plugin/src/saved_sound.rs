@@ -57,11 +57,11 @@ pub struct SavedPreset {
 }
 
 impl SavedPreset {
-    fn of(preset: &SectionPreset, single: Option<LayerId>) -> Option<Self> {
+    fn of(preset: &SectionPreset, single: Option<LayerId>, scene_2: bool) -> Option<Self> {
         Some(Self {
             file: preset.to_file(0, 0, 0).ok()?.to_bytes(),
             single: single.map(|l| l as u8),
-            scene_2: false,
+            scene_2,
         })
     }
 
@@ -71,16 +71,6 @@ impl SavedPreset {
             .and_then(|i| LayerId::ALL.get(usize::from(i)).copied());
         Some((SectionPreset::from_bytes(&self.file).ok()?, single))
     }
-}
-
-/// The slot a preset load covers, one bit each: a single layer, else its whole section.
-pub fn preset_key(preset: &SectionPreset, single: Option<LayerId>) -> u32 {
-    let section = match preset {
-        SectionPreset::Organ(_) => 0,
-        SectionPreset::Piano(_) => 1,
-        SectionPreset::Synth(_) => 2,
-    };
-    single.map_or(LayerId::ALL.len() as u32 + section, |l| l as u32)
 }
 
 /// A change one queued load makes to the saved sound.
@@ -108,23 +98,25 @@ impl SavedSound {
         };
     }
 
-    /// Like `LoadedPresets::load`: a load replaces the earlier ones it covers.
-    fn add_preset(&mut self, preset: &SectionPreset, single: Option<LayerId>) {
-        let Some(new) = SavedPreset::of(preset, single) else {
+    /// Like `LoadedPresets::load`: a whole-section load replaces its section, a single-layer load
+    /// the same layer's load in the same Layer Scene.
+    fn add_preset(&mut self, preset: &SectionPreset, single: Option<LayerId>, scene_2: bool) {
+        let Some(new) = SavedPreset::of(preset, single, scene_2) else {
             return;
         };
         self.presets.retain(|old| {
             let Some((kept, layer)) = old.decode() else {
                 return false;
             };
-            kept.section() != preset.section() || (single.is_some() && layer != single)
+            kept.section() != preset.section()
+                || (single.is_some() && (layer != single || old.scene_2 != scene_2))
         });
         self.presets.push(new);
     }
 
     /// The change `job` makes to the saved sound, or `None` when it makes none. Encodes now, so
     /// the job can be moved into the queue before the change is applied.
-    pub fn change_of(job: &LoadJob) -> Option<Change> {
+    pub fn change_of(job: &LoadJob, scene_2: bool) -> Option<Change> {
         match job {
             LoadJob::Program(prog) => {
                 let prog = prog.clone();
@@ -132,7 +124,7 @@ impl SavedSound {
             }
             LoadJob::Preset { preset, single } => {
                 let (preset, single) = (preset.clone(), *single);
-                Some(Box::new(move |s| s.add_preset(&preset, single)))
+                Some(Box::new(move |s| s.add_preset(&preset, single, scene_2)))
             }
             LoadJob::Unload => Some(Box::new(|s| *s = Self::default())),
             _ => None,
@@ -207,34 +199,32 @@ mod tests {
     }
 
     #[test]
-    fn each_preset_target_has_its_own_key() {
-        let mut keys: Vec<u32> = LayerId::ALL
-            .iter()
-            .map(|&l| preset_key(&organ(1), Some(l)))
-            .collect();
-        keys.push(preset_key(&organ(1), None));
-        keys.push(preset_key(&SectionPreset::Piano(Box::default()), None));
-        keys.push(preset_key(&SectionPreset::Synth(Box::default()), None));
-        let count = keys.len();
-        keys.sort_unstable();
-        keys.dedup();
-        assert_eq!(keys.len(), count);
-    }
-
-    #[test]
     fn a_later_load_replaces_what_it_covers_and_a_program_replaces_all() {
         let mut s = SavedSound::default();
-        s.add_preset(&organ(1), None);
-        s.add_preset(&organ(2), None);
+        s.add_preset(&organ(1), None, false);
+        s.add_preset(&organ(2), None, false);
         assert_eq!(s.presets.len(), 1);
         s.banks[0] = Some("Pianos/a.npno".into());
         let jobs = through_json(&s).jobs();
         assert!(matches!(&jobs[..], [LoadJob::Preset { .. }]));
         s.set_program(&ProgramDecoded::default());
         assert!(s.presets.is_empty() && s.banks[0].is_none());
-        assert!(SavedSound::change_of(&LoadJob::WaveBank(true)).is_none());
-        SavedSound::change_of(&LoadJob::Unload).unwrap()(&mut s);
+        assert!(SavedSound::change_of(&LoadJob::WaveBank(true), false).is_none());
+        SavedSound::change_of(&LoadJob::Unload, false).unwrap()(&mut s);
         assert!(s.is_empty());
+    }
+
+    #[test]
+    fn a_single_layer_load_keeps_the_other_scenes_load() {
+        let mut s = SavedSound::default();
+        let layer = Some(LayerId::PianoA);
+        let piano = SectionPreset::Piano(Box::default());
+        s.add_preset(&piano, layer, false);
+        s.add_preset(&piano, layer, true);
+        s.add_preset(&piano, layer, true);
+        assert_eq!(s.presets.len(), 2);
+        s.add_preset(&piano, None, false);
+        assert_eq!(s.presets.len(), 1);
     }
 
     #[test]
