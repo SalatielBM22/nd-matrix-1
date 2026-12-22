@@ -11,8 +11,9 @@ This adds what [lle-program-census-384](lle-program-census-384.md) lacked: that 
 ## 1. Short answer
 
 1. **383 of 384 programs ran; 372 give a comparison.** 5 are silent on both sides, 5 only in the oracle, 1 only natively, 1 has no sample zone for the note.
-2. **The sources differ far more than the effects.** With effects off, synth and organ are already 10.8 and 10.6 dB apart in median third-octave colour. Programs whose only effect is a reverb (59) add 0.0 dB of level, 0.3 dB of colour, -0.1 dB of tail and -0.3 dB of width.
-3. **No FX output, bus or master level fault was found**, so no core code changes. The 10 programs that leave the limits only with effects on are 8 piano programs behind a unity stand-in and two organ programs just over a limit.
+2. **The sources differ before any effect runs.** With effects off, synth and organ are already 10.8 and 10.6 dB apart in median third-octave colour. Programs whose only effect is a reverb (59) have a median effect share of 0.0 dB level, 0.3 dB colour, -0.1 dB tail and -0.3 dB width; 5 of the 59 are over a limit.
+3. **The effects are not cleared.** Of the 244 non-piano programs in a `sources` group with a dry render, 122 also have an effect share over a limit (section 4.4). This census cannot tell an effect fault from a matching effect fed a different source, so no FX fault is attributed and no core code changes. Where the dry render is within limits, effects run and the oracle is not the piano one, 8 of 10 programs stay within limits (`Vox DC5` and `Vintage Vox J3` are just over).
+   **Absolute level is not tested:** level is relative to the median dry gap, so a constant bus or master level error would not show.
 4. **The master compressor is off in all 384 factory programs.** This census says nothing about it.
 5. **Volume, swell and soft pedal gaps already have opt-in fixes** (section 5). Turning them on by default is the owner's decision (D22).
 
@@ -53,56 +54,80 @@ Group rule (triage, **ASSUMED**): an oracle limit first; else `sources` when the
 | 9 to 18 kHz on the firmware routing | synth, organ and sample colour medians include it: native is 26, 26 and 22 dB under the oracle there, piano (assumed routing) 0 dB. Not attributed: missing native treble or harness images. Read `colour9` beside `colour` | `B3 Reggae` dry: the oracle's 8 kHz band is 29 dB under its total, native's 99 dB under |
 | Timing of the SY and SMP rings | half of their frames are dropped | [lle-fx-routing](lle-fx-routing.md) s5, s6 (**ASSUMED** there) |
 | Stand-in sample | a second multisample in a program is not played | flag `sample_stand_in` |
+| Oracle host scale unknown | level is relative; a constant bus or master error is invisible | section 2 |
+| Effect share where the dry render already differs | cannot be attributed to an effect fault: level-dependent and filtering effects see another input | section 4.4 |
 
 ## 4. Results
 
-Rerun the tables with `tools/lle_census_metrics.py report --csv docs/research/data/native-vs-lle-full-sound.csv --top 12`. The CSV holds every program ranked by its worst metric over the limit, with level, colour, tail and width for the wet render, the dry render and the effect share.
+Rerun the tables with `tools/lle_census_metrics.py report --csv docs/research/data/native-vs-lle-full-sound.csv --top 12`. The CSV holds every program ranked by its worst metric over the limit, with level, colour, tail and width for the effects-on render (`wet_*`), the effects-off render (`dry_*`) and the effect share (`fx_*`).
 
-### 4.1 By likely cause (medians of the wet gaps)
+A `sources` group means only that the effects-off render is already over a limit. It does **not** mean the effects match.
 
-| Group | Programs | Level dB | Colour dB | colour9 dB | Tail dB | Width dB | Where it is tracked |
-|---|---:|---:|---:|---:|---:|---:|---|
-| sources: synth | 115 | -1.8 | 10.8 | 7.7 | -0.9 | -0.7 | bean `ns4-fsy1` |
-| sources: piano | 67 | -0.3 | 3.8 | 3.8 | -10.0 | -0.1 | bean `ns4-fsp1` |
-| sources: piano+synth | 43 | +1.1 | 10.8 | 8.7 | -0.8 | -2.7 | `ns4-fsy1` |
-| oracle limit: sample octave | 39 | 0.0 | 12.6 | 11.9 | -2.5 | -1.2 | bean `ns4-fsm1` |
-| sources: sample | 30 | +0.1 | 6.6 | 4.3 | -2.9 | 0.0 | `ns4-fsm1` |
-| sources: organ | 20 | +2.4 | 10.6 | 9.3 | +1.4 | -1.1 | bean `ns4-fso1` |
-| sources: other engine mixes | 36 | | | | | | the beans above |
-| within limits | 12 | -0.6 | 2.8 | 2.6 | -4.3 | +0.1 | |
-| effects | 10 | -0.8 | 6.5 | 6.5 | -8.8 | -1.7 | section 4.3 |
-| silent or failed | 12 | | | | | | 5 both, 5 oracle only, `EP Steps` native only (both near -90 dBFS), `OD Rock Bass` no zone |
+### 4.1 By group (medians of the effects-on gaps)
 
-### 4.2 Largest gaps per engine
+| Group | Programs | Level dB | Colour dB | colour9 dB | Tail dB | Width dB | Effect share also over a limit | Where it is tracked |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| sources: synth | 115 | -1.8 | 10.8 | 7.7 | -0.9 | -0.7 | 66 of 114 | bean `ns4-fsy1` |
+| sources: piano | 67 | -0.3 | 3.8 | 3.8 | -10.0 | -0.1 | 29 of 65 (piano tap) | bean `ns4-fsp1` |
+| sources: piano+synth | 43 | +1.1 | 10.8 | 8.7 | -0.8 | -2.7 | 30 of 43 | `ns4-fsy1` |
+| oracle limit: sample octave | 39 | 0.0 | 12.6 | 11.9 | -2.5 | -1.2 | 19 of 39 | bean `ns4-fsm1` |
+| sources: sample | 30 | +0.1 | 6.6 | 4.3 | -2.9 | 0.0 | 6 of 30 | `ns4-fsm1` |
+| sources: organ | 20 | +2.4 | 10.6 | 9.3 | +1.4 | -1.1 | 6 of 20 | bean `ns4-fso1` |
+| sources: other engine mixes | 36 | | | | | | 14 of 36 | the beans above |
+| within limits | 12 | -0.6 | 2.8 | 2.6 | -4.3 | +0.1 | 0 of 11 | |
+| effects | 10 | -0.8 | 6.5 | 6.5 | -8.8 | -1.7 | 7 of 10 | section 4.3 |
+| silent or failed | 12 | | | | | | | 5 both, 5 oracle only, `EP Steps` native only (both near -90 dBFS), `OD Rock Bass` no zone |
 
-| Engine | Program | Metric | Gap dB |
-|---|---|---|---:|
-| synth | Dramatic Opening (D) | level | -44.8 |
-| synth | Scream Lead AT (F) | colour (dry) | 38.8 |
-| synth | Synth Clarinet (F) | colour | 37.0 |
-| synth | Glow Chords Whl (D) | level | -32.8 |
-| piano+synth (synth layer) | 70s CP Strings (D) | level | -32.1 |
-| synth | Super Org Punch (D) | level | -30.1 |
-| organ | Windhoek B3 II (D) | colour, level | 22.1, +8.5 |
-| organ | B3 Dual Samba (B) | colour | 18.8 |
-| sample | Jazz Guitar II (A) | colour | 23.2 |
-| sample | Vintage Strings (F) | level | +17.4 |
-| piano | Classic Wah Clav (A) | colour | 18.1 |
-| piano | Amped Phase Clav (D) | level | -15.0 |
+### 4.2 Large gaps per engine, effects on and off
 
-### 4.3 What the effects add
+A large gap with effects on and a small one with effects off is not an engine gap.
 
-Median effect share over the programs with one effect kind.
+| Engine | Program | Metric | Effects on dB | Effects off dB |
+|---|---|---|---:|---:|
+| synth | Dramatic Opening (D) | level | -44.8 | -47.8 |
+| synth | TapePiano AT (C, synth layer) | level | -22.6 | -40.0 |
+| synth | Glow Chords Whl (D) | level | -32.8 | -34.0 |
+| synth | 70s CP Strings (D, synth layer) | level | -32.1 | -28.7 |
+| synth | Super Org Punch (D) | level | -30.1 | -28.4 |
+| synth | Scream Lead AT (F) | colour | 27.9 | 38.8 |
+| synth | Scream Lead AT (F) | level | +12.6 | -4.9 |
+| synth | Synth Clarinet (F) | colour | 37.0 | 36.5 |
+| organ | Tiny Transistor (A) | colour | 8.4 | 22.2 |
+| organ | B3 Dual Samba (B) | colour | 18.8 | 20.0 |
+| organ | Windhoek B3 II (D) | colour | 22.1 | 5.7 |
+| organ | Windhoek B3 II (D) | level | +8.5 | +3.4 |
+| sample | Wind Section 1 (B) | colour | 22.1 | 22.0 |
+| sample | Jazz Guitar II (A) | colour | 23.2 | 7.8 |
+| sample | Vintage Strings (F) | level | +17.4 | -2.2 |
+| piano | Classic Wah Clav (A, piano tap) | colour | 18.1 | 0.7 |
+| piano | Amped Phase Clav (D, piano tap) | level | -15.0 | -9.1 |
 
-| Only effect | Programs | Level dB | Colour dB | Tail dB | Width dB |
-|---|---:|---:|---:|---:|---:|
-| reverb | 59 | 0.0 | 0.3 | -0.1 | -0.3 |
-| amp / EQ | 5 | +1.8 | 2.4 | -0.2 | 0.0 |
-| delay | 3 | +0.3 | 0.4 | 0.0 | 0.0 |
-| mod 2 | 2 | -1.5 | 2.3 | -5.9 | +2.0 |
-| compressor | 1 | 0.0 | 0.0 | 0.0 | 0.0 |
+### 4.3 What the effects add, one effect kind at a time
 
-The two organ programs in the `effects` group are `Vox DC5` (colour 4.7 dB) and `Vintage Vox J3` (tail -11.0 dB, width -8.0 dB). On the second, the oracle holds about 25 ms more energy after note off; it runs mod 2, delay and reverb together, and no single-effect group shows the same gap. No change follows from one program.
+Median effect share over the programs with one effect kind, and how many of them have a share over a limit.
+
+| Only effect | Programs | Level dB | Colour dB | Tail dB | Width dB | Over a limit |
+|---|---:|---:|---:|---:|---:|---:|
+| reverb | 59 | 0.0 | 0.3 | -0.1 | -0.3 | 5 |
+| amp / EQ | 5 | +1.8 | 2.4 | -0.2 | 0.0 | 1 |
+| delay | 3 | +0.3 | 0.4 | 0.0 | 0.0 | 2 |
+| mod 2 | 2 | -1.5 | 2.3 | -5.9 | +2.0 | 1 |
+| compressor | 1 | 0.0 | 0.0 | 0.0 | 0.0 | 0 |
+
+The two organ programs in the `effects` group are `Vox DC5` (colour 4.7 dB) and `Vintage Vox J3` (tail -11.0 dB, width -8.0 dB). On the second, the oracle holds about 25 ms more energy after note off; it runs mod 2, delay and reverb together. No change follows from one program.
+
+### 4.4 Open effect candidates
+
+The largest effect shares among non-piano `sources` programs. None is attributed (bean `ns4-ffx1`).
+
+| Program | Metric | Effect share dB | Effects off gap dB | Effects |
+|---|---|---:|---:|---|
+| Vintage Strings (F, stand-in sample) | level | +19.4 | -2.2 | mod 2, amp, comp, delay, reverb on three sample layers |
+| Scream Lead AT (F) | level | +17.4 | -4.9 | amp, delay, reverb |
+| TapePiano AT (C) | level | +17.4 | -40.0 | synth amp |
+| Jazz Guitar II (A) | colour | 17.2 | 7.8 | mod 1, mod 2, amp, delay, reverb |
+| Tiny Transistor (A) | colour | 17.0 | 22.2 | organ mod 2, amp, reverb |
+| Dance Lead (C) | level | +16.1 | -24.1 | mod 1, amp, delay, reverb |
 
 ## 5. Controller laws
 
@@ -148,12 +173,14 @@ uv run python tools/lle_controller_laws.py --work C --lle-dir DIR --backup BK.ns
 
 ## Implications
 
-- The next gains are in the sources, synth first: level, colour, unison width and the sustain pedal.
+- The sources need work, synth first: level, colour, unison width and the sustain pedal.
+- The effect candidates of section 4.4 need a test that feeds one signal into both FX chains.
 - A default flip of the volume and swell laws would remove up to 12 dB of controller gap. It changes the default sound, so it waits for the owner.
-- A master-level or bus change is not supported by this data.
+- This data neither supports nor rules out a change in the FX, bus or master level path.
 
 ## Follow-ups
 
+- Attribute the effect shares of section 4.4 (bean `ns4-ffx1`).
 - Make the oracle's sample binding follow the layer octave, then measure the 39 programs (bean `ns4-fsm1`).
 - Attribute the 9 to 18 kHz difference of the firmware routing.
 - A piano oracle with a working release and a real post stage (bean `ns4-fsp1`).

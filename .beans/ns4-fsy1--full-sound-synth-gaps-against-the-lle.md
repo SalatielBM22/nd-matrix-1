@@ -10,15 +10,17 @@ parent: ns4-lle1
 ---
 
 ## Context
-[native-vs-lle-full-sound](../docs/research/native-vs-lle-full-sound.md) (2026-12-22): 115 synth-only and 43 piano plus synth factory programs leave the limits with their effects off. Synth-only dry colour median 10.8 dB. Native minus LLE, EMPIRICAL, per program in [the CSV](../docs/research/data/native-vs-lle-full-sound.csv).
+[native-vs-lle-full-sound](../docs/research/native-vs-lle-full-sound.md) (2026-12-22): 115 synth-only and 43 piano plus synth programs are already over a limit with effects off; 66 of 114 and 30 of 43 also have an effect share over a limit. Synth-only median colour 10.8 dB with effects off. Native minus LLE, EMPIRICAL, per program in [the CSV](../docs/research/data/native-vs-lle-full-sound.csv). Values below are with effects off; the value with effects on is in brackets.
 
 | What | Programs (dB) |
 |---|---|
-| Native far quieter | Dramatic Opening -44.8, Glow Chords Whl -32.8, 70s CP Strings -32.1 (synth A), Super Org Punch -30.1, Short Chords -26.0, TapePiano AT -22.6, Time Warp Saw -22.4, Danceflr Peak MW -20.4, ZigZag Arp J3 -19.1 |
-| Native far louder | Burning Lead +14.1, Aeon Pad Whl +12.7, Scream Lead AT +12.6 |
-| Colour | Scream Lead AT 38.8 (dry), Synth Clarinet 37.0, Wooden Queen 29.7, TapePiano AT 29.6, Burning Lead 26.6 (dry) |
-| Width | with unison on, 36 of 70 synth-only programs are over 10 dB narrower natively; without unison 6 of 45 (`ns4-om1b`, `ns4-dxud`) |
+| Native far quieter | Dramatic Opening -47.8 [-44.8], TapePiano AT -40.0 [-22.6], Glow Chords Whl -34.0 [-32.8], 70s CP Strings -28.7 [-32.1] (synth A), Super Org Punch -28.4 [-30.1], Dance Lead -24.1 [-8.0], Short Chords -24.0 [-26.0], ZigZag Arp J3 -21.0 [-19.1], Danceflr Peak MW -20.6 [-20.4], Time Warp Saw -13.5 [-22.4] |
+| Native far louder | Aeon Pad Whl +11.3 [+12.7], Burning Lead +8.1 [+14.1] |
+| Colour | Scream Lead AT 38.8 [27.9], Synth Clarinet 36.5 [37.0], Wooden Queen 29.0 [29.7], TapePiano AT 28.8 [29.6], Dramatic Opening 27.8 [28.8], Burning Lead 26.6 [23.4] |
+| Width, effects off | with unison on, 36 of 70 synth-only programs are over 10 dB narrower natively; without unison 6 of 45 (`ns4-om1b`, `ns4-dxud`) |
 | Sustain pedal | the LLE holds synth and sample notes under `CC 64` (+10.8 to +14.1 dB of tail), the default does not (`ns4-zyx9`) |
+
+Scream Lead AT is louder natively only with effects on (-4.9 [+12.6]); see `ns4-ffx1`.
 
 ## Higher Goal
 The native synth matches the firmware in full sound.
