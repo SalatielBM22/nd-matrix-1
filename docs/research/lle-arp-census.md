@@ -76,6 +76,17 @@ Use a fresh work directory per feed setting: the census skips a job whose done m
 
 **Default unchanged.** `lle_golden` built from the base commit and from this change wrote byte-identical pins for Boxxx `pno-key` with no `NS4_LLE_*` variable set. EMPIRICAL. Unit tests: `golden::master_clock::tests`, `fw::fingerprint::tests::the_master_clock_changes_the_fingerprint_only_when_on`.
 
+## 6. The program's tempo in the golden path (OQ87, 2026-12-22)
+
+The word is `DM(0xB016E)` of PNO core 1, written by ARM store `0xC023D7B4` ([pump-clock-writer](pump-clock-writer.md)). The recorded boot log holds it as `0x3051A1` (120 BPM). `NS4_LLE_TEMPO_BPM=<30..300>` (default unset) sends one more write of it after the boot stream.
+
+| `idle`, 2,000 ticks, v1.66 images | `DM(0xB016E)` | Accumulator `DM(0xB0164)` |
+|---|---|---|
+| unset | `0x3051A1` | `0x01553C10` |
+| 95 | `0x2640A0` | `0x010E2400` (0.7917 of unset; 95 / 120 = 0.7917) |
+
+VERIFIED (run): `NS4_LLE_DM_DUMP=pno1:B0164:1,pno1:B016E:1 lle_golden --dir <images> --scenario idle --ticks 2000 --write --pins <file>`. The arp step was not measured again. The value is the caller's: `lle_golden` does not read a `.ns4p`.
+
 ## Implications
 
 - The six rows now have an LLE number, on top of the 181 of D390. The total over all 384 programs with the D395 `smp` census was not recomputed.
@@ -84,6 +95,6 @@ Use a fresh work directory per feed setting: the census skips a job whose done m
 
 ## Follow-ups
 
-1. OQ87: feed the program's own recall to the golden path (or find the tempo word and replay it), then re-run the arp rows.
+1. OQ87 answered 2026-12-22 (section 6). Re-run the arp rows with each program's tempo.
 2. Trace why Rudiments posts fewer onsets than the native engine lists.
 3. The read hook `SPI_WORD_READ` is a v1.66 literal; the v1.68 address was not looked up.
