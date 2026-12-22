@@ -28,6 +28,7 @@ mod live_tests;
 pub mod lle_system;
 pub mod msg;
 pub mod pass;
+mod pass_mem;
 pub mod pass_sched;
 pub mod pcm_feed;
 pub mod periph_run;

@@ -70,8 +70,6 @@ pub struct SynthUi {
     pub info_view: bool,
     /// Section ON button.
     pub section_on: bool,
-    /// SOLO monitor mode (hold ON); UI-only (manual p.43).
-    pub solo: bool,
     /// KB HOLD, shared by all layers (manual p.36).
     pub kb_hold: bool,
     /// SUSTPED of the section (Shift+Layer A): the layers follow the sustain pedal.
@@ -119,7 +117,6 @@ impl SynthUi {
             list_view: false,
             info_view: false,
             section_on: true,
-            solo: false,
             kb_hold: false,
             sustped: false,
             pstick: [true; 3],

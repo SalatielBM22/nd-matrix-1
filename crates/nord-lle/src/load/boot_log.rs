@@ -54,7 +54,7 @@ pub fn parse_boot_log(text: &str) -> Vec<Message> {
 /// The ARM message of a volume event: the FX Core1 master level word `DM(0xB6518)`
 /// `= (v / 127)^2` (the knob taper is 1.0 at its default). VERIFIED: the destination is record 2 of
 /// the channel table `0xC0549E28` (`{target 0 = FX core 1, base 0x282D9460}`,
-/// `docs/research/arm-chan-tables.csv`; `0x28000000 + 4 * 0xB6518 = 0x282D9460`) and the law is
+/// `arm-chan-tables.csv`, `tools/arm_params.py records`; `0x28000000 + 4 * 0xB6518 = 0x282D9460`) and the law is
 /// `tools/arm_master_level.py` (`0xC01897A4`, `(v * 2^16 * 0x34010204)^2`). The image word is 0
 /// (muted) and the boot never writes it (`docs/research/piano-receiver-scale.md` s2), so without
 /// a volume event the FX chain outputs exact zero whatever its input is.

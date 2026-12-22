@@ -26,6 +26,9 @@ mod script;
 mod signal;
 #[path = "sharc_ref/stream.rs"]
 mod stream;
+#[cfg(test)]
+#[path = "sharc_ref/two_frames.rs"]
+mod two_frames;
 #[path = "sharc_ref/voice.rs"]
 mod voice;
 

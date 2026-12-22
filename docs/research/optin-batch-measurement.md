@@ -103,10 +103,13 @@ Default renders of the parent of `566e3529` against `566e3529`: 5 of 384 program
 | Farfisa II | LLE | - | -18.7 | +1.000 |
 | | wet | 7.86 | -17.4 | +1.000 |
 | | dry | 14.27 | -106.4 | +1.000 |
+| Smooth Lead (synth) | LLE | - | -1.9 | +0.991 |
+| | wet | 7.30 | -3.8 | +1.000 |
+| | dry | 7.38 | -3.7 | +1.000 |
 
-- On all three programs the render with effects is closer to the LLE than the dry one, in colour, tail and width.
+- On the three organ programs the render with effects is closer to the LLE than the dry one, in colour, tail and width. Smooth Lead, whose only effect is reverb, shows no real difference (0.08 dB, tails within 0.1 dB): the measurement cannot tell there, which fits the reverb not receiving the signal.
 - `--fx-reverb 3` gives the same host audio as `off` (equal host digests): under this routing the organ takes the ungated input and the program reverb never receives it ([lle-fx-routing](lle-fx-routing.md) s3). The LLE tail therefore comes from something else in the recalled program; which effect was not identified.
-- One note, organ programs only so far, routing partly ASSUMED, level not compared. This does not rank single effects and supports no default change.
+- One note per program, one synth program, routing partly ASSUMED, level not compared. This does not rank single effects and supports no default change.
 
 ## 7. Proposal per switch
 

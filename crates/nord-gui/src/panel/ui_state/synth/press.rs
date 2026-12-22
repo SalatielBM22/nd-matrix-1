@@ -13,7 +13,8 @@ impl SynthUi {
     pub fn press(&mut self, b: Btn, t: Trigger) {
         let shifted = t == Trigger::Shifted;
         match (b, t) {
-            (Btn::On, Trigger::Hold) => self.solo = !self.solo,
+            // Hold is SOLO on the instrument (manual p.43); this model does not hold that state.
+            (Btn::On, Trigger::Hold) => {}
             (Btn::On, _) => self.section_on = !self.section_on,
             (Btn::Mode, _) if shifted => self.toggle_extern(),
             (Btn::Mode, _) => {
@@ -386,12 +387,11 @@ mod tests {
     }
 
     #[test]
-    fn on_toggles_the_section_and_hold_toggles_solo() {
+    fn on_toggles_the_section_and_hold_leaves_it() {
         let mut s = SynthUi::new();
         tap(&mut s, Btn::On);
         assert!(!s.section_on);
         s.press(Btn::On, Trigger::Hold);
-        assert!(s.solo);
         assert!(!s.section_on, "hold does not toggle the section");
     }
 

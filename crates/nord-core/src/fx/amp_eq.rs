@@ -76,7 +76,10 @@ impl LayerFxChain {
         // Soft-clipping tube drive
         let to_rotary_bypass =
             self.firmware_fx.to_rotary_no_drive && self.amp_cabinet == AmpCabinet::ToRotary;
-        if !fw_amp && !to_rotary_bypass && self.drive_amount > 0.001 {
+        // Opt-in `clean_drive`: the firmware's own drive for these amp types runs after the EQ
+        // (`process_fw_tone` below).
+        let clean_drive = self.clean_drive_active();
+        if !fw_amp && !to_rotary_bypass && !clean_drive && self.drive_amount > 0.001 {
             let drv = 1.0 + 4.0 * self.drive_amount.clamp(0.0, 1.0);
             l = (drv * l).tanh();
             r = (drv * r).tanh();
@@ -240,7 +243,8 @@ impl LayerFxChain {
         if fw_comp {
             self.prepare_fw_compressor();
         }
-        // Firmware Amp EQ then firmware compressor, per DSP frame with `eq_comp_rate`.
+        // Firmware Amp EQ, then the `clean_drive` routine, then the firmware compressor; per DSP
+        // frame with `eq_comp_rate`.
         [l, r] = self.process_fw_tone([l, r], fw_eq, fw_comp);
         if self.firmware_fx.compressor {
             return [l, r];

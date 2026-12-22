@@ -24,11 +24,11 @@ Ordered by programs. "Opt-in" is a switch that already replaces the item; none o
 | 4 | Compressor | 115 | Firmware gain computer at 48 kHz: attack and release run 1.106 times fast. `kCmpResponse` (fast, 13) is ignored | `compressor_response` for the flag, none for the rate |
 | 5 | Delay feedback effects | 65 | Ensemble, Vibe, Chorus, Flam, Space: every rate, depth and time ASSUMED, no routine decoded | none |
 | 6 | Delay analog mode | 46 | Engine `tanh(1.15 x)` and 80 ms slew, ASSUMED | none |
-| 7 | Drive with the amp model off | 40 of 211 | Engine `tanh((1 + 4 d) x)` | none |
+| 7 | Drive with the amp model off | 40 of 211 | Engine `tanh((1 + 4 d) x)` ahead of the EQ | `clean_drive` ([fx-clean-drive](fx-clean-drive.md)) |
 | 8 | Spring reverb colour | up to 14 | Dark and Bright ignored on `kRvbType` 0, 1 (the colour is 5 filter words, OQ21c) | none |
-| 9 | Drive on To Rotary | 4 | Engine `tanh` | `to_rotary_no_drive` removes it |
+| 9 | Drive on To Rotary | 4 | Engine `tanh`. The organ unit runs `0x125371`, synth and piano units run no drive | `to_rotary_no_drive` removes it; organ: none |
 | 10 | A-PAN and TREM with Master Clock | 3 | Run free at the stored rate: the clock is loaded for PUMP only | none |
-| 11 | Drive on LP24 / HP24 | 2 (of 25) | Engine `tanh`, placed **before** the filter | none |
+| 11 | Drive on LP24 / HP24 | 2 (of 25) | Engine `tanh`, placed **before** the filter | `clean_drive` |
 
 ## 2. Firmware routine, with ASSUMED words or call pattern
 
@@ -63,5 +63,5 @@ No factory program turns the master compressor on.
 ## Follow-ups
 
 1. Rows 1 and 4: run the Amp EQ and compressor behind the FX rate match, opt-in.
-2. Rows 7, 9 and 11: capture what the ARM's Amp type switch installs for types 0, 7, 8 and 9, then port the drive routine against `sharc-fx`, opt-in.
+2. Rows 7 and 11: ported ([fx-clean-drive](fx-clean-drive.md)). Row 9: the organ unit's `To Rotary` drive needs the chain to know it is an organ layer.
 3. Row 3: capture the delay unit's words and run `0x1206B0` whole ([fx-delay-feedback-words](fx-delay-feedback-words.md)).
