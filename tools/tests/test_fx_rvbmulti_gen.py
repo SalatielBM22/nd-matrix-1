@@ -78,3 +78,30 @@ def test_rust_expressions_for_the_packed_forms():
     assert tr("fpack_p(r(0))") == "m.fpack_p(m.r(0))"
     assert tr("fdep_or(r(0), r(2), imm(16), imm(16))").startswith("m.fdep_or(m.r(0), m.r(2)")
     assert tr("ibtgl(r(4), imm(0))") == "m.ibtgl(m.r(4), [V::W(0x0u32); 2])"
+
+
+def test_registers_live_in_a_local_and_are_written_back_around_the_core_call():
+    out = rgen.local_registers(
+        [
+            "{ let w8 = m.fmul(m.r(0), m.r(4)); m.rg[8] = w8; m.tick(0x1); }",
+            "m.rvbm_core();",
+            "{ let w0 = m.rg[12][1]; m.tick(0x2); }",
+        ]
+    )
+    assert out == [
+        "let mut rg = m.rg;",
+        "{ let w8 = m.fmul(rg[0], rg[4]); rg[8] = w8; m.tick(0x1); }",
+        "m.rg = rg;",
+        "m.rvbm_core();",
+        "rg = m.rg;",
+        "{ let w0 = rg[12][1]; m.tick(0x2); }",
+        "m.rg = rg;",
+    ]
+
+
+def test_no_generated_step_reads_or_writes_the_register_file_in_the_struct():
+    for name in ("fw_rvbm_steps_core.rs", "fw_rvbm_steps_wrap.rs"):
+        text = rgen.files()[name]
+        steps = [ln for ln in text.splitlines() if "m.tick(" in ln]
+        assert steps, name
+        assert not [ln for ln in steps if "m.rg[" in ln or "m.r(" in ln], name
