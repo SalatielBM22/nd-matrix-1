@@ -801,7 +801,7 @@ Not done: a run-by-run check of the new `0x440000+` runs for SHARC opcodes, and 
 
 - The 1:1 verdict changes from "DSP code is not in the update" to "SHARC VISA code is in the update (`bank0_CODE@0x440000..0x4FFFFF`), uncompressed and 16-bit aligned". Track B no longer needs a hardware flash dump to start; it needs a SHARC/VISA disassembler (none exists openly) or a decoder written from the programming reference, plus a SHARC core model to run it.
 - `docs/research/ns4-firmware-teardown.md` rows for `0x003CF06C..` describe packed-container offsets (bank 1), not DSP images. The bank 1 `DSP*` table is a region/test table. `docs/research/sharc-dsp-and-preset-hash-teardown.md` and `docs/TECH_DEBT.md` TD-06 ("`.ldr` outside the update image") need the same correction once the mapping to `DSPO` / `DSPS` / `DSPF` is known.
-- The high-level engine stays the production path ([D2](../DECISIONS.md)). The VISA code is a new source of VERIFIED constants (coefficient addresses, DAG strides) once it can be read.
+- The high-level engine stays the production path ([D2](../decisions/D002-high-level-dsp-emulation-over-low-level-sharc-instruction.md)). The VISA code is a new source of VERIFIED constants (coefficient addresses, DAG strides) once it can be read.
 
 ## Follow-ups
 

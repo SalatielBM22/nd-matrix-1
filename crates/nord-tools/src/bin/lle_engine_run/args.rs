@@ -30,6 +30,8 @@ pub struct Args {
     /// `--boot-gpio-ready`: installs `Hook::GpioReady` before the ARM boot, so the firmware's
     /// sample manager can scan the served library (`NS4_LLE_FLASH_IMAGE`); default off.
     pub boot_gpio_ready: bool,
+    /// `--sy-service-feed`: opt-in, see `nord_sharc::runner::sy_service_feed`.
+    pub sy_service_feed: bool,
     /// `--boot-budget N`: instruction budget of the ARM boot (default `nord_lle::arm::BOOT_BUDGET`).
     pub boot_budget: Option<u64>,
     /// `--trace-sy-store ADDR:LEN`, repeatable: opt-in store watch of the SY core (`sy_trace.rs`).
@@ -145,6 +147,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         trace_smp_voice: false,
         irq_tick_step: 0,
         boot_gpio_ready: false,
+        sy_service_feed: false,
         boot_budget: None,
         sy_stores: Vec::new(),
         probes: Vec::new(),
@@ -182,6 +185,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--delivery" => a.delivery = true,
             "--trace-smp-voice" => a.trace_smp_voice = true,
             "--boot-gpio-ready" => a.boot_gpio_ready = true,
+            "--sy-service-feed" => a.sy_service_feed = true,
             "--boot-budget" => {
                 a.boot_budget = Some(val()?.parse().map_err(|e| format!("--boot-budget: {e}"))?)
             }
@@ -373,6 +377,7 @@ mod tests {
         let off = parse(&["--dir".into(), "images".into()]).unwrap();
         assert_eq!((off.irq_tick_step, off.sy_stores.len()), (0, 0));
         assert!(!off.boot_gpio_ready && off.boot_budget.is_none());
+        assert!(!off.sy_service_feed);
         let b = parse(&[
             "--dir".into(),
             "i".into(),
@@ -392,6 +397,11 @@ mod tests {
             parse(&["--dir".into(), "i".into(), "--boot-gpio-ready".into()])
                 .unwrap()
                 .boot_gpio_ready
+        );
+        assert!(
+            parse(&["--dir".into(), "i".into(), "--sy-service-feed".into()])
+                .unwrap()
+                .sy_service_feed
         );
         let a = parse(&[
             "--dir".into(),

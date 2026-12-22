@@ -250,7 +250,7 @@ that struct needs a field, a parser, an `apply_exact` line (the GUI path), a per
 ## Library drawer loads
 
 The Pianos and Samples tabs load a sound into a fresh Init Program (only the target layer on, effects
-and levels default) unless "Merge into current program" is ticked ([D78](DECISIONS.md)). The
+and levels default) unless "Merge into current program" is ticked ([D78](decisions/D078-library-drawer-loads-start-from-an-init-program-the-organ.md)). The
 Programs tab replaces the whole state. Evidence, with the local factory backup
 (`NS4_FACTORY_BACKUP` or `.reference/`):
 

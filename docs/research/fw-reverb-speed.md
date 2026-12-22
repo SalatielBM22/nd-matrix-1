@@ -101,3 +101,19 @@ Hashes of `worst`, `typical`, `idle`, `organ-bass` and `organ-farfisa` equal a b
 ### Tried and not adopted
 
 `#[inline(always)]` on the pair loads and stores, the flags, the conditions and the bit-field operations as well. It removed up to 16 % of the instructions (`typical` 12.04 G to 10.07 G) but grew `.text` from 4.4 MB to 6.0 MB and the wall time did not improve (`typical` median 1.71 ms to 1.72 ms). An instruction count alone overstates a gain on this code.
+
+## 2026-12-22: the whole-page table is removed again
+
+- **Checked:** 2026-12-22, `main` @ `f671997c`, same container.
+- **Sources:** peak RSS of `ns4 bench --scenario worst --blocks 100` (`getrusage`, 3 runs); callgrind and `fx_reverb_speed` as above.
+- **Question:** Is `PageMap::whole_page` (change 2 of the section above) worth its memory?
+
+The reverb's windows span about 2 million 64 word pages, so the per page `(offset, end)` table takes about 17 MB, next to the 6 MB page table (D480 shares both between instances).
+
+| | with the table | without |
+|---|---|---|
+| peak RSS | 37.4 to 37.6 MB | 21.1 to 21.2 MB |
+| instructions, idle / typical / worst | 9.20 / 8.57 / 18.94 G | 9.58 / 8.95 / 19.33 G (+4.1 / +4.5 / +2.1 %) |
+| `fx_reverb_speed`, sum, 5 interleaved runs | 4.82 to 4.87 ms | 4.83 to 4.92 ms |
+
+Output hashes (`fx_reverb_speed` and the five `ns4 bench` scenarios) are equal. The table is removed: it buys no measurable time. Change 1 (inlining) stays.

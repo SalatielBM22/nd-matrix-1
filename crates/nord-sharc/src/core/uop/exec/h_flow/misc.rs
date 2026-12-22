@@ -32,21 +32,13 @@ pub(super) fn idle(core: &mut Core, ctx: &mut UopCtx, u: &Uop) -> Exit {
 }
 
 /// `ureg = immediate` for a system register: the load of `exec_move_op` (`LoadImm`), with its
-/// SIMD companion write. The universal register write is the interpreter's own
-/// (`Core::write_ureg`), so every system register behaves as it does there; the step is finished
+/// SIMD companion write. The load is the interpreter's own (`Core::load_imm_ureg`), so every
+/// system register behaves as it does there; the step is finished
 /// by the dispatch loop (`UF_FIN` when the instruction is a loop end or a delay slot), not here.
 pub(super) fn sys_load(core: &mut Core, ctx: &mut UopCtx, u: &Uop) -> Exit {
     let (ureg, value) = (u.a as u8, u.b);
     materialize(core, ctx, u.pc);
-    core.write_ureg(ureg, value);
-    // VERIFIED: the SIMD companions of `moves.rs::exec_move_op(LoadImm)`; the first arm is dead
-    // for system registers (codes >= 0x60) and kept so the function stays the same function,
-    // `sys_load_equals_the_interpreter_for_every_system_register_code` runs all 128 codes
-    if core.simd() && (ureg < 16 || ureg >> 4 == 5) {
-        core.write_ureg(if ureg < 16 { 0x50 | ureg } else { ureg & 15 }, value);
-    } else if core.simd() && (ureg == 0x76 || ureg == 0x78) {
-        core.write_ureg(ureg + 1, value);
-    }
+    core.load_imm_ureg(ureg, value);
     Exit::Ok
 }
 

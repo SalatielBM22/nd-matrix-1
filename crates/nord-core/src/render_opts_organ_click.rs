@@ -1,5 +1,6 @@
-//! The organ switches of the shared firmware options: `--organ-key-click on|off` and
-//! `--b3-wheel-law on|off` (the firmware leakage and Click Level curve, `organ/b3_wheel_law.rs`).
+//! The organ switches of the shared firmware options: `--organ-key-click on|off`,
+//! `--b3-wheel-law on|off` (the firmware leakage and Click Level curve, `organ/b3_wheel_law.rs`)
+//! and `--vox-vibrato-program on|off` (`engine/vox_vibrato.rs`).
 //!
 //! The native organ adds a bandpass noise burst on note-on / note-off (`organ/keyclick.rs`,
 //! ASSUMED, TD-04) that the firmware organ lane does not produce (the LLE lane has no energy
@@ -24,6 +25,13 @@ pub fn apply_b3_wheel_law(engine: &mut Stage4Engine, on: Option<bool>) {
         if on || organ.b3_wheel_law_loaded() {
             organ.set_b3_wheel_law(on);
         }
+    }
+}
+
+/// Applies `--vox-vibrato-program` (`None` leaves the engine untouched).
+pub fn apply_vox_vibrato(engine: &mut Stage4Engine, on: Option<bool>) {
+    if let Some(on) = on {
+        engine.set_vox_vibrato_from_program(on);
     }
 }
 
@@ -61,6 +69,15 @@ mod tests {
         let mut e = Stage4Engine::new(48_000.0);
         apply_b3_wheel_law(&mut e, Some(false));
         assert!(!e.organ_a.b3_wheel_law_loaded() && !e.organ_b.b3_wheel_law_loaded());
+    }
+
+    #[test]
+    fn the_vox_vibrato_switch_is_off_by_default_and_parses() {
+        assert_eq!(FirmwareOptions::default().vox_vibrato_program, None);
+        let o = FirmwareOptions::from_args(&args(&["--vox-vibrato-program", "on"])).unwrap();
+        assert_eq!(o.vox_vibrato_program, Some(true));
+        assert!(o.summary().contains("vox-vibrato-program=on"));
+        assert!(FirmwareOptions::from_args(&args(&["--vox-vibrato-program", "x"])).is_err());
     }
 
     #[test]

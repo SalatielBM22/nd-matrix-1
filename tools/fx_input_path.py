@@ -9,6 +9,7 @@ master level word `DM(0xB6518)` is 1.0 (0 in the image; ARM writer: `tools/arm_m
     python tools/fx_input_path.py FX/core1_sram.bin smp          # SMP words -> output
     python tools/fx_input_path.py FX/core1_sram.bin pno          # PNO 2D words -> output
     python tools/fx_input_path.py FX/core1_sram.bin dac          # output words -> DAC word
+    python tools/fx_input_path.py FX/core1_sram.bin interp       # the 2x bus interpolator
 
 `FX/core1_sram.bin` comes from `tools/ns4_dsp_ldr.py dsp_image_0_FX.bin --sram FX`. Needs the built
 `sharc-org` (`cargo build --release -p nord-sharc`). Nothing here is committed data.
@@ -31,6 +32,11 @@ BOOT = [
 MASTER_LEVEL = 0xB6518
 SMP_WORDS = (0xC0234, 0xC0235, 0xC023E, 0xC023F)
 PNO_WORDS = (0xC01BC, 0xC01BD)
+#: Accumulator and filtered bus of the pass (`lle-amp-stage.md` addendum 4).
+ACCUMULATOR, FILTERED = 0xC2862, 0xC2872
+#: SMP word signs for the interpolator probe: a constant, and frame A against frame B (the
+#: highest frequency the input frames can carry).
+INTERP_PATTERNS = {"dc": (1, 1, 1, 1), "nyquist": (1, 1, -1, -1)}
 OUT_WORD = 0xC04D8
 TX_WORD = 0xC0430
 
@@ -58,6 +64,24 @@ def script_lines(passes: int, pokes: list[tuple[int, float]]) -> str:
     return "".join(f"{p} {a} {f32_bits(v)}\n" for p in range(passes) for a, v in pokes)
 
 
+def interp_pokes(pattern: str, level: float) -> list[tuple[int, float]]:
+    """SMP pokes of one probe pattern, with the master level word at 1.0."""
+    signs = INTERP_PATTERNS[pattern]
+    words = [(w, s * level) for w, s in zip(SMP_WORDS, signs, strict=True)]
+    return [*words, (MASTER_LEVEL, 1.0)]
+
+
+def interp(exe: str, image: str, passes: int, level: float) -> None:
+    """Print the accumulator and the filtered bus: 2 input frames become 4 (D1081)."""
+    for pattern in INTERP_PATTERNS:
+        got = run(
+            exe, image, passes, interp_pokes(pattern, level), [(ACCUMULATOR, 4), (FILTERED, 8)]
+        )
+        for name, addr in (("in ", ACCUMULATOR), ("out", FILTERED)):
+            values = " ".join(f"{bits_f32(w):+.5f}" for w in got[addr])
+            print(f"{pattern:7s} {name} {values}")
+
+
 def gain(out: float, inp: float) -> float:
     return out / inp
 
@@ -77,12 +101,15 @@ def run(exe: str, image: str, passes: int, pokes, dumps) -> dict[int, list[int]]
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("image")
-    ap.add_argument("what", choices=["smp", "pno", "dac"])
+    ap.add_argument("what", choices=["smp", "pno", "dac", "interp"])
     ap.add_argument("--exe", default="target/release/sharc-org")
     ap.add_argument("--passes", type=int, default=1500)
     ap.add_argument("--level", type=float, default=0.25)
     a = ap.parse_args(argv)
     master = [(MASTER_LEVEL, 1.0)]
+    if a.what == "interp":
+        interp(a.exe, a.image, a.passes, a.level)
+        return 0
     if a.what == "dac":
         pokes = [(OUT_WORD + k, a.level) for k in (0, 1)] + [
             (OUT_WORD + 8 + k, a.level) for k in (0, 1)

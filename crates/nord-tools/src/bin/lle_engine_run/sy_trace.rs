@@ -94,6 +94,20 @@ fn by_pc(
     m
 }
 
+/// The addresses of one pc: the first eight, then a count of the rest.
+fn span(set: &std::collections::BTreeSet<u32>) -> String {
+    let mut s = set
+        .iter()
+        .take(8)
+        .map(|a| format!("{a:#x}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    if set.len() > 8 {
+        let _ = write!(s, " and {} more", set.len() - 8);
+    }
+    s
+}
+
 /// `(words that differ, non-zero words at the end, words not readable)` of two snapshots; a word
 /// that `dm_peek` could not read (outside the modelled SRAM) is counted apart, never as zero.
 fn compare(before: &[Option<u32>], after: &[Option<u32>]) -> (usize, usize, usize) {
@@ -139,8 +153,9 @@ pub fn report<A: ArmHost>(e: &mut LleEngine<A>, armed: &Armed, out: &mut String)
     for (pc, (n, set, first)) in by_pc(&hits, &addrs).iter().take(32) {
         let _ = writeln!(
             out,
-            "  core pc {pc:#x}: {n} writes to {} addresses, first value {first:#x}",
-            set.len()
+            "  core pc {pc:#x}: {n} writes to {} addresses ({}), first value {first:#x}",
+            set.len(),
+            span(set)
         );
     }
 }
@@ -154,6 +169,12 @@ mod tests {
         let before = [Some(0), None, Some(5)];
         let after = [Some(1), None, Some(5)];
         assert_eq!(compare(&before, &after), (1, 2, 1));
+    }
+
+    #[test]
+    fn the_addresses_of_a_pc_are_listed_and_long_sets_are_cut() {
+        assert_eq!(span(&[0x10, 0x2].into()), "0x2 0x10");
+        assert!(span(&(0..10).collect()).ends_with("0x7 and 2 more"));
     }
 
     #[test]

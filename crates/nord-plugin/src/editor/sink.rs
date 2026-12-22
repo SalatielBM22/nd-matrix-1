@@ -135,6 +135,9 @@ impl<W: ParamWriter> PanelSink for ParamSink<'_, W> {
         for w in &self.scratch {
             if self.writer.write(w) {
                 written += 1;
+                if matches!(w.family, "synth_b_osc_mode" | "synth_c_osc_mode") {
+                    self.writer.arm(&w.host_id());
+                }
                 done.push((w.host_id(), w.plain));
             }
         }
@@ -209,9 +212,14 @@ pub(super) mod test_support {
     pub struct Recorder {
         pub writes: Vec<ParamWrite>,
         pub known_ids: Option<std::collections::HashSet<String>>,
+        pub armed: Vec<String>,
     }
 
     impl ParamWriter for Recorder {
+        fn arm(&mut self, id: &str) {
+            self.armed.push(id.to_string());
+        }
+
         fn write(&mut self, w: &ParamWrite) -> bool {
             if let Some(ids) = &self.known_ids {
                 if !ids.contains(&w.host_id()) {
@@ -249,16 +257,16 @@ mod tests {
         assert_eq!(sink.writer.writes.len(), 1);
     }
 
-    /// The OSC selector with Synth B or C focused sends a per-layer mode edit. The host has one
-    /// mode for the three layers, so it reaches that parameter (a sample pick sends none here,
-    /// `plugin_library`).
+    /// A sample picked for Synth B or C sends a per-layer mode edit (`library/poll.rs`): it
+    /// writes that layer's own parameter and arms its group, and nothing of the Synth group.
     #[test]
-    fn a_synth_b_or_c_mode_selector_edit_writes_the_shared_osc_mode() {
+    fn a_synth_b_or_c_pick_writes_only_that_layers_mode() {
         use nord_core::synth::SynthOscMode;
         use nord_gui::audio::{SynthEdit, SynthParam, SynthTarget};
         let (tx, _rx) = note_queue(8);
         let mut sink = ParamSink::new(Recorder::default(), &tx);
-        for layer in [1, 2] {
+        for (layer, id) in [(1, "synth_b_osc_mode"), (2, "synth_c_osc_mode")] {
+            sink.writer.writes.clear();
             let edit = SynthEdit::Param(
                 SynthTarget::Layer(layer),
                 SynthParam::OscMode(SynthOscMode::Sample),
@@ -267,9 +275,49 @@ mod tests {
                 sink.apply(&AudioCommand::Synth(edit)),
                 SinkOutcome::Params(1)
             );
+            assert_eq!(sink.writer.writes, [ParamWrite::global(id, 4.0)]);
+            assert_eq!(sink.writer.armed.pop().as_deref(), Some(id));
+            for cmd in [
+                AudioCommand::SetLayerActive(4 + usize::from(layer), true),
+                AudioCommand::SetSynthBLevel(0.8),
+                AudioCommand::SetSynthCLevel(0.8),
+            ] {
+                sink.apply(&cmd);
+            }
+            for w in &sink.writer.writes {
+                let group = crate::program_hold::group_of(&w.host_id());
+                assert_ne!(group, Some(crate::program_hold::Group::Synth), "{w:?}");
+            }
         }
-        for w in &sink.writer.writes {
-            assert_eq!((w.host_id().as_str(), w.plain), ("synth_osc_mode", 3.0));
+    }
+
+    #[test]
+    fn the_osc_selector_writes_the_shared_mode_for_a_and_resets_b_and_c_for_all() {
+        use nord_core::synth::SynthOscMode;
+        use nord_gui::audio::{SynthEdit, SynthParam, SynthTarget};
+        let (tx, _rx) = note_queue(8);
+        let mut sink = ParamSink::new(Recorder::default(), &tx);
+        for (target, want) in [
+            (SynthTarget::Layer(0), vec![("synth_osc_mode", 2.0)]),
+            (
+                SynthTarget::All,
+                vec![
+                    ("synth_osc_mode", 2.0),
+                    ("synth_b_osc_mode", 0.0),
+                    ("synth_c_osc_mode", 0.0),
+                ],
+            ),
+        ] {
+            sink.writer.writes.clear();
+            let p = SynthParam::OscMode(SynthOscMode::Fm);
+            sink.apply(&AudioCommand::Synth(SynthEdit::Param(target, p)));
+            let got: Vec<_> = sink
+                .writer
+                .writes
+                .iter()
+                .map(|w| (w.family, w.plain))
+                .collect();
+            assert_eq!(got, want, "{target:?}");
         }
     }
 

@@ -1,0 +1,9 @@
+### D370. The UART2 key model is MIDI and needs no keybed frame; `NS4_LLE_KEYS` selects note, velocity and ticks (opt-in)
+
+- **Status:** proposed 2026-12-21 (renumber on merge). No default change.
+- **Decided by:** pending (proposed by the research task; owner review).
+- **Context:** The roadmap listed "the keybed link (UART2 ring consumer) is not emulated, so no key event reaches the DSP messages". [keybed-link](../research/keybed-link.md) (D271) had shown UART2 is a MIDI parser. Golden scenarios fixed velocity 100 and the note ticks.
+- **Decision:** Keep MIDI bytes on UART2 as the key model (no keybed frame is invented). Add `NS4_LLE_KEYS=NOTE:VEL:ON_TICK:OFF_TICK[:REL]` (`golden/keys_inject.rs`), default off, replacing the scenario's note script. Record the four-velocity piano result and the organ result in [lle-keybed-uart2](../research/lle-keybed-uart2.md).
+- **Why:** In the golden harness the firmware generates 185 (piano) and 285 (organ) key-down posts from these bytes; two SMP gain words co-vary with velocity (19.17 dB over 32..127, re-measured 2026-12-21); the organ posts did not change with velocity for note 60 over 3,000 ticks (one note, one sound). No frame other than MIDI is read from UART2 in the image (ASSUMED absent elsewhere; OQ52); inventing a scanner frame would be a guess.
+- **Alternatives:** A keybed frame model (rejected: nothing in the image reads one); a per-key velocity API on `lle_io` (not needed, events already carry velocity).
+- **Impact:** `crates/nord-lle/src/golden/{keys_inject,run,mod}.rs`; docs only otherwise; default digests unchanged (unset equals `60:100:375:1875`, test `keys_inject::tests::the_default_script_is_velocity_100_on_at_an_eighth_off_at_five_eighths`). With main's `--velocity` flag both given, the keys win and a warning is printed (`keys_inject::velocity_warning`).
