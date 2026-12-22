@@ -362,6 +362,7 @@ impl LayerFxChain {
             self.fw_mod1_rest = fw_mod1_rest::FwMod1Rest::new(4, 0, 0, fs).map(Box::new);
             self.retire_fw_mod1_rest();
         }
+        self.delay_space.reserve(fs);
         self.reserve_firmware_reverbs();
     }
 

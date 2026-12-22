@@ -60,6 +60,7 @@ impl FirmwareFx {
         self.chorus_ext40 |= other.chorus_ext40;
         self.delay_fb_filter |= other.delay_fb_filter;
         self.delay_line |= other.delay_line;
+        self.delay_fb_space |= other.delay_fb_space;
         self.delay_fb_unit_rate |= other.delay_fb_unit_rate;
         self.delay_analog_fw |= other.delay_analog_fw;
         self.delay_ping_pong |= other.delay_ping_pong;
