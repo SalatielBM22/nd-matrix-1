@@ -65,13 +65,18 @@ impl LayerFxChain {
     /// Whether the firmware drive replaces the engine drive: the switch is on, the amp is off,
     /// `LP24` or `HP24` (the amp models run their own stage) and the drive is up. At drive 0 the
     /// routine is the identity, so leaving it out changes only the latency.
+    ///
+    /// VERIFIED: an organ unit also runs the routine under amp type 7, `To Rotary` (`0x125371`,
+    /// ARM harness, `docs/research/fx-clean-drive.md` s1); synth and piano units install the no
+    /// drive `0x125142` there.
     pub(super) fn clean_drive_active(&self) -> bool {
         self.firmware_fx.clean_drive
             && self.drive_amount > 0.001
-            && matches!(
-                self.amp_cabinet,
-                AmpCabinet::Off | AmpCabinet::LpFilter | AmpCabinet::HpFilter
-            )
+            && match self.amp_cabinet {
+                AmpCabinet::Off | AmpCabinet::LpFilter | AmpCabinet::HpFilter => true,
+                AmpCabinet::ToRotary => self.organ_unit,
+                _ => false,
+            }
     }
 
     /// Builds or updates the stage and returns its target word, or drops it while the drive is not
@@ -160,6 +165,23 @@ mod tests {
             assert_eq!(run(&mut on, 256), run(&mut off, 256), "{cab:?} {drive}");
         }
         assert!(!LayerFxChain::new(48_000.0).firmware_fx.clean_drive);
+    }
+
+    #[test]
+    fn only_an_organ_unit_drives_under_to_rotary() {
+        let organ = |on: bool, bypass: bool| {
+            let mut fx = chain(on, AmpCabinet::ToRotary, 0.8);
+            fx.organ_unit = true;
+            fx.firmware_fx.to_rotary_no_drive = bypass;
+            fx
+        };
+        // the flag gives the organ chain the samples of the same chain with the amp off
+        let mut off_amp = chain(true, AmpCabinet::Off, 0.8);
+        let got = run(&mut organ(true, false), 512);
+        assert_eq!(got, run(&mut off_amp, 512));
+        assert_ne!(got, run(&mut organ(false, false), 512));
+        // the firmware drive wins over the synth and piano drive bypass
+        assert_eq!(got, run(&mut organ(true, true), 512));
     }
 
     #[test]
