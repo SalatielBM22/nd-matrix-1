@@ -61,7 +61,9 @@
 ///
 /// Not switchable yet, because the audio path needs words or tables that are not decoded: the
 /// delay line itself (`FwDelay` / the ring variant `0x120AB5`: ring length, waveshaper and damping
-/// words), the 4-frame tone stack `FwToneStack4` (organ words) and the delay feedback effects.
+/// words) and the delay feedback effects. The 4-frame tone stack `FwToneStack4` is not wired: the
+/// organ unit installs the 2-frame stack (`org-system-load-pno1.script` writes `0x1250CF`, never
+/// `0x125172`), which `eq` already runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FirmwareFx {
     /// Delay mix law of `kDlyMix`.
