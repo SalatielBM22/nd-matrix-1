@@ -76,6 +76,7 @@
 //!            writes during `Arm0` boot recall without `--boot-log` (cannot combine with `--boot-log`)
 //!   --sample  binds one `.nsmp4` to every SAMPLE layer (A, B, C) of the recalled program and
 //!            feeds the SY ring with its stroke (`sample.rs`, the golden `sy-key` stand-in)
+//!   --sample-sty  with --sample, also sends the sample's `sty` DSP tables to ORG and PNO
 //!   a fault in any run exits non-zero; data bytes (note, velocity) must be 0..=127
 //! ```
 use args::{parse, Args};
@@ -220,6 +221,9 @@ fn run_once(a: &Args, tiers: EngineTiers, first: bool) -> Result<Outcome, String
                 (Some(smp), mode) => {
                     let mut bound =
                         BindAtArm::new(arm, smp.clone(), a.sample.tick()).with_irq_delay();
+                    if a.sample.sty {
+                        bound = bound.with_sty();
+                    }
                     // with the voice cores' link the firmware's own entry reaches the SY
                     if !nord_lle::sy_pitch::links(&mut chips) {
                         bound = bound.with_pitch_entry();

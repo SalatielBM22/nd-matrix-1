@@ -16,16 +16,16 @@ Plan: `docs/ROADMAP.md` Phase 6b, `docs/specs/control-inventory.md`, decision D1
 Every Nord Stage 4 front-panel control from the manual exists in the emulator with a layout rect, a renderer and a binding (Bound, UiOnly or Unsupported), drawn as a 2.5D panel shared by the standalone app and the plugin editor.
 
 ## Acceptance Criteria
-- [ ] B1 docs correction
+- [x] B1 docs correction
 - [ ] B2 control inventory data
-- [ ] B3 parameter-ID stability test
-- [ ] B4 nord-gui split + nord-panel skeleton
-- [ ] B5 host and behaviour layer
+- [x] B3 parameter-ID stability test
+- [x] B4 nord-gui split + nord-panel skeleton
+- [x] B5 host and behaviour layer
 - [ ] B6 headless golden-image harness
 - [ ] B7 asset baker and material/shadow system
 - [ ] B8a-g section renderers
 - [ ] B9a-d parameter and engine parity
-- [ ] B10 telemetry engine to GUI
+- [x] B10 telemetry engine to GUI
 - [ ] B11 plugin editor
 - [ ] B12 standalone integration
 - [ ] B13 performance and host verification

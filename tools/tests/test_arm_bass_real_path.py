@@ -32,8 +32,8 @@ def test_rows_name_the_record_and_the_words():
     assert rp.record_row(5, 0, "800000000", []) == (
         "model 5 record 0 drawbars 800000000: 0 words change"
     )
-    assert rp.item_row(1, 0, [0x951FD]) == "item 1 level 0: 1 words change 0x951fd"
-    assert rp.item_row(0, 62, []) == "item 0 level 62: 0 words change"
+    assert rp.item_row(1, 0, [0x951FD]) == "item 1 high key 0: 1 words change 0x951fd"
+    assert rp.item_row(0, 62, []) == "item 0 high key 62: 0 words change"
 
 
 def test_the_parser_defaults_to_a_low_key():

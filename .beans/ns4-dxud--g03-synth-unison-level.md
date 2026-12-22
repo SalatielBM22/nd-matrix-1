@@ -21,7 +21,7 @@ Make the fast synth engine sound like the firmware on the factory programs that 
 
 ## Acceptance Criteria
 - [ ] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: Phase-averaged oracle level for the unison lane mix.
-- [ ] LLE trace taken (or recorded as not needed): ORG trace with the weights words on a PURE saw.
+- [x] LLE trace taken (or recorded as not needed): ORG trace with the weights words on a PURE saw.
 - [ ] Hardware recording compared (or recorded as not available): Unison 0..3 level on a saw, one note.
 - [ ] Engine change with a unit test that fails without it and provenance tags (VERIFIED / EMPIRICAL / ASSUMED) on every new constant: Flip `synth_unison_weights` after the row refit.
 - [ ] `docs/specs/synth-engine.md` and the audit table updated in the same commit; `python tools/check_tests.py` and the checks of `AGENTS.md` pass

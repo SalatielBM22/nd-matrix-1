@@ -5,6 +5,7 @@
 use crate::arm::{Arm0, ArmHost, ArmTierStats};
 use crate::irq_delay::{DelayLine, AGE_PER_TICK};
 use crate::sample_bind::bind_samples;
+use crate::sample_sty::send_sty;
 use crate::sound_bind::PianoLayer;
 use crate::tiers::ArmTier;
 use nord_arm::machine::system::Message;
@@ -36,6 +37,8 @@ pub struct BindAtArm {
     /// Key of the last note on (for the pitch entry), and whether to write the entry at GO.
     key: Option<u8>,
     pitch_entry: bool,
+    /// Send the `sty` tables of the bound sample (`sample_sty`).
+    sty: bool,
 }
 
 impl crate::fx_install_at::HasMachine for BindAtArm {
@@ -69,7 +72,14 @@ impl BindAtArm {
             delay: None,
             key: None,
             pitch_entry: false,
+            sty: false,
         }
+    }
+
+    /// After the bind, applies the sample's `sty` struct and sends its DSP tables (`sample_sty`).
+    pub fn with_sty(mut self) -> Self {
+        self.sty = true;
+        self
     }
 
     /// Writes the SY pitch entry `e` of slot 0 just before the GO of voice 0, from the last note on
@@ -110,11 +120,25 @@ impl BindAtArm {
     }
 }
 
+/// The `sty` step after a bind: nothing unless `on`; an error when no layer took the sample, so a
+/// run that traced nothing does not look like a run with no readers.
+fn apply_sty(m: &mut nord_arm::machine::Machine, on: bool, layers: &[u32]) -> Result<(), String> {
+    match (on, layers) {
+        (false, _) => Ok(()),
+        (true, []) => Err("sty: no layer of this program has the SAMPLE flag".into()),
+        (true, _) => send_sty(m, layers),
+    }
+}
+
 impl ArmHost for BindAtArm {
     fn tick(&mut self) -> Result<(), String> {
         if !self.done && self.ticks >= self.at {
             self.done = true;
-            if let Err(e) = bind_samples(&mut self.inner.machine, &self.sample) {
+            let sty = self.sty;
+            let machine = &mut self.inner.machine;
+            let bound = bind_samples(machine, &self.sample)
+                .and_then(|report| apply_sty(machine, sty, &report.layers));
+            if let Err(e) = bound {
                 self.error = Some(format!("sample bind at tick {}: {e}", self.ticks));
             }
             // an explicit step chosen before the bind (`lle_engine_run --irq-tick-step N`) stays
@@ -297,6 +321,24 @@ mod tests {
         let mut out = Vec::new();
         a.take_messages(&mut out);
         assert_eq!(out.len(), 2);
+    }
+
+    #[test]
+    fn sty_is_sent_only_when_asked_and_its_failures_reach_tick() {
+        let mut m = Machine::new();
+        assert_eq!(apply_sty(&mut m, false, &[]), Ok(()));
+        assert!(apply_sty(&mut m, true, &[])
+            .unwrap_err()
+            .contains("SAMPLE flag"));
+        assert!(apply_sty(&mut m, true, &[0])
+            .unwrap_err()
+            .contains("layer 0"));
+
+        // this machine flags no layer, so the bind succeeds and only the `sty` step fails
+        BindAtArm::new(arm(), vec![0; 64], 0).tick().unwrap();
+        let mut a = BindAtArm::new(arm(), vec![0; 64], 0).with_sty();
+        assert!(a.tick().unwrap_err().contains("SAMPLE flag"));
+        assert!(a.tick().is_err(), "the error stays");
     }
 
     #[test]

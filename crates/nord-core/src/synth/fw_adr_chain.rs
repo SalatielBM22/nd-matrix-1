@@ -16,8 +16,9 @@
 //!
 //! VERIFIED: the step reproduces the oracle words of the attack, decay-to-sustain, release and
 //! negative-threshold scenarios bit for bit (tests `golden_*`, from `tools/synth_adr_oracle.py`).
-//! EMPIRICAL: the start records selected by a controller trigger change. ASSUMED: one step per
-//! pass and the pass length in samples.
+//! VERIFIED (D237, `docs/research/synth-env-pass-period.md`): one step per pass, and a pass is
+//! 2 DSP frames (test `settled_tables_fit_two_frames_per_pass_on_every_knob`).
+//! EMPIRICAL: the start records selected by a controller trigger change.
 
 /// Level limit `L` (`DM(F - 22)`).
 pub const FW_ADR_LIMIT: f32 = 1.0;

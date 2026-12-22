@@ -21,7 +21,7 @@ Bring `crates/nord-core/src/synth/` to firmware parity.
 - [x] Synth oscillator helper located, modelled and checked against the oracle
 - [x] SY voice gain smoother measured
 - [ ] Key-down, hold and release message series captured
-- [ ] Envelope law and filter equations extracted
+- [x] Envelope law and filter equations extracted
 - [x] `docs/research/synth-voice-control.md` with tags and a Rust to-do list
 - [x] Python checks and `tools/check_tests.py` green
 

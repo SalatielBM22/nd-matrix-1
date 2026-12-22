@@ -111,7 +111,7 @@ impl B3PercWeights {
 static CACHE: ImageCache<B3PercWeights> = ImageCache::new();
 
 /// The table of the file `NS4_WAVE_TABLES` names; `Ok(None)` when it is unset.
-fn from_env() -> Result<Option<Arc<B3PercWeights>>, String> {
+pub(super) fn from_env() -> Result<Option<Arc<B3PercWeights>>, String> {
     CACHE.get(
         std::env::var(WAVE_TABLES_ENV).ok().as_deref(),
         B3PercWeights::from_file,
@@ -129,7 +129,7 @@ impl OrganLayer {
     /// (`--b3-percussion-weights`, default off). Without an OS update file the layer keeps the 4'
     /// column (D22). Setup-time call (reads the file).
     pub fn set_b3_percussion_weights(&mut self, on: bool) {
-        let table = if on { from_env().ok().flatten() } else { None };
+        let table = if on { self.parts.perc() } else { None };
         self.b3_weights.set_perc_weights(table);
     }
 

@@ -9,6 +9,7 @@
 use nord_core::lle_io::LleInput;
 use nord_lle::engine::{LleEngine, Precision};
 use nord_lle::golden::fw::{dir_from_env, FirmwareWorld};
+use nord_lle::golden::run::tap_chips;
 use nord_lle::golden::scenario::find;
 use nord_lle::golden::world::{Built, World};
 use nord_lle::tier_chips::TieredChips;
@@ -25,13 +26,15 @@ const VOICE0: u32 = 0x92414;
 const PLAYING: u32 = 0x1C0851;
 
 /// Boots the golden `sy-key` without the pitch entry stand-in, lets `setup` arm the SY core, runs
-/// `TICKS` ticks and lets `read` look at the core and the host left channel.
+/// `TICKS` ticks and lets `read` look at the core and the SY chip's left output (not the host: with
+/// the `FX/` images loaded FX1 sits between the two, `golden-audio.md` s27).
 fn run<T>(setup: impl FnOnce(&mut Core), read: impl FnOnce(&mut Core, &[f32]) -> T) -> Option<T> {
     let dir = dir_from_env()?;
     let w = FirmwareWorld::open(&dir).ok()?;
     let sc = find("sy-key").unwrap();
     let Built { arm, chips, routes } = w.build_with(sc, false).expect("build");
     let TieredChips { chips, handles } = chips;
+    let (chips, taps) = tap_chips(chips);
     let mut e = LleEngine::new(arm, chips, routes, Precision::Exact).expect("engine");
     e.attach_handles(handles).expect("handles");
     e.set_tiers(EngineTiers::BASELINE).expect("tiers");
@@ -48,7 +51,7 @@ fn run<T>(setup: impl FnOnce(&mut Core), read: impl FnOnce(&mut Core, &[f32]) ->
         }
         e.step().expect("step");
     }
-    let left = e.host().left.clone();
+    let left: Vec<f32> = taps[sy].snapshot().frames.iter().map(|f| f[0]).collect();
     Some(read(
         e.bus.nodes_mut()[sy].core_mut().expect("sy core"),
         &left,
@@ -148,7 +151,8 @@ fn the_sy_starts_one_external_port_chain_and_no_chain_word_lands_in_a_slot_entry
 #[test]
 fn without_the_entry_the_voice_is_a_dc_level() {
     // EMPIRICAL (this test): with `e` = 0 the step is 0 and the voice holds one ring value, also with
-    // the decoded PCM fed (`golden-audio.md` s11, s13): the last 1,000 host frames span under 1e-4.
+    // the decoded PCM fed (`golden-audio.md` s11, s13): the last 1,000 SY frames span under 1e-4.
+    // The level is 4.2e-4 (s27).
     let Some((lo, hi, first)) = run(
         |_| {},
         |_, l| {

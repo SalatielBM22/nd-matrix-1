@@ -1,9 +1,7 @@
 //! Arpeggiator / gate engine for `SynthLayer`.
 
 use super::arp_order::pool_position;
-use super::arp_pool::{
-    counted_pool, firmware_pool, firmware_span, range_raw_of_thirds, PoolNote, POOL_MAX,
-};
+use super::arp_pool::{counted_pool, firmware_pool, firmware_span, PoolNote, POOL_MAX};
 use super::*;
 
 impl SynthLayer {
@@ -169,17 +167,14 @@ impl SynthLayer {
 
     /// RANGE value of the panel state: the decoded raw while it still projects onto the
     /// engine's range (octaves and thirds), else the raw of the nearest detent. Under
-    /// `arp_range_law` the detents are the ARM's (`arp_pool::range_raw_of_thirds`).
+    /// `arp_range_law` the detents are the ARM's (`SynthLayer::range_raw_for`).
     pub(crate) fn panel_range_raw(&self) -> f32 {
         let thirds = u32::from(self.arp_octave_range.clamp(1, 4) - 1) * 3
             + u32::from(self.perf.range_extra_thirds);
-        let stored = (f32::from(self.arp_range_raw) / 127.0 * 9.0).round() as u32;
-        if stored == thirds {
+        if self.range_thirds_of(self.arp_range_raw) == thirds {
             f32::from(self.arp_range_raw)
-        } else if self.arp_range_law {
-            range_raw_of_thirds(thirds)
         } else {
-            thirds as f32 * 127.0 / 9.0
+            self.range_raw_for(thirds)
         }
     }
 

@@ -12,7 +12,7 @@ parent: ns4-trkb
 tools/key_vision.py finds fingertips over keys (candidate set, +-1 key, geometry measured by eye on one frame). tools/audio_notes.py is validated only on synthetic tones.
 
 ## Acceptance Criteria
-- [ ] Auto-calibrate keyboard edges per video
+- [x] Auto-calibrate keyboard edges per video
 - [ ] Distinguish pressed from resting fingers (key shadow/brightness change)
 - [ ] Validate note detection on a recording with known MIDI (render emulator, transcribe, compare)
 
