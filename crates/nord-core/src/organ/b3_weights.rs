@@ -21,11 +21,13 @@ use std::sync::Arc;
 
 /// Dry gain of the B3 processor, `DM(0xB44C0)`.
 ///
-/// ASSUMED: 1.0. No ARM message writes it in any capture (`docs/research/organ-farfisa-bass.md`
-/// section 1: the B3 is silent at 0 and sounds at 1.0). The oracle output at this gain equals
-/// `A * W * wheel` times the processor tail's frequency response `G(f)` (`b3_tail.rs`, applied in
-/// the wheel tables, measured with the dry gain at 1.0), so the tail table is only valid for this
-/// value. The ARM writer is OQ16.
+/// VERIFIED: 1.0 = the value the ARM boot writes (PNO core 1, three times, int sender
+/// `0xC001FF18`; `tools/arm_bulk_tables.py capture`, then the rows of `0xb44c0` in
+/// `boot_log.jsonl`; `docs/research/arm-boot-state.md` section 2). The other writer is the
+/// percussion setting: 0.7 on, 1.0 off (`b3_perc_fw.rs`), which the engine applies as the dry dip.
+/// The oracle output at 1.0 equals `A * W * wheel` times the processor tail's frequency response
+/// `G(f)` (`b3_tail.rs`, applied in the wheel tables), so the tail table is only valid for this
+/// value.
 pub const DRY_GAIN: f32 = 1.0;
 
 /// ASSUMED: weights ramp to their targets in 2 ms (the firmware weight writes are instantaneous;

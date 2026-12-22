@@ -166,7 +166,8 @@ impl LayerFxChain {
 
         // Feedback loop HP / LP / BP filters
         let (mut fb_l, mut fb_r) = (dl, dr);
-        let fw_filter = self.firmware_fx.delay_fb_filter;
+        // `delay_line` meters the all-pass output, so it runs the firmware filter too.
+        let fw_filter = self.firmware_fx.delay_fb_filter || self.firmware_fx.delay_line;
         if !fw_filter && self.delay_filter != DelayFilterMode::Off {
             let hp_a = (TAU * 280.0 * inv_fs).clamp(0.005, 0.35);
             let lp_a = (TAU * 2200.0 * inv_fs).clamp(0.02, 0.75);
@@ -215,10 +216,15 @@ impl LayerFxChain {
         };
         // The firmware filters what enters the line (input and repeats), so the first repeat is
         // filtered too; it runs with the filter Off as well.
+        let sends = write;
         if fw_filter {
             write = self
                 .fw_delay_filter
                 .process(self.delay_filter, fb, self.sample_rate, write);
+        }
+        if self.firmware_fx.delay_line {
+            self.fw_delay_line.set_rate(self.sample_rate);
+            write = self.fw_delay_line.process(sends, write);
         }
         self.delay_buf_l[self.delay_write_idx] = write[0].clamp(-4.0, 4.0);
         self.delay_buf_r[self.delay_write_idx] = write[1].clamp(-4.0, 4.0);

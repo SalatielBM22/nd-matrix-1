@@ -1,17 +1,17 @@
 //! The SY (sample) chip of `sharc-live` (D153): the interrupt-driven pass model.
 //!
 //! The ORG and PNO chips run one pass by a mailbox write (or one Core1 interrupt) and stop in a
-//! poll loop. The SY1SY2 image has no poll loop: its work is the audio interrupt (vector 17), one
-//! interrupt per output frame, and its command FIFO is re-armed by the FIFO reset interrupt
-//! (vector 13) (`docs/research/sy-smp-audio.md` s2, s3). One *pass* of this model is
-//! [`SyModel::isrs_per_pass`] audio frames (2, as one pass of the other chips is two frames,
-//! `dsp-frame-rate.md`); each frame is:
+//! poll loop. The SY1SY2 image has no poll loop: its work is the audio interrupt (vector 17), which
+//! renders two output frames (`docs/research/sy-pitch-sport3.md`), and its command FIFO is re-armed
+//! by the FIFO reset interrupt (vector 13) (`docs/research/sy-smp-audio.md` s2, s3). One *pass* of
+//! this model is [`SyModel::isrs_per_pass`] interrupts: 2 by default, which is twice the hardware
+//! rate (ASSUMED, the first frame of each is tapped); at 1 both frames are tapped. Each interrupt is:
 //!
 //! | Step | What | Source |
 //! |---|---|---|
 //! | 1 | up to `DM(0x92180)` queued ARM messages go into the FIFO ring behind a vector-13 interrupt | the DMA that fills the ring: ASSUMED one reset per batch (`sy-smp-audio.md` s3) |
 //! | 2 | the 128-word staging buffer of every prepared voice is refilled | stand-in for the external-port DMA chain, D111 `refill`, ASSUMED policy |
-//! | 3 | vector 17 is raised and run to its `RTI` | VERIFIED: one ISR is one stereo frame (`sy_voice_sine.scn`) |
+//! | 3 | vector 17 is raised and run to its `RTI` | VERIFIED: one ISR is two stereo frames (`sharc-ref` `two_frames`) |
 //!
 //! The frame is read back from the frame buffer word `DM(0x93590)` points at (default `0x932CA`).
 use super::live_bus::BusTap;
@@ -474,17 +474,26 @@ impl SyModel {
         } else {
             FRAME_DEFAULT
         };
-        self.frames
-            .push(super::sy_slots::tap_pairs(core, at, self.sy_slots));
-        if self.tap_layers {
-            let mut word = |a: u32| core.dm_read(a).unwrap_or(0);
-            self.layer_frames[0].push([word(at + 2), word(at + 3)]);
-            self.layer_frames[1].push([word(at + 4), word(at + 5)]);
+        self.tap(core, at, super::sy_slots::tap_pairs);
+        // at one interrupt per pass the interrupt's second frame is part of the pass too
+        if self.isrs_per_pass == 1 {
+            self.tap(core, at, super::sy_slots::tap_packed_pairs);
         }
         Ok(steps)
     }
 
-    /// The frames (float bits `[L, R]`) the last pass tapped, one per audio interrupt.
+    /// One output frame at `at`, read by `pairs` (plain or packed slice); layers B and C are the
+    /// pairs 2 and 4 words on.
+    fn tap(&mut self, core: &mut Core, at: u32, pairs: fn(&mut Core, u32, u32) -> [u32; 2]) {
+        self.frames.push(pairs(core, at, self.sy_slots));
+        if self.tap_layers {
+            self.layer_frames[0].push(pairs(core, at + 2, 1));
+            self.layer_frames[1].push(pairs(core, at + 4, 1));
+        }
+    }
+
+    /// The frames (float bits `[L, R]`) the last pass tapped: one per audio interrupt, two when the
+    /// pass is a single interrupt (the second from the packed slice). The bus tap stays at one.
     pub fn frames(&self) -> &[[u32; 2]] {
         &self.frames
     }

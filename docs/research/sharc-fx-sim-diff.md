@@ -92,7 +92,20 @@ The multi-tap reverb had not returned on the simulator: it stalled at the delay-
 | exact arithmetic without overflow | 280 |
 | unsigned compare (the model before) | 232 |
 
-The ADSP-21489 simulator matches the unsigned rule, unchanged in the model, in 338 of 400 and the signed one in 205. With `|M| < L`, `I` inside the buffer and the buffer below `0x80000000` it matches the unsigned rule in 32 of 33; the other misses have oversized steps or addresses above `0x80000000`. Its exact rule is not established.
+The ADSP-21489 simulator follows a different rule, now in the model for 214xx cores ([D1160](../decisions/D1160-214xx-circular-buffer-bounds-are-not-cut-to-32-bits.md)). The bounds are not cut to 32 bits:
+
+| Step | Wraps when | Result |
+|---|---|---|
+| `M >= 0` | `I + M` (32-bit word) `>= B + L`, with `B + L` allowed above `0xFFFFFFFF` | `I + M - L` |
+| `M < 0` | the true sum `I + M` (may be negative) `< B` | sum `+ L`; `0xFFFFFFFF` if that is still negative |
+
+| Cases (`dag_probe.py --target 21489`) | Model after | Model before (unsigned 32-bit) |
+|---|---|---|
+| 400 random, seed 5 | 400 | 338 |
+| 400 random, `--seed 77` | 400 | 346 |
+| 600 on and next to every bound, `--edges` | 595 | 489 |
+
+The rule was found on the seed 5 set; the other two sets were run after it was written down. The 5 misses have `L > 0x80000000` and a positive step, where the simulator reads `0xFFFFFFFF`; not explained. On the 21489, `MODIFY` cases dominate; post-modify loads are only run where `I` is in real memory. Buffers at internal-memory addresses with `|M| <= L <= B` give the same result under the old and new rules.
 
 **Flagged tap words.** What the hardware reads through them is not decidable here: the address they produce is outside memory the simulator maps, and such a load stalls it. The model reads zero there.
 
@@ -133,4 +146,4 @@ uv run python -I docs/research/sharc-seq/fx_sim_diff.py IMG OUT/fx21.dxe docs/re
 
 ## Follow-ups
 
-- Flagged tap words and the 21489 circular-buffer rule: bean `ns4-xawx`.
+- Flagged tap words: bean `ns4-xawx`.

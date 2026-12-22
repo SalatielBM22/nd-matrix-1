@@ -88,3 +88,14 @@ def test_image_words_read_u32_at_four_times_the_word_address(tmp_path: Path) -> 
     p = tmp_path / "img.bin"
     p.write_bytes(bytes(data))
     assert bp.image_words(str(p))[bp.SLOT_TABLE_DM] == 0x121BBE
+
+
+def test_keydown_args_give_the_b3_items_the_real_path_gain() -> None:
+    assert bp.keydown_args(0, percussion=False) == (256, 0)
+    assert bp.keydown_args(0, percussion=True) == (256, 100)
+    assert bp.keydown_args(0, percussion=True, velocity=64) == (256, 64)
+
+
+def test_keydown_args_leave_the_other_models_as_their_tables_were_captured() -> None:
+    assert bp.keydown_args(5, percussion=False) == (100, 0)
+    assert bp.keydown_args(5, percussion=True) == (100, 0)
