@@ -272,6 +272,8 @@ fn boxed_fx_chains(fs: f32) -> Box<[LayerFxChain]> {
             // Chains 4..7 are the synth units: the ARM gives their Mod 1 routines two blocks per
             // call (4 frames), the organ and piano units one block (2 frames), D186.
             chain.mod1_unit_frames = if i >= 4 { 4 } else { 2 };
+            // Chains 0 and 1 are the organ layers.
+            chain.organ_unit = i < 2;
             // chains follow `LayerId`: two organ, two piano, three synth
             chain.delay_unit = match i {
                 0 | 1 => DelayUnit::Organ,
@@ -412,5 +414,15 @@ mod tests {
         for _ in 0..32 {
             assert_eq!(e.render_frame(), [0.0, 0.0]);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests_organ_unit {
+    #[test]
+    fn only_the_two_organ_chains_are_organ_units() {
+        let e = super::Stage4Engine::new(48_000.0);
+        let organ: Vec<bool> = e.fx_chains.iter().map(|c| c.organ_unit).collect();
+        assert_eq!(organ, [true, true, false, false, false, false, false]);
     }
 }
