@@ -249,6 +249,30 @@ mod tests {
         assert_eq!(sink.writer.writes.len(), 1);
     }
 
+    /// The OSC selector with Synth B or C focused sends a per-layer mode edit. The host has one
+    /// mode for the three layers, so it reaches that parameter (a sample pick sends none here,
+    /// `plugin_library`).
+    #[test]
+    fn a_synth_b_or_c_mode_selector_edit_writes_the_shared_osc_mode() {
+        use nord_core::synth::SynthOscMode;
+        use nord_gui::audio::{SynthEdit, SynthParam, SynthTarget};
+        let (tx, _rx) = note_queue(8);
+        let mut sink = ParamSink::new(Recorder::default(), &tx);
+        for layer in [1, 2] {
+            let edit = SynthEdit::Param(
+                SynthTarget::Layer(layer),
+                SynthParam::OscMode(SynthOscMode::Sample),
+            );
+            assert_eq!(
+                sink.apply(&AudioCommand::Synth(edit)),
+                SinkOutcome::Params(1)
+            );
+        }
+        for w in &sink.writer.writes {
+            assert_eq!((w.host_id().as_str(), w.plain), ("synth_osc_mode", 3.0));
+        }
+    }
+
     /// Regression: the keybed sends `AudioCommand::Keyboard`; the sink dropped it as unmapped
     /// and the plugin never made a sound.
     #[test]

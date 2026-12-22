@@ -13,6 +13,15 @@ impl Stage4PanelState {
     pub fn apply_section_preset(&mut self, preset: &SectionPreset, single: Option<LayerId>) {
         self.keep_preset_undo();
         self.pending_preset = Some((preset.clone(), single));
+        // The preset's oscillator modes win over a sample picked before it.
+        if matches!(preset, SectionPreset::Synth(_)) {
+            match single {
+                Some(LayerId::SynthB) => self.synth_sample_picks[0] = false,
+                Some(LayerId::SynthC) => self.synth_sample_picks[1] = false,
+                Some(_) => {}
+                None => self.synth_sample_picks = [false; 2],
+            }
+        }
         match preset {
             SectionPreset::Organ(o) => {
                 self.organ_a_active = o.layer_a_enabled;
