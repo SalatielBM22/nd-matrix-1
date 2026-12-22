@@ -18,7 +18,7 @@ Not done: the ARM recall stream does not carry `kOscCtrl` in the harness (a SUPE
 
 ## Implications
 
-- `--synth-fixed-osc-ctrl` (`SynthLayer::osc_ctrl_fixed`): WAVE sounds play position 0 and PURE pulses keep their table width, including under the Osc Ctrl LFO and oscillator envelope. Stored bits are untouched. Default unchanged.
+- `--synth-fixed-osc-ctrl` (`SynthLayer::osc_ctrl_fixed`): WAVE sounds play position 0 and PURE pulses keep their table width under the Osc Ctrl knob, morph, LFO and oscillator envelope (an explicit panel pulse width edit wins). Stored bits are untouched. Default unchanged.
 - Factory bank: 6 of 15 WAVE layers store a non-zero Osc Ctrl ([sample-style-chunk](sample-style-chunk.md) s7), so only WAVE programs change there.
 
 ## Follow-ups

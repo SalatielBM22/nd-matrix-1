@@ -12,7 +12,7 @@ fn render(set: impl Fn(&mut SynthLayer)) -> Vec<f32> {
 fn pulse(ctrl_width: f32, fixed: bool) -> Vec<f32> {
     render(|s| {
         s.waveform = VaWaveform::Pulse;
-        s.pure_pulse_width = Some([0.33, ctrl_width]);
+        s.pure_pulse_width = Some(0.33);
         s.pulse_width = ctrl_width;
         s.osc_ctrl_fixed = fixed;
     })
@@ -44,7 +44,7 @@ fn the_osc_ctrl_lfo_is_inert_on_a_fixed_pulse() {
     let lfo = |fixed| {
         render(|s| {
             s.waveform = VaWaveform::Pulse;
-            s.pure_pulse_width = Some([0.5, 0.5]);
+            s.pure_pulse_width = Some(0.5);
             s.lfo_dest = LfoDestination::OscCtrl;
             s.lfo_amount = 1.0;
             s.lfo_rate_hz = 20.0;
@@ -78,8 +78,7 @@ fn a_program_load_marks_only_pure_pulse_waves() {
         let mut s = SynthLayer::new(48_000.0);
         let mut morph = crate::morph::MorphParameter::new(0.0);
         crate::synth_params::apply_decoded_layer(&mut s, &mut morph, &dec);
-        // The table duty only; the second entry is whatever the load mapped.
-        s.pure_pulse_width.map(|[table, _]| table)
+        s.pure_pulse_width
     };
     assert_eq!(load(0, 4, VaWaveform::Pulse), Some(0.33));
     assert_eq!(load(0, 5, VaWaveform::Pulse), Some(0.10));
@@ -88,14 +87,29 @@ fn a_program_load_marks_only_pure_pulse_waves() {
 }
 
 #[test]
-fn a_panel_width_edit_still_wins_on_a_fixed_pulse() {
-    let edited = |fixed| {
+fn an_osc_ctrl_write_after_load_keeps_the_fixed_width() {
+    // What the wheel morph does (`synth_morph::write_field`).
+    let morphed = |fixed| {
         render(|s| {
             s.waveform = VaWaveform::Pulse;
-            s.pure_pulse_width = Some([0.33, 0.33]);
-            s.pulse_width = 0.2;
+            s.pure_pulse_width = Some(0.33);
+            crate::synth_params::set_osc_ctrl(s, 0.9, 0.33);
             s.osc_ctrl_fixed = fixed;
         })
     };
-    assert_eq!(edited(true), edited(false));
+    assert_eq!(morphed(true), pulse(0.33, false));
+    assert_ne!(morphed(false), pulse(0.33, false));
+}
+
+#[test]
+fn the_fixed_width_stays_out_of_sample_mode() {
+    let sample = |fixed| {
+        render(|s| {
+            s.osc_mode = SynthOscMode::Sample;
+            s.waveform = VaWaveform::Pulse;
+            s.pure_pulse_width = Some(0.1);
+            s.osc_ctrl_fixed = fixed;
+        })
+    };
+    assert_eq!(sample(true), sample(false));
 }
