@@ -8,10 +8,19 @@ use crate::program_hold::Group;
 use nord_core::cbin::SectionPreset;
 use nord_core::engine::Stage4Engine;
 use nord_core::morph::LayerId;
+use nord_core::piano::VelocityTouch;
 use nord_gui::audio::garbage::{Bin, Garbage};
 
-/// One kept load: the preset, the single layer it went to and the Layer Scene it was loaded in.
-type Kept = (Box<SectionPreset>, Option<LayerId>, bool);
+/// One kept load.
+struct Kept {
+    preset: Box<SectionPreset>,
+    single: Option<LayerId>,
+    /// The Layer Scene it was loaded in.
+    scene: bool,
+    /// Piano A / B Touch right after the load: one host value covers both layers, so the layer a
+    /// single-layer load left alone may carry it.
+    touch: [VelocityTouch; 2],
+}
 
 /// One per section (3) plus one per single-layer target (Piano A / B, Synth A / B / C): a newer
 /// load replaces what it covers, so the slots cannot run out.
@@ -86,6 +95,7 @@ impl LoadedPresets {
     ) {
         let scene = engine.scene.scene_2_active;
         engine.load_section_preset(&preset, single);
+        let touch_after = [engine.piano_a.touch, engine.piano_b.touch];
         let written = written_layers(&preset, single);
         let touch = matches!(*preset, SectionPreset::Piano(_));
         params
@@ -101,32 +111,42 @@ impl LoadedPresets {
             let Some(kept) = self.slots[i].take() else {
                 continue;
             };
-            if kept.0.section() == section && (single.is_none() || kept.1 == single) {
-                bin.put(Garbage::Preset(kept.0));
+            if kept.preset.section() == section && (single.is_none() || kept.single == single) {
+                bin.put(Garbage::Preset(kept.preset));
             } else {
                 self.slots[next] = Some(kept);
                 next += 1;
             }
         }
         match self.slots.get_mut(next) {
-            Some(slot) => *slot = Some((preset, single, scene)),
+            Some(slot) => {
+                *slot = Some(Kept {
+                    preset,
+                    single,
+                    scene,
+                    touch: touch_after,
+                })
+            }
             None => bin.put(Garbage::Preset(preset)),
         }
     }
 
     /// Drops them all: a program load or Unload replaces the whole sound.
     pub fn clear(&mut self, bin: &Bin) {
-        for (preset, ..) in self.slots.iter_mut().filter_map(Option::take) {
-            bin.put(Garbage::Preset(preset));
+        for kept in self.slots.iter_mut().filter_map(Option::take) {
+            bin.put(Garbage::Preset(kept.preset));
         }
     }
 
     /// Applies them again, in order, to a freshly built engine.
     pub fn restore(&self, engine: &mut Stage4Engine) {
-        for (preset, single, scene) in self.slots.iter().flatten() {
+        for kept in self.slots.iter().flatten() {
             // A preset writes the active scene's switches: replay it in the scene it saw.
-            engine.scene.scene_2_active = *scene;
-            engine.load_section_preset(preset, *single);
+            engine.scene.scene_2_active = kept.scene;
+            engine.load_section_preset(&kept.preset, kept.single);
+            if matches!(*kept.preset, SectionPreset::Piano(_)) {
+                [engine.piano_a.touch, engine.piano_b.touch] = kept.touch;
+            }
         }
     }
 }
@@ -181,6 +201,26 @@ mod tests {
         use crate::program_hold::level_layer_bit;
         assert_eq!(moved & level_layer_bit(0), 0, "written by the preset");
         assert_ne!(moved & level_layer_bit(2), 0, "piano A stays the host's");
+    }
+
+    #[test]
+    fn a_single_layer_piano_load_keeps_the_other_layers_touch_through_a_rebuild() {
+        let params = Arc::new(Stage4Params::default());
+        params.program_hold.bind(&params);
+        let mut engine = Stage4Engine::new(48_000.0);
+        engine.piano_a.touch = VelocityTouch::Heavy;
+        let mut kept = LoadedPresets::default();
+        kept.load(
+            Box::new(SectionPreset::Piano(Box::default())),
+            Some(LayerId::PianoB),
+            &mut engine,
+            &params,
+            &Bin::inline(),
+        );
+        let mut fresh = Stage4Engine::new(48_000.0);
+        kept.restore(&mut fresh);
+        assert_eq!(fresh.piano_a.touch, VelocityTouch::Heavy);
+        assert_eq!(fresh.piano_b.touch, engine.piano_b.touch);
     }
 
     #[test]
