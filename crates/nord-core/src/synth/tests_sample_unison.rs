@@ -75,3 +75,17 @@ fn unison_keeps_the_level_of_the_dry_sample() {
     );
     assert!(wide > 0.25 * dry && wide < 4.0 * dry, "{dry} vs {wide}");
 }
+
+/// `--synth-unison-weights` carries oscillator-stage words; a SAMPLES layer keeps the default sum.
+#[test]
+fn firmware_unison_weights_leave_samples_alone() {
+    for unison in [1, 3] {
+        let mut on = layer(unison);
+        on.unison_fw_weights = true;
+        assert_eq!(
+            render_n(&mut on, 2_400),
+            render_n(&mut layer(unison), 2_400),
+            "unison {unison}"
+        );
+    }
+}

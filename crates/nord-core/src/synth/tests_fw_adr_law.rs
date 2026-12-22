@@ -46,26 +46,21 @@ fn soft_keys_attack_slower_and_full_velocity_matches_the_shared_record() {
 }
 
 #[test]
-fn decay_stops_at_half_in_both_chains_and_in_hold() {
+fn filter_decay_stops_at_half_and_the_amp_falls_to_its_sustain_level() {
     let mut s = layer(true);
     let p = s.strip_params();
-    assert_eq!(p.amp.decay.thr, 0.5);
+    assert_eq!(p.amp.decay.thr, 0.0);
     assert_eq!(p.filter.decay.thr, 0.5);
     let mut v = s.new_strip_voice(120);
     let mut last = (0.0, 0.0);
     for _ in 0..60_000 {
         last = v.advance(&p, true);
     }
-    assert!(
-        (last.0 - 0.5).abs() < 1e-3 && (last.1 - 0.5).abs() < 1e-3,
-        "{last:?}"
-    );
+    assert!(last.0 < 0.01 && (last.1 - 0.5).abs() < 1e-3, "{last:?}");
     s.decay_sec = 45.0;
-    assert_eq!(
-        s.strip_params().amp.decay.thr,
-        0.5,
-        "Hold keeps the oracle record too"
-    );
+    let hold = s.strip_params();
+    assert_eq!(hold.amp.decay.thr, 1.0, "amp Hold sustains at full");
+    assert_eq!(hold.filter.decay.thr, 0.5);
 }
 
 #[test]

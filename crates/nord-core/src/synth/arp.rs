@@ -161,10 +161,16 @@ impl SynthLayer {
             && matches!(self.arp_mode, ArpMode::Up | ArpMode::Down | ArpMode::UpDown)
     }
 
-    /// Stored RANGE value the firmware walk reads: the decoded raw while it still projects onto the
+    /// RANGE value the firmware walk reads: the morphed one, else the panel's.
+    fn firmware_range_raw(&self) -> f32 {
+        self.arp_range_morphed
+            .map_or_else(|| self.panel_range_raw(), f32::from)
+    }
+
+    /// RANGE value of the panel state: the decoded raw while it still projects onto the
     /// engine's range (octaves and thirds), else the raw of the nearest detent. Under
     /// `arp_range_law` the detents are the ARM's (`arp_pool::range_raw_of_thirds`).
-    fn firmware_range_raw(&self) -> f32 {
+    pub(crate) fn panel_range_raw(&self) -> f32 {
         let thirds = u32::from(self.arp_octave_range.clamp(1, 4) - 1) * 3
             + u32::from(self.perf.range_extra_thirds);
         let stored = (f32::from(self.arp_range_raw) / 127.0 * 9.0).round() as u32;
@@ -365,6 +371,20 @@ mod tests {
         // ARM capture: single key 60 plays 72 84 72 60 72 84 72 60 (cycle 60 72 84 72).
         let seq = picked_notes(&mut updown_layer(&[60], true), 8);
         assert_eq!(seq[..8], [60, 72, 84, 72, 60, 72, 84, 72]);
+    }
+
+    #[test]
+    fn a_morphed_range_widens_the_firmware_walk_only() {
+        let top = |walk: bool, zigzag: bool| {
+            let mut synth = updown_layer(&[60, 64, 67], walk);
+            synth.arp_mode = ArpMode::Up;
+            synth.arp_range_law = true;
+            synth.perf.zigzag = zigzag;
+            synth.arp_range_morphed = Some(40);
+            *picked_notes(&mut synth, 24).iter().max().unwrap()
+        };
+        assert_eq!(top(true, false), 84, "raw 40: two octaves and one note");
+        assert!(top(true, true) < 84, "ZIG ZAG keeps the engine walk");
     }
 
     #[test]

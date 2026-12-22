@@ -172,6 +172,11 @@ pub struct FirmwareFx {
     /// about 0.8 ms of latency per layer. Needs the FX rate match; only read with `eq`,
     /// `compressor` or `clean_drive`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub eq_comp_rate: bool,
+    /// Opt-in: the Morph depth of `kFx1RateClkDiv` reaches the firmware Mod 1 stages, with the
+    /// per type fraction law of `fx::mod1_rate_morph` (VERIFIED ARM run). Without it the stages
+    /// keep the stored rate word and only the engine models follow the wheel. Only read with
+    /// `mod1` or `pump`. Not in `FX_PORT_NAMES`, not in `ALL`.
+    pub mod1_rate_morph: bool,
 }
 
 impl Default for FirmwareFx {
@@ -230,6 +235,7 @@ impl FirmwareFx {
         to_rotary_no_drive: false,
         clean_drive: false,
         eq_comp_rate: false,
+        mod1_rate_morph: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -272,6 +278,7 @@ impl FirmwareFx {
         to_rotary_no_drive: false,
         clean_drive: false,
         eq_comp_rate: false,
+        mod1_rate_morph: false,
     };
 }
 

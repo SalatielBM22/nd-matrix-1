@@ -146,14 +146,15 @@ impl SynthLayer {
         };
         let uni_level = usize::from(self.unison.min(3));
         let uni_count = UNISON_VOICE_COUNT[uni_level];
-        // Per voice gains: constant power over the partner voices, measured weak-channel leakage.
+        // Per voice gains over the partner voices, measured weak-channel leakage. The firmware
+        // words are known for the oscillator stages only: SAMPLES keep the default sum.
+        let fw_weights = self.unison_fw_weights
+            && matches!(
+                self.osc_mode,
+                SynthOscMode::Analog | SynthOscMode::Wavetable
+            );
         let uni_voice_gain = if uni_count > 0 {
-            let norm = if self.unison_fw_weights {
-                1.0
-            } else {
-                1.0 / (uni_count as f32).sqrt()
-            };
-            self.unison_gain.clamp(0.0, 8.0) * norm
+            self.unison_gain.clamp(0.0, 8.0) * unison_voice_gain(uni_count, fw_weights)
         } else {
             0.0
         };

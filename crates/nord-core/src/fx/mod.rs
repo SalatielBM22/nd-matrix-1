@@ -114,6 +114,7 @@ mod master;
 mod master_iir;
 mod mod1_dynamic;
 mod mod1_rate;
+mod mod1_rate_morph;
 mod mod2_spin;
 mod modulation;
 mod reverb;
@@ -417,6 +418,9 @@ pub struct LayerFxChain {
     /// 7 bit `kFx1RateClkDiv` value (`0..=127`) of the program; read only with `firmware_fx.mod1`
     /// (the engine sets it from the preset). `None`: engine rate.
     pub mod1_rate_raw: Option<u8>,
+    /// Fraction of a step above `mod1_rate_raw` (`0..1`), non zero only under a Morph with
+    /// `FirmwareFx::mod1_rate_morph`.
+    pub mod1_rate_frac: f32,
     /// Raw `kFx1Type` (`0..=11`) of the program; the firmware Mod 1 runs for 0..=3 only (the
     /// engine's `Mod1Type` folds the Pump types 10, 11 into `Tremolo`). `None`: engine path.
     pub mod1_type_raw: Option<u8>,
@@ -607,6 +611,7 @@ impl LayerFxChain {
             firmware_fx: FirmwareFx::DEFAULT,
             delay_rate_raw: None,
             mod1_rate_raw: None,
+            mod1_rate_frac: 0.0,
             mod1_type_raw: None,
             mod2_rate_raw: None,
             mod2_type_raw: None,
@@ -687,9 +692,13 @@ impl LayerFxChain {
     ///
     /// Allocation-free; parameters with all-zero deltas are left untouched.
     pub fn apply_morph(&mut self, ctrl: &MorphControllers) {
-        let m = &self.morph;
+        let m = self.morph;
         if morph_active(&m.mod1_rate) {
-            self.mod1_rate_hz = mod1_rate_hz_of_norm(self.mod1_type, m.mod1_rate.evaluate(ctrl));
+            let v = m.mod1_rate.evaluate(ctrl);
+            self.mod1_rate_hz = mod1_rate_hz_of_norm(self.mod1_type, v);
+            if self.firmware_fx.mod1_rate_morph {
+                self.set_mod1_rate_steps(v * 127.0);
+            }
         }
         if morph_active(&m.mod1_amount) {
             self.mod1_amount = m.mod1_amount.evaluate(ctrl);

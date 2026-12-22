@@ -1604,11 +1604,12 @@ impl PianoLayer {
                 )
             };
             // Exactly 1.0 by default; see `piano/smp_unit.rs`.
-            let unit = smp_unit::voice_gain_factor(
-                smp_gain_unit,
-                v.stroke_idx.is_some(),
-                v.slew.is_active(),
-            );
+            let smp_voice = v.stroke_idx.is_some()
+                && self
+                    .sound
+                    .as_ref()
+                    .is_some_and(|s| s.firmware_level.is_some());
+            let unit = smp_unit::voice_gain_factor(smp_gain_unit, smp_voice, v.slew.is_active());
             let voice_gain = v.amp * v.env * v.gain * sample_scale * unit;
             let (slew_l, slew_r) = if v.slew.is_active() {
                 if v.releasing {

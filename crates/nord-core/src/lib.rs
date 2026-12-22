@@ -52,6 +52,8 @@ pub mod sweep;
 pub mod synth;
 pub mod synth_morph;
 #[cfg(test)]
+mod synth_morph_arp_tests;
+#[cfg(test)]
 mod synth_morph_osc_env_tests;
 #[cfg(test)]
 mod synth_osc_env_pitch_tests;
