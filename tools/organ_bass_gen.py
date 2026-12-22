@@ -111,8 +111,9 @@ def cmd_capture(a: argparse.Namespace) -> int:  # pragma: no cover - needs the A
         words: list[tuple[int, int]] = []
         for off in (ob.SUB_DRAWBARS, ob.SUB_PERCUSSION):
             emu.clear_messages()
+            args = ob.keydown_args(5, off == ob.SUB_PERCUSSION)
             ast.call_preserving(
-                emu, ob.ITEM_KEYDOWN, emu.read32(rec + off), key, 100, 0, max_insns=20_000_000
+                emu, ob.ITEM_KEYDOWN, emu.read32(rec + off), key, *args, max_insns=20_000_000
             )
             words += [
                 (int(m.to_dict()["dm"], 16), int(m.to_dict()["w2"], 16))
