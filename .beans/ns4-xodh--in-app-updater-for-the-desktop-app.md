@@ -25,4 +25,4 @@ Code signing, delta updates, silent installs, updating plugins from the AppImage
 ## Summary of Changes
 
 `crates/nord-gui/src/update/`, a notice and a Settings, System section in `nd-matrix-1`, spec `docs/specs/app-updater.md`.
-Open: decision file (takes the PR number); a real installer run on each OS; how the notice looks in the running app.
+Decision D1124. Open: a real installer run on each OS; how the notice looks in the running app.
