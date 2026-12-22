@@ -13,7 +13,7 @@ use super::{PianoLayer, PianoVoice};
 
 /// Amplitude cap of one voice (the engine's `0..=1` voice amplitude).
 const AMP_MAX: f32 = 1.0;
-const Q23_ONE: f32 = 8_388_608.0;
+pub(super) const Q23_ONE: f32 = 8_388_608.0;
 
 impl PianoLayer {
     /// The Dyn Comp setting the DSP acts on (0 under `firmware_dyn_comp`, D450).

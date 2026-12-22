@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D511](#d511-the-piano-key-up-record-and-level-follow-the-arm-under-the-existing-opt-ins) | 2026-12-22 | Piano key-up stroke and `F15` from the ARM law under `--piano-keyup-fw` / `--piano-slew-fw`; assumed velocity ramp replaced | accepted (renumber on merge) |
 | [D490](#d490-synth-cutoff-follows-the-firmware-knob-word-opt-in---synth-knob-words-the-stage-selection-is-verified) | 2026-12-22 | Stored knob to common word 1 to corner, opt-in; `kFltType` and `osc_wave` stage selection verified on 225 recalled layers | proposed (renumber on merge) |
 | [D487](#d487-modern-ui-layer-select-and-layer-onoff-are-separate-buttons) | 2026-12-21 | Modern UI: layer select and layer on/off are separate buttons | proposed |
 | [D463](#d463-the-plugin-editor-skips-the-egui-pass-while-nothing-changed) | 2026-12-22 | The plugin editor runs the egui pass only on input, a due repaint, a change its probe sees or a 250 ms heartbeat; passes go from about 64/s to 4/s when idle | proposed (renumber on merge) |
@@ -4551,3 +4552,13 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** A mouse has no long press convention, and each action should take one click whatever has the focus.
 - **Alternatives:** Keep the hardware-like single button (rejected: the reported problem); double click to toggle (rejected: not discoverable).
 - **Impact:** `modern_ui/bays/`, `modern_ui/zones.rs`, [control-inventory](specs/control-inventory.md) 9b.2. Faders are 22 px shorter. The classic panel is unchanged.
+
+### D511. The piano key-up record and level follow the ARM, under the existing opt-ins
+
+- **Status:** accepted (renumber on merge).
+- **Context:** the key-up level between velocities 100 and 127 was an ASSUMED ramp to 0.922, taken from one sound. ARM runs show a per-sound step function ([piano-release-level](research/piano-release-level.md)).
+- **Decision:** `NpnoLevel::key_up` implements the ARM record choice and level. `--piano-keyup-fw` and `--piano-slew-fw` use it for sounds with a level model, both for the sample and for the level, with no 8x cap.
+- **Why:** VERIFIED on 70 words of five sounds; the engine key-up path picked its stroke by another rule, so level and sample could disagree.
+- **Alternatives:** keep the ramp (rejected: wrong on several sounds); a third flag (rejected: both flags already mean "the firmware key-up record").
+- **Impact:** the default render is unchanged; renders with either flag change on `.npno` sounds.
+- **Decided by:** agent, within the task's opt-in rule.
