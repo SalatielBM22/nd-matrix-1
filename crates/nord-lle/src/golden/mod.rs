@@ -32,6 +32,7 @@ pub mod scenario;
 pub mod synth;
 pub mod synth_tap;
 pub mod tap;
+pub mod tempo;
 pub mod wav;
 pub mod world;
 

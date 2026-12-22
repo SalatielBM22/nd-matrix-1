@@ -273,6 +273,7 @@ pub use fw_params::{
     compressor_for_amount, compressor_for_amount_row, set_allpass, set_amp_drive,
     set_compressor_amount, set_delay, set_tone_stack, CMP_SLOPE,
 };
+pub use fw_pump_clock::arm_increment as pno_tempo_word;
 pub use fw_rate_match::RateMatch;
 pub use fw_reverb::{FwReverb, FwReverbF32};
 pub use fw_rvb_wrap::{mix2 as fw_rvb_mix2, FwRvbWrap};

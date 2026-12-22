@@ -421,6 +421,9 @@ pub struct FirmwareOptions {
     /// `--piano-unison-fw`: `PianoLayer::firmware_unison` (opt-in, needs the firmware piano
     /// level law; not part of `--firmware-all`).
     pub piano_unison: bool,
+    /// `--piano-type-gating`: `PianoLayer::type_gating` (opt-in, manual p.25-26; not part of
+    /// `--firmware-all`).
+    pub piano_type_gating: bool,
     /// `--firmware-piano-pedal-voices` / `--legacy-piano-pedal-voices`:
     /// `PianoLayer::firmware_pedal_voices` (notes struck with the damper pedal down take the
     /// firmware voice list, VERIFIED by the ARM run; on by default since D262, issue #679;
@@ -674,6 +677,7 @@ impl Default for FirmwareOptions {
             master_compressor: false,
             piano_key_up: false,
             piano_unison: false,
+            piano_type_gating: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
             control_laws: ControlLaws::default(),
@@ -824,6 +828,7 @@ impl FirmwareOptions {
             master_compressor: false,
             piano_key_up: false,
             piano_unison: false,
+            piano_type_gating: false,
             piano_pedal_voices: true,
             pedal_cc64: true,
             control_laws: ControlLaws::default(),
@@ -1018,6 +1023,7 @@ impl FirmwareOptions {
         o.master_compressor |= has("--firmware-master-compressor");
         o.piano_key_up |= has("--piano-keyup-fw");
         o.piano_unison |= has("--piano-unison-fw");
+        o.piano_type_gating |= has("--piano-type-gating");
         o.piano_pedal_voices |= has("--firmware-piano-pedal-voices");
         if has("--legacy-piano-pedal-voices") {
             o.piano_pedal_voices = false;
@@ -1335,6 +1341,8 @@ impl FirmwareOptions {
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_unison = self.piano_unison;
         engine.piano_b.firmware_unison = self.piano_unison;
+        engine.piano_a.type_gating = self.piano_type_gating;
+        engine.piano_b.type_gating = self.piano_type_gating;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_b.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
@@ -1470,6 +1478,8 @@ impl FirmwareOptions {
         engine.piano_b.firmware_key_up = self.piano_key_up;
         engine.piano_a.firmware_unison = self.piano_unison;
         engine.piano_b.firmware_unison = self.piano_unison;
+        engine.piano_a.type_gating = self.piano_type_gating;
+        engine.piano_b.type_gating = self.piano_type_gating;
         engine.piano_a.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_b.firmware_pedal_voices = self.piano_pedal_voices;
         engine.piano_a.firmware_soft_pedal = self.piano_soft_pedal;
@@ -1883,6 +1893,9 @@ impl FirmwareOptions {
         }
         if self.piano_unison {
             parts.push("piano-unison".into());
+        }
+        if self.piano_type_gating {
+            parts.push("piano-type-gating".into());
         }
         if !self.piano_pedal_voices {
             parts.push("legacy-piano-pedal-voices".into());
@@ -3605,6 +3618,17 @@ mod tests {
 
         d.apply_to(&mut e);
         assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod_fx_laws));
+    }
+
+    #[test]
+    fn piano_type_gating_is_opt_in_and_reaches_both_layers() {
+        assert!(!FirmwareOptions::firmware_all().piano_type_gating);
+        let on = FirmwareOptions::from_args(&args(&["--piano-type-gating"])).unwrap();
+        assert!(on.summary().contains("piano-type-gating"));
+        let mut engine = Stage4Engine::new(48_000.0);
+        assert!(!engine.piano_a.type_gating);
+        on.apply_to(&mut engine);
+        assert!(engine.piano_a.type_gating && engine.piano_b.type_gating);
     }
 
     #[test]

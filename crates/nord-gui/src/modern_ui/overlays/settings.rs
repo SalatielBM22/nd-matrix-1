@@ -217,6 +217,11 @@ pub fn render_settings_drawer(
                                                 );
                                             }
                                             SettingsTab::System => {
+                                                if let Some(updater) = &mut modern.updater {
+                                                    settings_card(ui, "APP UPDATES", None, |ui| {
+                                                        updater.show_settings(ui)
+                                                    });
+                                                }
                                                 settings_card(
                                                     ui,
                                                     "INTERFACE & DISPLAY",
