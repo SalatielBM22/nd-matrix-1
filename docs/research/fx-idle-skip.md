@@ -58,11 +58,15 @@ The firmware amp stage is skipped by a fixed point test instead of a closed form
 
 Only never-fed chains with the amp on gain. All nine `ns4 bench` hashes and the `render_hash` file equal `main`. Wall-clock timing on this host was too noisy to resolve the change (medians of the same base binary moved by more than the difference).
 
+## Silent rate matcher rings
+
+`RateMatch` returns `+0.0` without convolving while a ring holds only `+0.0`: every product with `+0.0` added to the `+0.0` start of the sum is `+0.0`. Instructions over 200 blocks from a cold start, against the amp stage skip: `idle` -17 %, `typical` -3.5 %, `organ-bass-fast` -3.5 %, `worst` -0.1 %.
+
 ## Implications
 
 The deadline misses of the heavy presets (all seven chains fed) are not solved by skipping. The gain is for layers that have not sounded since the engine or the reverb type was built: idle hosts and programs that use few layers.
 
 ## Follow-ups
 
-- The rate converters convolve all-zero histories; returning `+0.0` for them is exact.
+- The host rate converter of non-48 kHz chains (`canon_rate`) still convolves silent rings.
 - The Spring routine (`FwReverb`) is not skipped.
