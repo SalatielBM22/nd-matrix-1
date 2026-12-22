@@ -20,14 +20,18 @@ impl Stage4Engine {
     /// seven layers and the shared reverb) once, so rendering, a program load or an FX type change
     /// on the audio thread only re-initialises them in place (TD-18, D480,
     /// `LayerFxChain::reserve_firmware_stages`), and the opt-in firmware Leslie of both organ
-    /// layers (D483). Call it where the engine is built for the
-    /// audio thread. Rendering is unchanged.
+    /// layers (D483), and the organ tables and stages of the OS update file, if one is named
+    /// (D-PRNUM). Call it where the engine is built for the audio thread. Rendering is unchanged.
     pub fn reserve_audio_stages(&mut self) {
         for fx in self.fx_chains.iter_mut() {
             fx.reserve_firmware_stages();
         }
         self.global_reverb.reserve_firmware_stages();
         crate::render_opts::reserve_leslie(self);
+        self.organ_a.reserve_firmware_parts();
+        self.organ_b.reserve_firmware_parts();
+        // the WAVE stage tables are parsed once per process, here and not on the first switch
+        crate::synth::prepare_wave_bank();
     }
 
     /// Applies a decoded program FX block to a layer chain, exactly as a program load does

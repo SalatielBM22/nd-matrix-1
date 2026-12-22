@@ -147,7 +147,7 @@ impl B3WheelLaw {
 static CACHE: ImageCache<B3WheelLaw> = ImageCache::new();
 
 /// The law of the file `NS4_WAVE_TABLES` names; `Ok(None)` when it is unset.
-fn from_env() -> Result<Option<Arc<B3WheelLaw>>, String> {
+pub(super) fn from_env() -> Result<Option<Arc<B3WheelLaw>>, String> {
     CACHE.get(
         std::env::var(WAVE_TABLES_ENV).ok().as_deref(),
         B3WheelLaw::from_file,
@@ -165,7 +165,7 @@ impl OrganLayer {
     /// mode and the click curve follow [`super::OrganGlobals`]. Without an OS update file the
     /// layer keeps its default weights (D22). Setup-time call (reads the file).
     pub fn set_b3_wheel_law(&mut self, on: bool) {
-        let law = if on { from_env().ok().flatten() } else { None };
+        let law = if on { self.parts.law() } else { None };
         self.set_b3_wheel_law_tables(law);
     }
 
