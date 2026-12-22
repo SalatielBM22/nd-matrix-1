@@ -403,6 +403,9 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
+    /// `--firmware-program-transpose`: `Stage4Engine::firmware_program_transpose` (opt-in, OQ64;
+    /// not part of `--firmware-all`).
+    pub program_transpose: bool,
     /// `--firmware-master-stage`: `MasterBus::firmware_output` (opt-in, D1081; not part of
     /// `--firmware-all`).
     pub master_stage: bool,
@@ -655,6 +658,7 @@ impl Default for FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
+            program_transpose: false,
             master_stage: false,
             master_compressor: false,
             piano_key_up: false,
@@ -798,6 +802,7 @@ impl FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
+            program_transpose: false,
             master_stage: false,
             master_compressor: false,
             piano_key_up: false,
@@ -973,6 +978,7 @@ impl FirmwareOptions {
             o.synth_velocity_fw = false;
         }
         o.piano_slew |= has("--piano-slew-fw");
+        o.program_transpose |= has("--firmware-program-transpose");
         o.piano_dyn_comp |= has("--firmware-piano-dyn-comp");
         o.master_stage |= has("--firmware-master-stage");
         o.master_compressor |= has("--firmware-master-compressor");
@@ -1278,6 +1284,7 @@ impl FirmwareOptions {
         apply_piano_level(engine, self.piano_firmware_level);
         engine.piano_a.firmware_bus_scale = self.piano_bus_scale;
         engine.piano_b.firmware_bus_scale = self.piano_bus_scale;
+        engine.firmware_program_transpose = self.program_transpose;
         engine.piano_a.firmware_touch = self.piano_touch;
         engine.piano_b.firmware_touch = self.piano_touch;
         engine.piano_a.firmware_slew = self.piano_slew;
