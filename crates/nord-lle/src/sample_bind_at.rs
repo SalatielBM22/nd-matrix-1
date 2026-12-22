@@ -5,6 +5,7 @@
 use crate::arm::{Arm0, ArmHost, ArmTierStats};
 use crate::irq_delay::{DelayLine, AGE_PER_TICK};
 use crate::sample_bind::bind_samples;
+use crate::sample_sty::send_sty;
 use crate::sound_bind::PianoLayer;
 use crate::tiers::ArmTier;
 use nord_arm::machine::system::Message;
@@ -25,6 +26,8 @@ pub struct BindAtArm {
     /// Key of the last note on (for the pitch entry), and whether to write the entry at GO.
     key: Option<u8>,
     pitch_entry: bool,
+    /// Send the `sty` tables of the bound sample (`sample_sty`).
+    sty: bool,
 }
 
 impl crate::fx_install_at::HasMachine for BindAtArm {
@@ -58,7 +61,14 @@ impl BindAtArm {
             delay: None,
             key: None,
             pitch_entry: false,
+            sty: false,
         }
+    }
+
+    /// After the bind, applies the sample's `sty` struct and sends its DSP tables (`sample_sty`).
+    pub fn with_sty(mut self) -> Self {
+        self.sty = true;
+        self
     }
 
     /// Writes the SY pitch entry `e` of slot 0 just before the GO of voice 0, from the last note on
@@ -104,7 +114,15 @@ impl ArmHost for BindAtArm {
     fn tick(&mut self) -> Result<(), String> {
         if !self.done && self.ticks >= self.at {
             self.done = true;
-            if let Err(e) = bind_samples(&mut self.inner.machine, &self.sample) {
+            let sty = self.sty;
+            let machine = &mut self.inner.machine;
+            let bound = bind_samples(machine, &self.sample).and_then(|report| {
+                if sty {
+                    send_sty(machine, &report.layers)?;
+                }
+                Ok(())
+            });
+            if let Err(e) = bound {
                 self.error = Some(format!("sample bind at tick {}: {e}", self.ticks));
             }
             // an explicit step chosen before the bind (`lle_engine_run --irq-tick-step N`) stays
