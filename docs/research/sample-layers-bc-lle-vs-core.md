@@ -131,3 +131,15 @@ So the word is `2 x` the rank of the layer among the enabled ones, not `2 x` the
 
 The documented design is that fader B controls layer B, so the measured behaviour (lone B follows fader A) is very likely a harness gap rather than firmware behaviour (ASSUMED: inference, not measured on a keyboard). Next step if pursued: trace the writer of the `+0x24` slot field on the ARM.
 
+### 5.3 ARM trace of the slot number
+
+Unicorn run of the v1.66 ARM image (the `tools/arm_dsp_capture.py` rig with code and memory-write hooks in a local script), note 60:
+
+| Step | Address | Observation | Tag |
+|---|---|---|---|
+| Part objects get a fixed index at `+4` | `0xC01ED5EC` (constructor) | written once at boot, never after | EMPIRICAL |
+| The index is copied to a table entry at `0xC0563664` | `0xC01E3AB8` | B only: 0; A and B: 1 for the second part | EMPIRICAL |
+| The entry is copied to the layer object `+0x24` | `0xC01E22E8`, `0xC01E09D8` | then sent as `2 x` value to `DM(0x92433)` | EMPIRICAL |
+
+A lone B or C sample layer uses the first part object. No skipped or uninitialised step was seen on this path, so the rank numbering is the ARM code's own behaviour. This revises s5.2: if the harness differs from the keyboard, the difference is downstream (something that maps part to layer for the FX chip and is absent from the captured messages, for example a path outside the DSP ports), not in the slot number. **ASSUMED** that such a mapping exists, because the manual gives each layer its own fader. No engine or LLE change is made without it.
+
