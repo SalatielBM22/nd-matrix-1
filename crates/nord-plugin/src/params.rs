@@ -691,7 +691,9 @@ impl Stage4Params {
                 .sync_to_engine(engine, &self.program_overrides);
         }
         if run(G::PianoLayers) {
-            self.piano_layers.sync_to_engine(engine);
+            self.piano_layers.sync_to_engine(engine, |id| {
+                self.program_hold.override_applies(id, G::PianoLayers)
+            });
         }
         if run(G::SynthLayers) {
             self.synth_layers.sync_to_engine(engine);
@@ -769,7 +771,9 @@ impl Stage4Params {
 
         // Per-layer extras override the global Organ/Piano blocks above.
         if run(G::OrganExtra) {
-            self.organ_extra.sync_to_engine(engine);
+            self.organ_extra.sync_to_engine(engine, |id| {
+                self.program_hold.override_applies(id, G::OrganExtra)
+            });
         }
         if run(G::OrganLive) {
             self.organ_live.sync_to_engine(engine);

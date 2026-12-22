@@ -59,10 +59,11 @@ impl ParamIndex {
         self
     }
 
-    /// Arms the hold group of `id` ([`ProgramHold::arm`](crate::program_hold::ProgramHold)).
+    /// Arms the hold group of `id` after an editor write
+    /// ([`ProgramHold::arm_written`](crate::program_hold::ProgramHold)).
     pub fn arm(&self, id: &str) {
         if let (Some(params), Some(group)) = (&self.hold, group_of(id)) {
-            params.program_hold.arm(group.bit());
+            params.program_hold.arm_written(id, group);
         }
     }
 

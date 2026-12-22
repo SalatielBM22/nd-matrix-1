@@ -113,8 +113,8 @@ pub fn model_from_index(i: i32) -> Option<OrganModel> {
 }
 
 impl OrganExtraLayerParams {
-    fn apply(&self, t: &mut OrganLayer) {
-        if let Some(m) = model_from_index(self.model.value()) {
+    fn apply(&self, t: &mut OrganLayer, model_applies: bool) {
+        if let Some(m) = model_from_index(self.model.value()).filter(|_| model_applies) {
             t.model = m;
         }
         t.key_click_enabled = self.key_click.value();
@@ -129,9 +129,10 @@ impl OrganExtraLayerParams {
 
 impl OrganExtraBank {
     /// Copy every value into the engine (no allocation; audio-thread safe).
-    pub fn sync_to_engine(&self, engine: &mut Stage4Engine) {
-        self.layers[0].apply(&mut engine.organ_a);
-        self.layers[1].apply(&mut engine.organ_b);
+    /// `applies` says whether an override id is the host's right now (D1171).
+    pub fn sync_to_engine(&self, engine: &mut Stage4Engine, applies: impl Fn(&str) -> bool) {
+        self.layers[0].apply(&mut engine.organ_a, applies("organy_model_1"));
+        self.layers[1].apply(&mut engine.organ_b, applies("organy_model_2"));
     }
 }
 
@@ -148,7 +149,7 @@ mod tests {
 
     fn render(bank: &OrganExtraBank, setup: impl Fn(&mut OrganLayer)) -> Vec<[f32; 2]> {
         let mut engine = Stage4Engine::new(44100.0);
-        bank.sync_to_engine(&mut engine);
+        bank.sync_to_engine(&mut engine, |_| true);
         setup(&mut engine.organ_a);
         engine.organ_a.note_on(60);
         (0..8192).map(|_| engine.organ_a.render_frame()).collect()
@@ -171,7 +172,7 @@ mod tests {
     fn defaults_leave_the_engine_unchanged() {
         let reference = Stage4Engine::new(44100.0).organ_a;
         let mut engine = Stage4Engine::new(44100.0);
-        OrganExtraBank::default().sync_to_engine(&mut engine);
+        OrganExtraBank::default().sync_to_engine(&mut engine, |_| true);
         let o = &engine.organ_b;
         assert_eq!(o.model, reference.model);
         assert_eq!(o.key_click_enabled, reference.key_click_enabled);
@@ -198,7 +199,7 @@ mod tests {
         bank.layers[1].detuned = BoolParam::new("d", true);
         bank.layers[1].key_click = BoolParam::new("k", false);
         let mut engine = Stage4Engine::new(44100.0);
-        bank.sync_to_engine(&mut engine);
+        bank.sync_to_engine(&mut engine, |_| true);
         assert_eq!(engine.organ_b.model, OrganModel::Farfisa);
         assert_eq!(engine.organ_a.model, OrganModel::B3);
         assert!(engine.organ_b.detuned_copies && !engine.organ_a.detuned_copies);
@@ -236,11 +237,11 @@ mod tests {
         let mut bank = OrganExtraBank::default();
         bank.layers[1].stop_angle = IntParam::new("s", 4, IntRange::Linear { min: 0, max: 99 });
         let mut engine = Stage4Engine::new(44100.0);
-        bank.sync_to_engine(&mut engine);
+        bank.sync_to_engine(&mut engine, |_| true);
         assert_eq!(engine.organ_b.rotary_stop_angle, 4);
         assert_eq!(engine.organ_a.rotary_stop_angle, 0);
         bank.layers[1].stop_angle = IntParam::new("s", 99, IntRange::Linear { min: 0, max: 99 });
-        bank.sync_to_engine(&mut engine);
+        bank.sync_to_engine(&mut engine, |_| true);
         assert_eq!(engine.organ_b.rotary_stop_angle, STOP_ANGLE_COUNT);
     }
 

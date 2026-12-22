@@ -5,6 +5,7 @@
 //! defaults, so one knob turned the organ up and the pianos down. The group still arms as a whole
 //! (the project state and the panel keep working), but the sync reads which parameters moved.
 
+use super::overrides::ALL_OVERRIDES;
 use super::{Entry, Group, ProgramHold};
 use std::sync::atomic::Ordering::Relaxed;
 
@@ -15,7 +16,7 @@ impl ProgramHold {
         if self.held.load(Relaxed) & Group::Levels.bit() == 0 {
             return None;
         }
-        Some(self.moved_levels.load(Relaxed))
+        Some(self.moved.load(Relaxed) & !ALL_OVERRIDES)
     }
 
     /// [`Self::hold`] for a load that writes only the layer levels in `written` (engine layer
@@ -27,7 +28,7 @@ impl ProgramHold {
         self.hold(mask);
         let keep = before & !(written << super::level_layer_bit(0).trailing_zeros());
         if self.table.get().is_some() && keep != 0 {
-            self.moved_levels.store(keep, Relaxed);
+            self.moved.fetch_or(keep, Relaxed);
             self.armed.fetch_or(Group::Levels.bit(), Relaxed);
         }
     }
@@ -46,20 +47,23 @@ impl ProgramHold {
         self.master_seen.store(plain.to_bits(), Relaxed);
     }
 
-    /// The panel shows the program's value of `id`: its group is held and, for a level, that very
-    /// parameter has not moved.
+    /// The panel shows the program's value of `id`: its group is held and, for a level or a layer
+    /// override, that very parameter has not moved.
     pub fn owned_by_program_param(&self, id: &str, group: Group) -> bool {
+        if super::override_bit(id) != 0 {
+            return !self.override_applies(id, group);
+        }
         let bit = super::level_bit(id);
         if bit == 0 || group != Group::Levels {
             return self.owned_by_program(group);
         }
-        self.held.load(Relaxed) & group.bit() != 0 && self.moved_levels.load(Relaxed) & bit == 0
+        self.held.load(Relaxed) & group.bit() != 0 && self.moved.load(Relaxed) & bit == 0
     }
 
     /// A load of the group: nothing moved yet, the master baseline is its current value.
     pub(super) fn reset_levels(&self, table: &[Entry]) {
-        self.moved_levels.store(0, Relaxed);
-        let master = table.iter().find(|e| e.level == super::LEVEL_MASTER);
+        self.moved.fetch_and(ALL_OVERRIDES, Relaxed);
+        let master = table.iter().find(|e| e.moved_bit == super::LEVEL_MASTER);
         let plain = master.map_or(0.0, |e| {
             // SAFETY: see `Entry`.
             unsafe { e.ptr.preview_plain(self.read(e)) }
@@ -67,22 +71,25 @@ impl ProgramHold {
         self.master_seen.store(plain.to_bits(), Relaxed);
     }
 
-    /// A restored project armed the group (D264) without telling which level it edited: count
-    /// every level whose host value differs from its default as moved, so the restored edits win
-    /// and the untouched levels keep the program's values.
-    pub(super) fn arm_restored_levels(&self) {
+    /// A restored project armed the groups in `mask` (D264) without telling which level or layer
+    /// override it edited: count every one whose host value differs from its default as moved, so
+    /// the restored edits win and the untouched ones keep the program's values.
+    pub(super) fn arm_restored(&self, mask: u32) {
         let Some(table) = self.table.get() else {
             return;
         };
-        let mut moved = self.moved_levels.load(Relaxed);
-        for e in table.iter().filter(|e| e.level != 0) {
+        let mut moved = 0;
+        for e in table
+            .iter()
+            .filter(|e| e.moved_bit != 0 && mask & e.group.bit() != 0)
+        {
             // SAFETY: see `Entry`.
             let default = unsafe { e.ptr.default_normalized_value() };
             if self.read(e).to_bits() != default.to_bits() {
-                moved |= e.level;
+                moved |= e.moved_bit;
             }
         }
-        self.moved_levels.store(moved, Relaxed);
+        self.moved.fetch_or(moved, Relaxed);
     }
 }
 
@@ -118,7 +125,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_load_and_a_release_clear_the_moved_levels() {
+    fn a_new_load_and_a_release_clear_the_moved() {
         let p = bound();
         let h = &p.program_hold;
         h.hold(Group::PROGRAM);
@@ -157,7 +164,7 @@ mod tests {
             .get()
             .unwrap()
             .iter()
-            .find(|e| e.level == level_layer_bit(2))
+            .find(|e| e.moved_bit == level_layer_bit(2))
             .map(|e| unsafe { e.ptr.default_normalized_value() });
         h.set_test_value("organ_b_level", 0.123);
         h.set_test_value("piano_a_level", default.unwrap());
