@@ -232,10 +232,26 @@ impl ProgramOverrides {
     /// A program was just applied to the engine: the program wins again and the current host
     /// values become the baseline a later host change is measured against.
     pub fn rebaseline(&self, params: &Stage4Params) {
-        self.armed.store(0, Relaxed);
-        self.touch_last
-            .store(params.piano_touch.value() as u32, Relaxed);
+        self.rebaseline_written(params, true, u32::MAX);
+    }
+
+    /// [`Self::rebaseline`] for a load that replaces only Touch (`touch`) and the Mod 1 / Mod 2 of
+    /// the effect layers in the `layers` mask: every other override stays.
+    pub fn rebaseline_written(&self, params: &Stage4Params, touch: bool, layers: u32) {
+        let written = |layer: usize| layers & (1 << layer) != 0;
+        let mut cleared = if touch { TOUCH_BIT } else { 0 };
+        for layer in (0..FX_LAYERS).filter(|&l| written(l)) {
+            cleared |= mod1_bit(layer) | mod2_bit(layer);
+        }
+        self.armed.fetch_and(!cleared, Relaxed);
+        if touch {
+            self.touch_last
+                .store(params.piano_touch.value() as u32, Relaxed);
+        }
         for (layer, slots) in self.mod1_last.iter().enumerate() {
+            if !written(layer) {
+                continue;
+            }
             for (last, v) in slots.iter().zip(mod1_values(params, layer)) {
                 last.store(v, Relaxed);
             }
@@ -249,6 +265,9 @@ impl ProgramOverrides {
             );
         }
         for (layer, slots) in self.mod2_last.iter().enumerate() {
+            if !written(layer) {
+                continue;
+            }
             for (last, v) in slots.iter().zip(mod2_values(params, layer)) {
                 last.store(v, Relaxed);
             }
@@ -261,6 +280,16 @@ mod tests {
     use super::*;
     use crate::fx_selectors::{Mod1Sel, Mod2Sel};
     use nih_plug::prelude::{BoolParam, EnumParam, IntParam, IntRange};
+
+    #[test]
+    fn a_partial_rebaseline_keeps_the_other_overrides() {
+        let p = Stage4Params::default();
+        let o = ProgramOverrides::default();
+        o.arm(TOUCH_BIT | mod2_bit(0) | mod2_bit(2));
+        o.rebaseline_written(&p, false, 0b11);
+        assert!(o.touch_overrides() && o.mod2_overrides(2));
+        assert!(!o.mod2_overrides(0));
+    }
 
     #[test]
     fn default_params_arm_nothing() {

@@ -2,6 +2,17 @@
 
 use super::Stage4PanelState;
 
+/// The sound names as they were before a preset load.
+#[derive(Debug, Clone)]
+pub struct PresetUndo {
+    piano: [Option<String>; 2],
+    sample: [Option<String>; 3],
+    /// `edit_count` right after the load was sent.
+    edits: Option<u32>,
+    /// `recall_seq` then: a Recall takes the Undo slot without counting as an edit.
+    recall: u64,
+}
+
 impl Stage4PanelState {
     /// Forgets the sample name of Synth layer `layer` (Layer Init drops its sample), keeping it
     /// for an Undo. `edits` is the handle's `edit_count` right after the Init.
@@ -17,6 +28,43 @@ impl Stage4PanelState {
             Some((layer, name, at)) if at == edits => *self.sample_name_slot(layer) = Some(name),
             _ => {}
         }
+    }
+
+    /// Call before a preset load changes the panel.
+    pub(crate) fn keep_preset_undo(&mut self) {
+        let [b, c] = self.loaded_sample_bc_names.clone();
+        self.preset_undo = Some(PresetUndo {
+            piano: [
+                self.loaded_piano_name.clone(),
+                self.loaded_piano_b_name.clone(),
+            ],
+            sample: [self.loaded_sample_name.clone(), b, c],
+            edits: None,
+            recall: self.program_ui.recall_seq,
+        });
+    }
+
+    /// Call right after the load was sent, with the handle's `edit_count`.
+    pub fn seal_preset_undo(&mut self, edits: u32) {
+        if let Some(undo) = &mut self.preset_undo {
+            undo.edits = Some(edits);
+        }
+    }
+
+    /// Brings the names back when the preset load is still the last edit; `true` if it was.
+    pub fn undo_preset_names(&mut self, edits: u32) -> bool {
+        let Some(undo) = self.preset_undo.take() else {
+            return false;
+        };
+        if undo.edits != Some(edits) || undo.recall != self.program_ui.recall_seq {
+            return false;
+        }
+        self.preset_undone_at = crate::panel::ui_state::next_order();
+        [self.loaded_piano_name, self.loaded_piano_b_name] = undo.piano;
+        let [a, b, c] = undo.sample;
+        self.loaded_sample_name = a;
+        self.loaded_sample_bc_names = [b, c];
+        true
     }
 
     fn sample_name_slot(&mut self, layer: usize) -> &mut Option<String> {
