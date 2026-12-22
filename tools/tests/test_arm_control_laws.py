@@ -1,5 +1,7 @@
 import math
+import re
 import struct
+from pathlib import Path
 from types import SimpleNamespace
 
 import arm_control_laws as cl
@@ -32,6 +34,19 @@ def test_volume_taper_is_geometric_between_the_knots():
     for bad in (math.nan, math.inf):
         assert cl.volume_error_db({64: word(bad)}) == math.inf
         assert cl.volume_error_db({0: word(bad)}) == math.inf
+
+
+def test_volume_knots_are_the_ones_the_engine_uses():
+    rust = Path(__file__).parents[2] / "crates/nord-core/src/engine/control_laws.rs"
+    src = rust.read_text(encoding="utf-8")
+
+    def array(name: str) -> list[float]:
+        body = re.search(name + r": \[\w+; 9\] = \[(.*?)\];", src, re.S).group(1)
+        return [float(x.replace("_", "")) for x in body.split(",") if x.strip()]
+
+    at, gain = zip(*cl.TAPER_KNOTS)
+    assert array("TAPER_KNOT_AT") == list(at)
+    assert array("TAPER_KNOT_GAIN") == list(gain)
 
 
 def test_bend_cents_floor_toward_minus_infinity():

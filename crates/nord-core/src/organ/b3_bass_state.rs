@@ -12,8 +12,8 @@
 //! * the processor output is scaled by `1 - 0.84 G` and is otherwise linear in the ring, with a
 //!   measured gain per line that depends on frequency only (`bass-proc-gain.csv`).
 //!
-//! The ring itself (`wheel * generator weight`) is in `b3_bass_gen.rs` (research s12); the stage
-//! that combines both and runs on the wheel bus is `b3_bass_stage.rs`.
+//! Test only since D466: the stage reads the per footage tables (`b3_fw_keys.rs`); this full
+//! `888888888` capture is their cross-check and carries the line gain model of research s11.
 
 const STATE_CSV: &str = include_str!("../../../../docs/research/data/bass-state.csv");
 const GAIN_CSV: &str = include_str!("../../../../docs/research/data/bass-proc-gain.csv");
@@ -173,9 +173,7 @@ impl BassState {
     /// 0.75..0.875 and so on, and a step that crosses a breakpoint is split (key 43 of the
     /// ascending run, 0.0203 instead of 0.0256). Replays of 6 sequences: max error 5e-7.
     pub(super) fn g(&self) -> f32 {
-        let n = (2.0 * self.s).floor().max(0.0);
-        let p = 2.0_f32.powf(-n);
-        1.0 - p + (self.s - 0.5 * n) * p
+        super::b3_fw_keys::phi(self.s)
     }
 
     /// Output scale `1 - 0.84 G`.
@@ -258,6 +256,28 @@ mod tests {
         assert!((chord(&[67, 64, 60]).g() - 0.078_143).abs() < 1e-6);
         let all: Vec<u8> = (24..=108).collect();
         assert!((chord(&all).g() - 0.953_44).abs() < 1e-4);
+    }
+
+    /// The stage's per footage table at `888888888` against this full registration capture.
+    #[test]
+    fn the_footage_table_sums_to_the_full_registration_capture() {
+        let keys: Vec<u8> = (24..=108).step_by(5).collect();
+        let a = chord(&keys);
+        let mut b = super::super::b3_fw_keys::B3Keys::new_bass();
+        for &k in &keys {
+            b.key_down(k);
+        }
+        let (w1, w2) = b.windows();
+        for (x, y) in a
+            .windows()
+            .0
+            .iter()
+            .zip(w1)
+            .chain(a.windows().1.iter().zip(w2))
+        {
+            assert!((x - y).abs() < 1e-7, "{x} {y}");
+        }
+        assert!((a.g() - b.g()).abs() < 2e-6, "{} {}", a.g(), b.g());
     }
 
     #[test]

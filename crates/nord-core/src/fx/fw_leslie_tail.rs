@@ -98,6 +98,16 @@ pub struct LeslieTail {
 }
 
 impl LeslieTail {
+    /// Forgets the input history, as a new tail (no allocation).
+    pub(super) fn clear(&mut self) {
+        for cabinet in &mut self.hist {
+            for lane in cabinet {
+                lane.fill(0.0);
+            }
+        }
+        self.n = 0;
+    }
+
     pub fn new(taps: std::sync::Arc<TailTaps>) -> Self {
         let h = || vec![0.0f32; 2 * HIST].into_boxed_slice();
         Self {

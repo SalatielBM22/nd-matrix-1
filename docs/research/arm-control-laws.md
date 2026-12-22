@@ -8,7 +8,7 @@
 
 | Law | Code | Can the ARM settle it? | Result |
 |---|---|---|---|
-| Organ Swell, `CC4` | `engine/pedals.rs` `organ_swell_gain` | Yes | s2, opt-in `--firmware-swell-law` |
+| Organ Swell, `CC4` | `engine/pedals.rs` `organ_swell_gain` | Yes, except which word the B3 reads at runtime | s2, opt-in `--firmware-swell-law` |
 | B3 swell floor 0.1 | `engine/pedals.rs:17` `B3_SWELL_FLOOR` | Partly: the floor is in the DSP, not the ARM | s4, same switch |
 | MIDI Volume, `CC7` | `engine/midi_dispatch.rs:141` | Yes | s3, opt-in `--firmware-volume-law` |
 | Pitch bend law and direction | `engine/pedals.rs:405` `apply_bend`, `engine/pstick.rs:24` | Yes for piano, range 2 | s5, opt-in `--firmware-bend-law` |
@@ -23,6 +23,8 @@
 
 The ARM writes `520 v^2 / 2^23` (`0x7FFFFF / 2^23` at 127) to the organ swell words. **128 of 128 values are bit exact** at `DM 0xB450D` (`tools/arm_control_laws.py swell`). `VERIFIED`.
 
+The firmware keeps four swell words in an address table (`bank0_CODE.bin` offset `0xBB068`: `0xB458D`, `0xB454D`, `0xB450D`, `0xB44CD`). In the harness `CC4` writes `0xB450D` and `0xB458D` (and the Vox-side words), and **never `0xB44CD`**, the one the B3 processor reads (s4), also after dispatching `Edt_Org_kModel` = 0..5. `0xB44CD` is written at boot with the same law ([organ-output-law](organ-output-law.md)). That a pedal move reaches the B3 word on the instrument is `ASSUMED`; the likely reason it is not seen is that the harness program has no active B3 engine on that slot (not shown).
+
 ## 3. MIDI Volume (`CC7`)
 
 The ARM writes one gain word per value to FX core 1 (`DM 0xC2893/4`, `0xC28A2/3`). It is geometric (linear in dB) between `v` = 1, 16, 32, 48, 64, 80, 96, 112, 127, and 0 at 0. The 9 knot gains are in `engine/control_laws.rs`. **Max error over the 128 values: 1.6e-6 dB** (`tools/arm_control_laws.py volume`). `VERIFIED` for MIDI `CC7`. The engine applies it to `pedals.volume`, so a Swell pedal in Volume function follows it too: `ASSUMED` for the jack. The position in the chain (before the master bus) is the engine's own.
@@ -35,7 +37,7 @@ The B3 processor `0x121E2B` reads the swell word at `DM 0xB44CD`. Its output is 
 |---|---|---|---|---|---|---|
 | RMS / RMS at 127 | 0.0910 | 0.1281 | 0.2922 | 0.5907 | 0.6370 | 1 |
 
-The model is `sqrt(f^2 + (a w)^2 + 2 c f a w)` with `f = 0.091031` (-20.8 dB), `c = 0.3973` and `a` set so that `w = 1` gives 1. **Max error 0.001 dB over the 128 values.** A scalar floor `f + (1 - f) w` would err 1.3 dB. The test needs `NS4_WAVE_TABLES` and skips without it.
+The model is `sqrt(f^2 + (a w)^2 + 2 c f a w)` with `f = 0.091031` (-20.8 dB), `c = 0.3973` and `a` set so that `w = 1` gives 1. **Max error below 0.001 dB over the 128 values** (test: the law against the two end renders superposed; the superposition is checked against real renders at `v` = 8, 32, 64, 96, 112). A scalar floor `f + (1 - f) w` would err 1.3 dB. The test needs `NS4_WAVE_TABLES` and skips without it.
 
 ## 5. Pitch bend
 
@@ -63,7 +65,7 @@ Gain in dB relative to full travel:
 | Flip | Largest change | Recommendation |
 |---|---|---|
 | `--firmware-volume-law` | 19.9 dB (`v` = 7) | Flip: exact for MIDI. Check the Volume function of the pedal jack is acceptable |
-| `--firmware-swell-law` | 25.2 dB at `v` = 7, 42 dB at `v` = 1 (Vox, Farfisa, Pipe: `20 log10(127 / v)`); B3 8.1 dB at `v` = 32 (lower values not measured) | Flip: the ARM word is bit exact; the B3 bleed level rests on one key and registration |
+| `--firmware-swell-law` | Vox, Farfisa, Pipe: 42 dB at `v` = 1 (both near silent), 25.2 dB at `v` = 7, 12 dB at `v` = 32. B3: 8.1 dB (`v` = 31) | Flip for Vox, Farfisa, Pipe. Hold B3 until `CC4` is shown to reach `0xB44CD` (s2) and the bleed is measured on more keys |
 | `--firmware-bend-law` | under 1 cent | Little audible effect; flip with the others or leave |
 
 No flip changes a render with the pedals at rest.
@@ -74,6 +76,7 @@ The engine's linear pedal laws are about half as steep in dB as the firmware's.
 
 ## Follow-ups
 
+- Show a `CC4` write to `0xB44CD` with a B3 program loaded (before a B3 default flip).
 - Measure the B3 bleed for more keys and registrations.
 - Find the reader of the `CC11` words (Wah PED).
 - Run the bend on a Synth layer and on other ranges.
