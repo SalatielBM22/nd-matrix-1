@@ -17,9 +17,8 @@ pub(super) const SLOT_OFFSETS: [i32; 20] = [
 /// Slots with a non-zero level in the default program: 16', 8', 4', 2' (offsets 0, 12, 24, 36).
 ///
 /// VERIFIED: the level slots read after boot (`keydown-zones.md` section 5, "Level slots in the
-/// default program"); the other 16 slots hold 0. ASSUMED: they follow no edit id in the Rust
-/// engine (the drawbars do not act on the Vox source, the ARM mapping of the Vox footage edits to
-/// level slots was not captured).
+/// default program"); the other 16 slots hold 0. The drawbar to slot mapping is
+/// [`DRAWBAR_SLOTS`].
 #[cfg(test)]
 pub(super) const DEFAULT_SLOTS: [usize; 4] = [0, 2, 5, 10];
 

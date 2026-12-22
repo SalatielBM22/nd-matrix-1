@@ -34,6 +34,19 @@ No new code change follows. No default moves.
 | Leslie on the firmware path | opt-in (`--leslie firmware`); other work is in progress on it |
 | To Rotary (amp type 7) drive and EQ | no firmware or LLE word says what the firmware does ([amp-types-789](amp-types-789.md) s9) |
 
+## 4. B3 level spread by program feature
+
+D315 ([organ-level-per-engine](organ-level-per-engine.md), follow-up 2) asked which feature carries the B3 spread. Method: the 16 committed `chain_nofx_swell_minus_dac` values in [organ-level-census.json](data/organ-level-census.json), joined with `ns4 inspect --json` of the same factory programs (v1.66 bank). No new LLE run.
+
+| Feature | Without: n, median, sd (dB) | With: n, median, sd (dB) |
+|---|---|---|
+| Rotary enabled | 1, -12.2, n/a | 15, -3.8, 5.8 |
+| Percussion on | 10, -5.1, 6.4 | 6, -3.6, 5.2 |
+| Vibrato on | 6, +0.9, 5.7 | 10, -5.6, 5.8 |
+| Split | 6, -4.1, 5.4 | 10, -4.6, 6.4 |
+
+`EMPIRICAL`: no feature removes the spread (the sd stays 5 to 6 dB on both sides). Vibrato has a large median difference (rotary differs more, with n = 1 on one side) at n = 16, so it is a lead to test on the same program with vibrato on and off, not a result. No code change.
+
 ## Implications
 
 - Do not re-port the Twin amp or re-flip the Vox default from the older roadmap wording.
@@ -42,4 +55,5 @@ No new code change follows. No default moves.
 ## Follow-ups
 
 1. A single-note B3 and Vox J3 hardware recording to anchor `K` and the presence bands.
-2. Make the 6 option tests independent of `NS4_WAVE_TABLES` in the environment.
+2. LLE lane against native on one B3 program with vibrato on and off (section 4).
+3. Make the 6 option tests independent of `NS4_WAVE_TABLES` in the environment.

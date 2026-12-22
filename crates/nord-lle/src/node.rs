@@ -227,6 +227,20 @@ impl BusNode for TierNode {
         }
     }
 
+    fn set_service_feed(&mut self, on: bool) -> bool {
+        match &mut self.body {
+            Body::Pass(n) => n.set_service_feed(on),
+            Body::Other(n) => n.set_service_feed(on),
+        }
+    }
+
+    fn checksum_skipped(&self) -> u64 {
+        match &self.body {
+            Body::Pass(n) => n.checksum_skipped(),
+            Body::Other(n) => n.checksum_skipped(),
+        }
+    }
+
     fn set_pace_after(&mut self, calls: u64, pace: usize) -> bool {
         match &mut self.body {
             Body::Pass(n) => n.set_pace_after(calls, pace),
