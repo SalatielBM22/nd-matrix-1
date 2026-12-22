@@ -20,7 +20,7 @@ Why this audibility: Attack, decay and release times are off by up to 2.5x at so
 Make the fast synth engine sound like the firmware on the factory programs that use this parameter, with the LLE (ARM0 + SHARC) as the reference once SY1SY2 and SMP are driven offline (epic `ns4-lle1`).
 
 ## Acceptance Criteria
-- [ ] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: Why the settled tables score worse: the envelope to cutoff path (G10) and the level link (`ns4-lvl1`) hide the error.
+- [x] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: Why the settled tables score worse: the envelope to cutoff path (G10) and the level link (`ns4-lvl1`) hide the error.
 - [ ] LLE trace taken (or recorded as not needed): None beyond what exists; a SY trace of the envelope record under velocity would close the level link.
 - [ ] Hardware recording compared (or recorded as not available): Attack and release times of an amp-only patch at 4 knob values, to separate the table from the cutoff path.
 - [ ] Engine change with a unit test that fails without it and provenance tags (VERIFIED / EMPIRICAL / ASSUMED) on every new constant: Flip `synth_settled_rates` after G10 is fixed.
