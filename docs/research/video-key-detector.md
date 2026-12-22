@@ -386,7 +386,7 @@ The one check that uses no picture is Transkun, and it works only on the piano w
 ### Implications
 
 - For a hardware clip with an organ or synth program, audio events cannot name the keys; a picture-based proposal is needed. For a piano program, use Transkun.
-- No default changes: `video_ref` is untouched, and `edge` and the combiner are offline evaluation tools ([DPR](../decisions/DPR-picture-note-detector-stays-offline.md)).
+- No default changes: `video_ref` is untouched, and `edge` and the combiner are offline evaluation tools ([D1136](../decisions/D1136-picture-note-detector-stays-offline.md)).
 - A `shipped`-rule note list is not key truth on these clips (precision 0.158).
 
 ### Follow-ups
