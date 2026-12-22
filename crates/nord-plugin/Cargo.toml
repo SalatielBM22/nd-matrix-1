@@ -15,13 +15,19 @@ crate-type = ["cdylib", "lib"]
 name = "nd-matrix-1-standalone"
 path = "src/main.rs"
 
+[features]
+default = ["vst3"]
+# Off on Linux aarch64: nih-plug's VST3 wrapper at the pinned rev casts C `char` to `i8` and does
+# not compile where `char` is `u8`. CLAP and the standalone build without it (D233).
+vst3 = ["nih_plug/vst3"]
+
 [dependencies]
 nord-core = { path = "../nord-core" }
 # `picker`: native file dialogs (rfd) on a worker thread, no window / audio / MIDI stack.
 nord-gui = { path = "../nord-gui", default-features = false, features = ["picker"] }
 nord-panel = { path = "../nord-panel" }
 nih_plug_egui = { git = "https://github.com/davemollen/nih-plug.git", rev = "95034d55de49b3d792289a0faf5df15b889e86d9" }
-nih_plug = { git = "https://github.com/davemollen/nih-plug.git", rev = "95034d55de49b3d792289a0faf5df15b889e86d9", features = ["vst3", "standalone"] }
+nih_plug = { git = "https://github.com/davemollen/nih-plug.git", rev = "95034d55de49b3d792289a0faf5df15b889e86d9", default-features = false, features = ["standalone"] }
 # The vendored window: the change probe that lets it skip idle egui passes (`editor/idle_probe.rs`).
 egui-baseview = { git = "https://github.com/BillyDM/egui-baseview.git", rev = "ec70c3fe6b2f070dcacbc22924431edbe24bd1c0", default-features = false }
 crossbeam-channel = "0.5"

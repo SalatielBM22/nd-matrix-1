@@ -100,6 +100,8 @@ All major front-panel controls are exposed as host-automatable parameters with s
 cargo build --release -p nord-plugin
 ```
 
+On Linux aarch64 (Raspberry Pi) add `--no-default-features`: VST3 does not compile there, so only CLAP and the standalone are built ([plugin-editor.md](plugin-editor.md#linux-aarch64-raspberry-pi)).
+
 - Linux CLAP: `target/release/libnord_plugin.so` (copy to `~/.clap/nord-stage-4.clap`)
 - Linux VST3: `target/release/libnord_plugin.so` (packaged into `~/.vst3/ND Matrix 1.vst3/Contents/x86_64-linux/ND Matrix 1.so`)
 - Standalone Binary: `target/release/nd-matrix-1-standalone`

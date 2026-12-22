@@ -19,18 +19,18 @@ pub(crate) enum DelayUnit {
 }
 
 impl DelayUnit {
-    /// VERIFIED: the rate the unit's words are written for. Synth units run at the DSP frame
-    /// rate, piano and organ units at half of it (`tools/fx_delay_fb_words.py`: their delay
-    /// filter words fit that rate within 2 ulp on units 0, 3 and 4).
+    /// VERIFIED: the sample rate of the unit's stream. Synth units run at twice the DSP frame
+    /// rate, piano and organ units at it (the ARM delay time method writes twice the samples
+    /// for a synth unit, `tools/fx_delay_unit_rate.py`, `docs/research/fx-unit-rates.md`).
     pub(super) const fn frame_rate_hz(self) -> f64 {
         match self {
-            Self::Synth => FIRMWARE_FRAME_RATE_HZ,
-            Self::Piano | Self::Organ => FIRMWARE_FRAME_RATE_HZ / 2.0,
+            Self::Synth => 2.0 * FIRMWARE_FRAME_RATE_HZ,
+            Self::Piano | Self::Organ => FIRMWARE_FRAME_RATE_HZ,
         }
     }
 
     /// VERIFIED: the damping pole `a` (`c[1]`, with `b0 = b1 = (1 - a) / 2`) the ARM writes per
-    /// unit; at [`Self::frame_rate_hz`] 2.46, 2.46 and 5.43 kHz.
+    /// unit; at [`Self::frame_rate_hz`] 4.92, 4.92 and 10.85 kHz.
     const fn damping_pole(self) -> f32 {
         match self {
             Self::Synth => f32::from_bits(0x3F31_E8F4),
@@ -53,7 +53,7 @@ const LAW: [f32; 8] = [
 ];
 
 /// VERIFIED: the per-frame pole of the delay time (`c[0x19]`, `0x3F7FEBDF`), written by the ARM
-/// for the organ unit, so per organ frame: a time constant of 150 ms. ASSUMED: piano and synth
+/// for the organ unit, so per organ frame: a time constant of 75 ms. ASSUMED: piano and synth
 /// units glide with the same time constant; their time words are not in the context.
 const TIME_POLE: f32 = f32::from_bits(0x3F7F_EBDF);
 
@@ -149,7 +149,7 @@ mod tests {
         assert_eq!(render(false, false), render(false, true), "digital");
         let (old, new) = (render(true, false), render(true, true));
         assert_ne!(old, new);
-        // the 8 kHz repeats come out darker than the digital ones (synth unit, 2.46 kHz)
+        // the 8 kHz repeats come out darker than the digital ones (synth unit, 4.92 kHz)
         let energy = |v: &[f32]| v[4800..].iter().map(|s| f64::from(s * s)).sum::<f64>();
         let digital = render(false, true);
         assert!(energy(&new) < 0.3 * energy(&digital));
@@ -289,10 +289,10 @@ mod tests {
     #[test]
     fn the_low_pass_has_the_firmware_cutoff_per_unit() {
         for (unit, hz) in [
-            (DelayUnit::Synth, 2460.0),
-            // piano and organ units run at half the frame rate
-            (DelayUnit::Piano, 2460.0),
-            (DelayUnit::Organ, 5425.0),
+            (DelayUnit::Synth, 4920.0),
+            // the synth word at twice the rate gives the piano word's cutoff
+            (DelayUnit::Piano, 4920.0),
+            (DelayUnit::Organ, 10_850.0),
         ] {
             let mut st = FwDelayAnalog::default();
             st.set_rate(48_000.0, unit);
@@ -311,9 +311,9 @@ mod tests {
     fn the_time_glides_with_the_organ_time_constant() {
         let mut st = FwDelayAnalog::default();
         st.set_rate(48_000.0, DelayUnit::Organ);
-        // 150 ms at any host rate: one organ frame is two DSP frames
+        // 75 ms at any host rate: an organ frame is a DSP frame
         let mut t = 0.0;
-        for _ in 0..(0.1501 * 48_000.0) as usize {
+        for _ in 0..(0.075 * 48_000.0) as usize {
             t = st.time(t, 1000.0);
         }
         assert!((t - 632.0).abs() < 8.0, "{t}");

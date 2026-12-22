@@ -1,7 +1,7 @@
 //! Delay stage (tempo sync, filters, feedback FX, ping-pong) of the per-layer FX chain.
 
 use super::fw_delay_analog;
-use super::fw_delay_fb::SendMatrix;
+use super::fw_delay_fb::{design_rate, SendMatrix};
 use super::*;
 use crate::phase_wrap::wrap_pos;
 
@@ -232,9 +232,10 @@ impl LayerFxChain {
         // filtered too; it runs with the filter Off as well.
         let sends = write;
         if fw_filter {
+            let rate = design_rate(self.sample_rate, self.firmware_fx.delay_fb_unit_rate);
             write = self
                 .fw_delay_filter
-                .process(self.delay_filter, fb, self.sample_rate, write);
+                .process(self.delay_filter, fb, rate, write);
         }
         if self.firmware_fx.delay_line {
             self.fw_delay_line
