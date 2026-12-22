@@ -8,7 +8,7 @@ Every grid covers 32 units. A step is two points, so the grid with `N` points ha
 `8 / N` beats, anchored at entry 6 = 1/16 (manual and video, `arp-fw-vs-native.md`).
 
     python tools/arp_grid_tables.py target/fw_unpacked/bank0_CODE.bin \
-        --csv docs/research/data/arp-grid-tables.csv
+        --csv docs/research/data/arp-grid-steps.csv
 """
 
 from __future__ import annotations

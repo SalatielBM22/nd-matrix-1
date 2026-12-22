@@ -25,7 +25,7 @@ const GATE_FIRMWARE_TAU_S: f32 = 2.0 / 43_402.344 / 0.005_012_542;
 /// T = triplet").
 ///
 /// VERIFIED: the first nine entries are the firmware's nine Master Clock grids, ratio for ratio
-/// (`docs/research/data/arp-grid-tables.csv`, `tools/arp_grid_tables.py`, test
+/// (`docs/research/data/arp-grid-steps.csv`, `tools/arp_grid_tables.py`, test
 /// `the_first_nine_divisions_are_the_firmware_grids`); the absolute unit (entry 6 = 1/16) is
 /// EMPIRICAL (manual and video, `arp-fw-vs-native.md`). ASSUMED: the tenth entry (1/32 triplet)
 /// has no firmware grid; no stored rate value reaches it.

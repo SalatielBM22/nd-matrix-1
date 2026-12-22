@@ -11,7 +11,7 @@ use crate::synth::{ArpMode, ClockDivision, SynthLayer};
 
 /// Number of Master Clock subdivisions the Rate dial selects (`1/2` .. `1/32`, with triplets).
 ///
-/// VERIFIED: the ARM has nine Master Clock grids (`docs/research/data/arp-grid-tables.csv`) and
+/// VERIFIED: the ARM has nine Master Clock grids (`docs/research/data/arp-grid-steps.csv`) and
 /// picks entry `floor(9 * raw / 128)` (raw 90 and 96 give entry 6, `arp-fw-vs-native.md` s2, one
 /// program; the formula over the other raws is EMPIRICAL, `ns4decode.interpretArpRate`).
 const CLOCK_DIVISIONS: usize = 9;
@@ -308,7 +308,7 @@ mod tests {
 
     #[test]
     fn the_first_nine_divisions_are_the_firmware_grids() {
-        let csv = include_str!("../../../docs/research/data/arp-grid-tables.csv");
+        let csv = include_str!("../../../docs/research/data/arp-grid-steps.csv");
         let mut n = 0;
         for line in csv.lines().skip(1) {
             let f: Vec<&str> = line.split(',').collect();
