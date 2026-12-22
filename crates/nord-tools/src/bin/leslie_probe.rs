@@ -6,7 +6,10 @@
 //! organ bus layout, `docs/research/fx-leslie.md`). No firmware, sample or audio is read.
 //! Findings: `docs/research/leslie-gate.md`.
 use nord_core::fx::{FwLeslieE40, RingAdvance};
-use nord_tools::leslie_probe::{am_depth, block_rms, envelope_peak, speed_words, BLOCK, FS_DSP};
+use nord_tools::leslie_probe::{
+    am_depth, block_rms, delay_swing_ms, envelope_peak, frequency_deviation, spectral_peak,
+    speed_words, BLOCK, FS_DSP,
+};
 use std::f64::consts::PI;
 
 const SECONDS: f64 = 8.0;
@@ -71,6 +74,30 @@ fn main() {
                     am_depth(&env),
                     at(rotor),
                     at(horn)
+                );
+            }
+        }
+    }
+    // frequency modulation (Doppler): deviation at the two physical rates, as a delay swing
+    println!("fm speed hz_in lane peak_rate_hz peak_dev_hz drum_swing_ms horn_swing_ms");
+    for (name, rotor, horn) in SPEEDS {
+        for hz in SINES {
+            let mut l = FwLeslieE40::with_ring(RingAdvance::ADVANCE);
+            l.set_speed_words(speed_words(rotor, horn));
+            let out = run_sine(&mut l, hz, amp);
+            for (lane, y) in out.iter().enumerate() {
+                let dev = frequency_deviation(y, hz, FS_DSP);
+                let rate = FS_DSP / BLOCK as f64;
+                let (peak_hz, peak) = spectral_peak(&dev, rate, 0.3, 20.0);
+                let swing = |nominal: f64| {
+                    let r = nominal * FS_DSP / 44_100.0;
+                    let (at, a) = spectral_peak(&dev, rate, r - 0.1, r + 0.1);
+                    delay_swing_ms(a, at, hz)
+                };
+                println!(
+                    "fm {name} {hz:.0} {lane} {peak_hz:.2} {peak:.3} {:.3} {:.3}",
+                    swing(rotor),
+                    swing(horn)
                 );
             }
         }
