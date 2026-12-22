@@ -1,0 +1,69 @@
+import argparse
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+import lle_layer_slopes as s
+import lle_level_patch as p
+import pytest
+
+
+def program() -> bytes:
+    return p.with_levels(p.seal(bytes(48 + 820)), {"piano_a": 100, "piano_b": 78, "synth_a": 50})
+
+
+def test_variants_isolate_the_layer_and_keep_the_stored_program():
+    v = s.variants(program(), "piano_a")
+    assert set(v) == {"stored", "L127", "L90", "L64", "L40", "V40", "V70", "V127", "fxoff"}
+    assert v["stored"] == (program(), 100)
+    data, vel = v["L64"]
+    assert vel == 100 and p.level_of(data, "piano_a") == 64
+    assert p.level_of(data, "piano_b") == 0 and p.level_of(data, "synth_a") == 0
+    assert v["V40"][1] == 40 and p.level_of(v["V40"][0], "piano_a") == 127
+
+
+def test_the_active_layer():
+    assert s.active_layer(b"", "smp-key", False) == "piano_a"
+    assert s.active_layer(b"", "smp-key", True) == "piano_b"
+    assert s.active_layer(b"", "sy-key", False) == "synth_a"
+
+
+def test_scenarios_follow_the_cause_primary(tmp_path):
+    csv = tmp_path / "c.csv"
+    csv.write_text("entry,primary\na,piano\nb,scenario\nc,synth\n")
+    assert s.scenarios(csv, "piano,scenario") == {"a": "smp-key", "b": "sy-key"}
+    assert s.scenarios(csv, "scenario") == {"b": "sy-key"}
+
+
+def test_the_stand_in_sample_id_is_the_name_hash_of_its_stem():
+    assert s.standin_sample_id() != 0
+
+
+def test_program_fields_follow_the_piano_layer():
+    data = p.with_piano_field(p.seal(bytes(48 + 820)), "piano_b", "dyn_comp", 2)
+    got = s.program_fields(data, "piano_b", "Piano/Grand/X 1.npno")
+    assert got == {"piano_file": "X 1", "dyn_comp": 2, "unison": 0, "touch": 0}
+    assert s.program_fields(data, "synth_a", None) == {}
+    log = 'piano_a: Some("A.npno"), piano_b: Some("B.npno")'
+    assert s.layer_member(log, "piano_b") == "B.npno"
+
+
+def test_the_peek_line_gives_the_low_byte():
+    log = "arm-peek 0xC055D720>0x5B8:1 = 0x90c90318: 00000101\n"
+    assert s.parse_peek(log) == 1
+    with pytest.raises(RuntimeError):
+        s.parse_peek("nothing")
+
+
+def test_two_workers_caching_the_same_piano_both_get_it(tmp_path, monkeypatch):
+    both = threading.Barrier(2)
+
+    def extract(args, member, out):
+        out.write_bytes(b"npno")
+        both.wait(timeout=10)
+
+    monkeypatch.setattr(s, "extract", extract)
+    args = argparse.Namespace(work=tmp_path)
+    with ThreadPoolExecutor(2) as ex:
+        got = list(ex.map(lambda _: s.piano_file(args, "Piano/Grand/X 1.npno"), range(2)))
+    assert [p_.read_bytes() for p_ in got] == [b"npno", b"npno"]
+    assert [f.name for f in (tmp_path / "npno").iterdir()] == ["X 1.npno"]
