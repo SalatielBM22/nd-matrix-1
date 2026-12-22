@@ -46,3 +46,13 @@ Tags follow `.agents/rules/provenance-in-code.md`. The census: 291 `ASSUMED` men
 1. Glide: watch reads of strip word 55 in the ORG core 2 pass (see s3).
 2. GUI: step the Pitch Stick Range through `PSTICK_RANGE_LIST` and model the inverted `-12` and `-24` entries.
 3. Find the writer of the velocity curve selector (`[manager + 0x134]`) by driving the MIDI menu in `tools/arm_menu_edit.py` (needs the booted OLED state).
+
+## Synth follow-up (2026-12-22)
+
+| Constant | Result |
+|---|---|
+| Arpeggiator Master Clock divisions (`synth/perf.rs`, `synth_params_arp.rs`) | **VERIFIED** ratios: nine ARM grids of 4, 6, 8, 12, 16, 24, 32, 48, 64 points over 32 units, step = 2 points, equal to `ClockDivision` 0..8 ([data](data/arp-grid-steps.csv), `tools/arp_grid_tables.py`). The absolute unit stays anchored on the manual and video. The host's tenth entry (1/32 triplet) has no grid. |
+| Stage and pass units (`fw_filter_law.rs`, `fw_env_rates.rs`, `fw_fm/stream.rs`, `perf.rs`) | Retagged from ASSUMED: settled earlier by D237 (2 frames per pass) and D276 (stage at `2F`). No value changed. |
+| Glide (strip word 55) | Still open. A `sharc-org --rwatch 0xE0000:372` of idle passes shows ORG core 2 loading no strip word 18, 36, 52, 54, 55 or 56, and PNO core 2 none of 36, 54, 55, 56. No key-down was sent, so a reader inside a note handler is not excluded. |
+| Arpeggiator RANGE pool (`synth/arp_pool.rs`) | **VERIFIED** and opt-in (`--synth-arp-range-law`, D1083, [arp-range-law](arp-range-law.md)). The default keeps the EMPIRICAL interpolated span. |
+
