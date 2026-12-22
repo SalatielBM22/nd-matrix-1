@@ -57,6 +57,7 @@
 //!            writes by core pc, DMA or host alike, window before/after (`sy_trace.rs`)
 //!   --rwatch NODE:ADDR:LEN  lists the instructions of one core that load from the window
 //!            (`rwatch.rs`); one window per node
+//!   --wwatch NODE:ADDR:LEN  the same for the instructions that store into the window
 //!   --probe NODE:ADDR:COUNT  samples a DM window of one DSP core after every tick and reports
 //!            its peak (float) and first non-zero tick; repeatable (`dm_probe.rs`)
 //!   --synth-tap  opt-in stand-in for the mix the ARM stream never installs: the synth voice channel

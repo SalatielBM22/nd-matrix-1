@@ -10,8 +10,9 @@ law read off those words (`predict`) and checks it against the firmware on rando
 
 VERIFIED (run, the command above, 300 trials): 38,696 of 38,700 words exact. The other 4 are one
 step low in the top byte where the exact curve value is a whole number (float rounding, ASSUMED).
-The role names (attack, decay, release) are
-ASSUMED from the envelope encoding `knob - 64`; no DSP reader of the table was traced.
+Bytes 85..87 (`floor`, the top byte) are a per-key velocity floor:
+EMPIRICAL, PNO core 2 run in `docs/research/sample-style-chunk.md`. The names `release` (79..81)
+and `attack` (82..84) are ASSUMED; no DSP reader of those two bytes was traced.
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ import sty_apply_map as am
 SENDER, TABLE_DM, WORDS = 0xC01BBE4C, 0xB16C2, 129
 ANCHOR_KEYS = (40, 64, 88)
 # Parsed-struct offsets of `sty` bytes 79..81, 82..84, 85..87 and the gate byte 88.
-R_AT, A_AT, D_AT, GATE_AT = 0x128, 0x134, 0x140, 0x14C
+R_AT, A_AT, F_AT, GATE_AT = 0x128, 0x134, 0x140, 0x14C
 
 
 def anchored(values: tuple[int, int, int], key: int, extrapolate: bool) -> int:
@@ -50,12 +51,12 @@ def predict(
     key: int,
     release: tuple[int, int, int],
     attack: tuple[int, int, int],
-    decay: tuple[int, int, int],
+    floor: tuple[int, int, int],
     attack_on: bool,
 ) -> int:
-    """Table word `key` (0..128): bytes `decay, attack, release - max(release), 0`."""
-    mid = decay[1] - 64
-    curve = anchored(tuple(v - 64 for v in decay), key, extrapolate=True)
+    """Table word `key` (0..128): bytes `floor, attack, release - max(release), 0`."""
+    mid = floor[1] - 64
+    curve = anchored(tuple(v - 64 for v in floor), key, extrapolate=True)
     top = mid + min(max(curve - mid, -128), 127)  # the offset from the middle anchor saturates
     second = anchored(attack if attack_on else (0, 0, 0), key, extrapolate=False) - 64
     third = anchored(release, key, extrapolate=False) - max(release)
@@ -99,11 +100,11 @@ def probe(
     rng = random.Random(1)
     bad = worst = 0
     for _ in range(ns.trials):
-        release, attack, decay = (tuple(rng.randrange(128) for _ in range(3)) for _ in range(3))
+        release, attack, floor = (tuple(rng.randrange(128) for _ in range(3)) for _ in range(3))
         gate = rng.randrange(2)
         emu.uc.mem_write(lay, layer)
         emu.uc.mem_write(parsed, base)
-        for start, values in ((R_AT, release), (A_AT, attack), (D_AT, decay)):
+        for start, values in ((R_AT, release), (A_AT, attack), (F_AT, floor)):
             emu.uc.mem_write(parsed + start, struct.pack("<3I", *values))
         emu.uc.mem_write(parsed + GATE_AT, struct.pack("<I", gate))
         ec.ast.call_preserving(emu, am.APPLY, block, parsed, max_insns=5_000_000)
@@ -113,7 +114,7 @@ def probe(
         for m in emu.messages:
             sent.setdefault((m.chip, m.core), {})[m.dm_word] = m.word2
         for k in range(WORDS):
-            expected = predict(k, release, attack, decay, bool(gate))
+            expected = predict(k, release, attack, floor, bool(gate))
             differences = [
                 off_by(words.get(TABLE_DM + k, -1), expected)
                 for words in sent.values()
