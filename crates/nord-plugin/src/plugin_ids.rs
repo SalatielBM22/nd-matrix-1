@@ -31,6 +31,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "vst3")]
     #[test]
     fn vst3_class_id_is_pinned() {
         assert_eq!(

@@ -10,6 +10,20 @@ cargo xtask bundle nord-plugin --release
 
 Bundles land in `target/bundled/` (`nd-matrix-1.clap`, `nd-matrix-1.vst3`). Copy them to the host's plugin folder (Windows: `%COMMONPROGRAMFILES%\CLAP`, `%COMMONPROGRAMFILES%\VST3`; macOS and Linux: the usual user folders). Quick check without a host: `cargo build -p nord-plugin --release`.
 
+### Linux aarch64 (Raspberry Pi)
+
+VST3 does not compile there, so build without the default `vst3` feature ([D233](decisions/D233-the-daw-plugin-keeps-vst3-through-the-permissive-vst3-crate.md)). This gives the CLAP bundle and the standalone:
+
+```bash
+cargo xtask bundle nord-plugin --release --no-default-features
+```
+
+```bash
+cargo build --release -p nord-plugin --no-default-features
+```
+
+The system packages are those in `.github/actions/linux-deps/action.yml`. Cross-compiled and linked for `aarch64-unknown-linux-gnu`; not yet run on a Pi.
+
 ## Smoke test (Reaper, Bitwig)
 
 1. Rescan plugins; add "Nord Stage 4" to an instrument track. Expect: no crash, the editor opens and shows the graphite-navy panel with the keybed.
