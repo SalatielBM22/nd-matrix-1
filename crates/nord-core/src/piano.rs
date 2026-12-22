@@ -47,6 +47,7 @@ mod audio_decode;
 #[cfg(test)]
 mod bus_gap;
 mod extra_voice;
+mod gating;
 #[cfg(test)]
 mod interp_switch;
 #[cfg(test)]
@@ -170,6 +171,8 @@ pub struct NpnoSound {
     /// Piano type from the `.npno` CBIN header (`PianoCategory::from_npno_header`); `None` for
     /// synthetic and SFZ sounds.
     pub category: Option<PianoCategory>,
+    /// Library size from the header name (`label.rs`); `None` when the name has none.
+    pub size: Option<label::PianoSize>,
 }
 
 impl NpnoSound {
@@ -261,6 +264,7 @@ impl NpnoSound {
             Self::push_velocity_zones(&mut zones, note, root, tune_cents, true, false, &release);
         }
 
+        let size = label::PianoLabel::parse(&inst.name).size;
         Ok(Self {
             name: inst.name,
             key_map: inst.key_map,
@@ -270,6 +274,7 @@ impl NpnoSound {
             zones,
             firmware_level: npno_level::NpnoLevel::parse(bytes).map(Arc::new),
             category: PianoCategory::from_npno_header(bytes),
+            size,
         })
     }
 
@@ -353,6 +358,7 @@ impl NpnoSound {
             zones: Vec::new(),
             firmware_level: None,
             category: None,
+            size: None,
         }
     }
 
@@ -474,6 +480,7 @@ impl NpnoSound {
             zones,
             firmware_level: None,
             category: None,
+            size: None,
         })
     }
 
@@ -753,6 +760,9 @@ pub struct PianoLayer {
     pub touch: VelocityTouch,
     pub timbre: PianoTimbre,
     pub string_resonance_enabled: bool,
+    /// Switch off the features the manual denies to the loaded piano's type and size
+    /// (`piano/gating.rs`). Default `false` (D22).
+    pub type_gating: bool,
     pub pedal_noise_enabled: bool,
     /// Sound menu "Piano Pedal Noise Level" as a linear gain (`1.0` = 0 dB, the default).
     pub pedal_noise_gain: f32,
@@ -907,6 +917,7 @@ impl PianoLayer {
             touch: VelocityTouch::Medium,
             timbre: PianoTimbre::Off,
             string_resonance_enabled: true,
+            type_gating: false,
             pedal_noise_enabled: true,
             pedal_noise_gain: 1.0,
             string_res_gain: 1.0,
@@ -1150,7 +1161,11 @@ impl PianoLayer {
         let pitch_ratio = 2.0f32.powf(semitones / 12.0);
         let step = (pitch_ratio as f64) * ((st_sr as f64) / (self.sample_rate as f64));
         let slot = self.allocate_voice_slot(None);
-        let rel_scale = if self.soft_release { 0.45 } else { 0.30 };
+        let rel_scale = if self.effective_soft_release() {
+            0.45
+        } else {
+            0.30
+        };
         // Firmware slew voice released (a pedal-down note plays the legacy voice): the key-up record carries its own gain and decay (`F15`, `F17` of
         // the ARM note-off list, `docs/research/smp-slew.md` s6), not the engine constants.
         let slewed = self.firmware_slew
@@ -1188,7 +1203,7 @@ impl PianoLayer {
             sustained: false,
             sostenuto_held: false,
             releasing: true,
-            soft_release: self.soft_release,
+            soft_release: self.effective_soft_release(),
             is_release_sample: true,
             note,
             last_velocity: velocity,
@@ -1213,6 +1228,7 @@ impl PianoLayer {
         let note_idx = (note as usize).min(127);
         self.undamped_keys[note_idx] = false;
         let mut release_trigger = None;
+        let soft_release = self.effective_soft_release();
         for v in &mut self.voices {
             if v.active && !v.is_release_sample && v.note == note {
                 if self.damper_pedal_down {
@@ -1221,7 +1237,7 @@ impl PianoLayer {
                     // Sostenuto holds the note until CC66 lifts.
                 } else if !v.releasing {
                     v.releasing = true;
-                    v.soft_release = self.soft_release || self.damper_half;
+                    v.soft_release = soft_release || self.damper_half;
                     if !v.extra {
                         release_trigger = Some((v.last_velocity, v.amp, v.gain));
                     }
@@ -1255,12 +1271,13 @@ impl PianoLayer {
             let mut released_notes: [(u8, u8, f32, f32); MAX_PIANO_VOICES] =
                 [(0, 0, 0.0, 0.0); MAX_PIANO_VOICES];
             let mut rel_count = 0usize;
+            let soft_release = self.effective_soft_release();
             for v in &mut self.voices {
                 if v.sustained {
                     v.sustained = false;
                     if !v.sostenuto_held && !v.releasing {
                         v.releasing = true;
-                        v.soft_release = self.soft_release;
+                        v.soft_release = soft_release;
                         if !v.extra {
                             pedal_restrike::push_key_up(
                                 &mut released_notes,
@@ -1299,13 +1316,14 @@ impl PianoLayer {
             let mut released_notes: [(u8, u8, f32, f32); MAX_PIANO_VOICES] =
                 [(0, 0, 0.0, 0.0); MAX_PIANO_VOICES];
             let mut rel_count = 0usize;
+            let soft_release = self.effective_soft_release();
             for v in &mut self.voices {
                 if v.sostenuto_held {
                     v.sostenuto_held = false;
                     let key_down = self.undamped_keys[(v.note as usize).min(127)];
                     if !key_down && !self.damper_pedal_down && !v.releasing {
                         v.releasing = true;
-                        v.soft_release = self.soft_release;
+                        v.soft_release = soft_release;
                         if rel_count < MAX_PIANO_VOICES {
                             released_notes[rel_count] = (v.note, v.last_velocity, v.amp, v.gain);
                             rel_count += 1;
@@ -1679,7 +1697,7 @@ impl PianoLayer {
         let shaped_mono = 0.5 * (shaped_l + shaped_r) + brush_excite;
         let mut res_l = 0.0f32;
         let mut res_r = 0.0f32;
-        if self.string_resonance_enabled {
+        if self.effective_string_res() {
             if self.damper_pedal_down {
                 for (i, r) in self.resonators.iter_mut().enumerate() {
                     let y = r.process(shaped_mono * 0.0045);
