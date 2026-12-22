@@ -1,0 +1,226 @@
+program,layer,filter_on,flt_type,cutoff_knob,res_knob,osc_mode,osc_type,category,wave,morph,cell_knob,stage_word1,stage_word0
+Winter Breeze Db,0,1,0,61,0,Analog,0,6,0,0,61,0x861253bd,0x84121d6d
+Winter Breeze Db,1,1,4,68,0,Analog,0,0,6,0,68,0x85125913,0x86121fd8
+Winter Breeze Db,2,1,1,64,127,Analog,0,0,6,0,64,0x8412566e,0x85121fd8
+Unity Whl,0,1,1,59,23,Analog,0,2,8,1,59,0x8612566e,0x84123fe9
+Unity Whl,1,1,0,31,26,Analog,0,2,4,0,31,0x851253bd,0x86122c5c
+Unity Whl,2,1,1,63,0,Analog,0,5,1,1,63,0x8412566e,0x85121c54
+The Long Dark Whl,0,1,3,37,104,Analog,0,0,6,0,37,0x861257b2,0x84121fd8
+The Long Dark Whl,1,1,2,79,0,Analog,0,7,1,0,79,0x8512549d,0x86122151
+The Long Dark Whl,2,1,0,47,0,Fm,2,0,16,0,47,0x841253bd,0x85124269
+Superior Sequel,0,1,0,73,0,Analog,0,0,2,0,73,0x861253bd,0x841215fb
+Superior Sequel,1,1,2,65,0,Analog,0,0,6,0,65,0x8512549d,0x86121fd8
+Superior Sequel,2,1,1,35,0,Analog,0,0,2,0,35,0x8412566e,0x851215fb
+Sub Surface,0,1,3,51,105,Fm,2,1,23,0,51,0x861257b2,0x8412453f
+Sub Surface,1,1,0,80,29,Fm,2,4,26,0,80,0x851253bd,0x86124269
+Sub Surface,2,1,1,71,0,Analog,0,7,2,0,71,0x8412566e,0x85122417
+Soft Padding Whl,0,1,0,65,9,Sample,0,0,0,1,65,0x861253bd,0x84124b6d
+Soft Padding Whl,1,1,0,44,0,Analog,0,4,4,1,44,0x851253bd,0x86120dab
+Soft Padding Whl,2,1,0,43,0,Sample,0,4,4,1,43,0x841253bd,0x85124b6d
+Slow Octaves,0,1,0,94,0,Sample,0,3,1,0,94,0x861253bd,0x84124b6d
+Slow Octaves,1,1,5,45,0,Sample,0,3,1,0,45,0x85125a50,0x86124b6d
+Slow Octaves,2,1,0,51,0,Sample,0,3,1,0,51,0x841253bd,0x85124b6d
+Shoreline Whl,0,1,2,0,127,Analog,0,0,6,0,0,0x8612549d,0x84121fd8
+Shoreline Whl,1,1,0,46,54,Analog,0,6,2,1,46,0x851253bd,0x86124985
+Shoreline Whl,2,1,0,55,24,Analog,0,7,0,1,55,0x841253bd,0x85122030
+Shimmer Upright,0,1,4,51,0,Analog,0,4,5,0,51,0x86125913,0x84122f1f
+Shimmer Upright,1,1,4,57,0,Analog,0,4,5,0,57,0x85125913,0x86122f1f
+Shimmer Upright,2,1,4,52,0,Analog,0,4,5,0,52,0x84125913,0x85122f1f
+ScissorSplit Whl,0,1,2,23,104,Analog,0,0,6,0,23,0x8612549d,0x84121fd8
+ScissorSplit Whl,1,1,3,52,98,Analog,0,6,1,0,52,0x851257b2,0x86121e9d
+ScissorSplit Whl,2,1,5,46,19,Analog,0,4,0,0,46,0x84125a50,0x85123427
+Pinky Lead,0,1,0,56,0,Analog,0,2,2,0,56,0x861253bd,0x84122a32
+Pinky Lead,1,1,0,58,18,Analog,0,5,1,0,58,0x851253bd,0x86121c54
+Pinky Lead,2,1,2,83,0,Analog,0,0,4,0,83,0x8412549d,0x85121b99
+PineScape Synth,0,1,2,51,127,Analog,0,0,6,0,51,0x8612549d,0x84121fd8
+PineScape Synth,1,1,0,49,0,Analog,0,5,1,0,49,0x851253bd,0x86121c54
+PineScape Synth,2,1,0,0,0,Analog,0,4,5,0,0,0x841253bd,0x85122f1f
+Night Gaunts Whl,0,1,2,27,22,Analog,0,2,2,1,27,0x8612549d,0x84122a32
+Night Gaunts Whl,1,1,2,45,22,Analog,0,5,4,1,45,0x8512549d,0x86121c54
+Night Gaunts Whl,2,1,4,49,0,Analog,0,2,1,1,49,0x84125913,0x851226dd
+Mirror Image Pad,0,1,3,54,121,Analog,0,6,0,0,54,0x861257b2,0x84121d6d
+Mirror Image Pad,1,1,4,46,60,Analog,0,3,1,0,46,0x85125913,0x8612169d
+Mirror Image Pad,2,1,1,47,41,Analog,0,3,0,0,47,0x8412566e,0x851212d3
+Melody Pearls,0,1,2,67,0,Analog,0,0,2,0,67,0x8612549d,0x841215fb
+Melody Pearls,1,1,1,56,0,Analog,0,5,2,0,56,0x8512566e,0x86121c54
+Melody Pearls,2,1,0,63,0,Fm,1,2,8,0,63,0x841253bd,0x8512453f
+J3 Open Sky,0,1,1,50,7,Analog,0,0,2,0,50,0x8612566e,0x841215fb
+J3 Open Sky,1,1,1,24,7,Analog,0,0,2,1,24,0x8512566e,0x861215fb
+J3 Open Sky,2,1,1,65,0,Analog,0,0,2,0,65,0x8412566e,0x851215fb
+Ice Pad,0,1,0,41,25,Analog,0,5,1,0,41,0x861253bd,0x84121c54
+Ice Pad,1,1,3,35,116,Wavetable,3,2,12,0,35,0x851257b2,0x861247b6
+Ice Pad,2,1,0,45,25,Analog,0,6,0,0,45,0x841253bd,0x85121d6d
+Helium Whl,0,1,2,57,14,Analog,0,2,3,0,57,0x8612549d,0x84122c5c
+Helium Whl,1,1,3,50,104,Sample,0,3,1,0,50,0x851257b2,0x86124b6d
+Helium Whl,2,1,1,127,0,Analog,0,4,3,0,127,0x8412566e,0x8512377d
+Heart Strings II,0,1,0,72,0,Sample,0,3,1,0,72,0x861253bd,0x84124b6d
+Heart Strings II,1,1,5,38,0,Sample,0,3,1,0,38,0x85125a50,0x86124b6d
+Heart Strings II,2,1,2,59,15,Sample,0,3,1,0,59,0x8412549d,0x85124b6d
+Gravity Whl,0,1,5,28,0,Wavetable,3,2,0,0,28,0x86125a50,0x841247b6
+Gravity Whl,1,1,0,38,16,Analog,0,4,3,0,38,0x851253bd,0x8612377d
+Gravity Whl,2,1,5,65,39,Analog,0,2,2,0,65,0x84125a50,0x85122a32
+Filter Bank Ld,0,1,4,43,101,Analog,0,0,2,0,43,0x86125913,0x841215fb
+Filter Bank Ld,1,1,4,61,107,Analog,0,0,2,0,61,0x85125913,0x861215fb
+Filter Bank Ld,2,1,4,79,106,Analog,0,0,2,0,79,0x84125913,0x851215fb
+Favorite Video,0,1,1,67,0,Analog,0,4,5,0,67,0x8612566e,0x84122f1f
+Favorite Video,1,1,4,42,0,Analog,0,5,1,0,42,0x85125913,0x86121c54
+Favorite Video,2,1,3,0,127,Analog,0,0,6,0,0,0x841257b2,0x85121fd8
+FM Keys Pad Whl,0,1,0,62,34,Fm,1,1,2,1,62,0x861253bd,0x8412453f
+FM Keys Pad Whl,1,1,0,57,0,Fm,1,4,19,1,57,0x851253bd,0x86124269
+FM Keys Pad Whl,2,1,3,63,102,Fm,1,0,5,1,63,0x841257b2,0x85124269
+FM Harpies,0,1,1,82,0,Fm,1,2,6,0,82,0x8612566e,0x8412453f
+FM Harpies,1,1,0,64,16,Analog,0,3,2,1,64,0x851253bd,0x86121ab5
+FM Harpies,2,1,1,90,0,Fm,2,4,19,0,90,0x8412566e,0x85124269
+Chrome Layer,0,1,0,54,17,Analog,0,3,0,0,54,0x861253bd,0x841212d3
+Chrome Layer,1,1,5,43,0,Analog,0,5,1,0,43,0x85125a50,0x86121c54
+Chrome Layer,2,1,0,50,33,Fm,1,3,8,0,50,0x841253bd,0x8512453f
+Boxxx,0,1,2,16,108,Analog,0,0,6,0,16,0x8612549d,0x84121fd8
+Boxxx,1,1,4,66,30,Fm,1,1,15,0,66,0x85125913,0x8612453f
+Boxxx,2,1,4,110,44,Analog,0,0,6,0,110,0x84125913,0x85121fd8
+Atmos Lead Whl,0,1,2,76,33,Analog,0,4,0,0,76,0x8612549d,0x84123427
+Atmos Lead Whl,1,1,3,61,105,Analog,0,6,0,1,61,0x851257b2,0x86121d6d
+Atmos Lead Whl,2,1,2,56,0,Analog,0,5,2,0,56,0x8412549d,0x85121c54
+Analog Creature,0,1,2,81,61,Analog,0,5,1,0,81,0x8612549d,0x84121c54
+Analog Creature,1,1,1,0,22,Analog,0,0,2,0,0,0x8512566e,0x861215fb
+Analog Creature,2,1,1,73,0,Analog,0,0,6,0,73,0x8412566e,0x85121fd8
+Rich FM Pad Whl,0,1,0,71,0,Fm,1,3,12,0,71,0x861253bd,0x8412453f
+Rich FM Pad Whl,1,1,3,66,105,Fm,1,2,4,0,66,0x851257b2,0x8612453f
+Rich FM Pad Whl,2,1,0,61,0,Fm,1,4,1,0,61,0x841253bd,0x85124269
+FM Cloud Whl,0,1,1,56,0,Fm,2,3,23,0,56,0x8612566e,0x8412453f
+FM Cloud Whl,1,1,0,67,65,Fm,2,2,31,0,67,0x851253bd,0x8612453f
+FM Cloud Whl,2,1,0,8,30,Fm,1,4,17,1,8,0x841253bd,0x85124269
+Pillow Fight,0,1,3,45,100,Fm,1,0,7,0,45,0x861257b2,0x84124269
+Pillow Fight,1,1,3,45,100,Sample,1,2,13,0,45,0x851257b2,0x86124b6d
+Pillow Fight,2,1,3,45,100,Sample,1,2,13,0,45,0x841257b2,0x85124b6d
+Dyn FM Keys,0,1,0,62,34,Fm,1,3,16,0,62,0x861253bd,0x8412453f
+Dyn FM Keys,1,1,0,57,0,Fm,1,4,13,0,57,0x851253bd,0x86124269
+Dyn FM Keys,2,1,3,41,40,Fm,1,2,12,0,41,0x841257b2,0x8512453f
+Dual Gates,0,1,1,39,50,Analog,0,5,1,0,39,0x8612566e,0x84121c54
+Dual Gates,1,1,1,42,55,Analog,0,2,7,0,42,0x8512566e,0x86123c7c
+Space Drama II,0,1,3,89,70,Sample,0,0,0,0,89,0x861257b2,0x84124b6d
+Space Drama II,1,1,2,53,47,Analog,0,0,2,0,53,0x8512549d,0x861215fb
+Marimba Pad Whl,0,1,0,37,30,Analog,0,4,4,0,37,0x861253bd,0x84120dab
+Marimba Pad Whl,1,1,0,61,0,Wavetable,3,2,11,0,61,0x851253bd,0x861247b6
+Marimba Pad Whl,2,1,0,37,30,Fm,1,1,1,0,37,0x841253bd,0x8512453f
+Lyle Lead J3,0,1,0,86,0,Analog,0,0,3,0,86,0x861253bd,0x84121b99
+Lyle Lead J3,1,1,0,86,0,Analog,0,0,3,0,86,0x851253bd,0x86121b99
+J3 Split Special,0,1,2,8,29,Analog,0,5,1,0,8,0x8612549d,0x84121c54
+J3 Split Special,1,0,1,21,0,Sample,0,0,2,0,21,0x85125b79,0x86124b6d
+Horizon Whl,0,1,1,52,0,Analog,0,6,0,1,52,0x8612566e,0x84121d6d
+Horizon Whl,1,1,1,64,0,Analog,0,6,0,0,64,0x8512566e,0x86121d6d
+Horizon Whl,2,1,0,34,24,Analog,0,5,4,1,34,0x841253bd,0x85121c54
+Hip split,0,1,1,79,0,Analog,0,3,0,1,79,0x8612566e,0x841212d3
+Hip split,1,1,1,127,0,Fm,1,0,1,0,127,0x8512566e,0x86124269
+Gray Pad Whl,0,1,1,63,101,Analog,0,6,0,0,63,0x8612566e,0x84121d6d
+Gray Pad Whl,1,1,3,53,94,Fm,2,2,18,0,53,0x851257b2,0x8612453f
+Gray Pad Whl,2,1,3,37,101,Fm,2,4,32,0,37,0x841257b2,0x85124269
+Forlorn Whl,0,1,1,89,0,Sample,0,3,1,0,89,0x8612566e,0x84124b6d
+Forlorn Whl,1,1,1,96,0,Sample,0,3,1,0,96,0x8512566e,0x86124b6d
+Forlorn Whl,2,0,1,100,0,Sample,0,3,1,0,100,0x84125b79,0x85124b6d
+Digi Heaven,0,1,0,51,0,Fm,1,1,2,0,51,0x861253bd,0x8412453f
+Digi Heaven,1,1,0,51,0,Fm,1,1,10,0,51,0x851253bd,0x8612453f
+Digi Heaven,2,1,2,31,0,Fm,1,3,0,0,31,0x8412549d,0x8512453f
+Calling Whl,0,1,0,72,0,Wavetable,3,4,6,1,72,0x861253bd,0x841247b6
+Calling Whl,1,1,3,71,93,Analog,0,6,0,1,71,0x851257b2,0x86121d6d
+Calling Whl,2,1,0,47,63,Analog,0,3,1,0,47,0x841253bd,0x8512169d
+Breath Pad,0,1,3,80,50,Sample,0,3,1,0,80,0x861257b2,0x84124b6d
+Breath Pad,1,1,3,80,50,Sample,0,3,1,0,80,0x851257b2,0x86124b6d
+Breath Pad,2,1,3,80,50,Analog,0,3,4,0,80,0x841257b2,0x8512145e
+Bell Strings,0,1,0,54,0,Wavetable,3,0,0,0,54,0x861253bd,0x841247b6
+Bell Strings,1,1,0,62,0,Fm,1,0,14,0,62,0x851253bd,0x86124269
+Bell Strings,2,1,3,75,99,Sample,0,3,1,0,75,0x841257b2,0x85124b6d
+24 Frames J3,0,0,1,87,34,Sample,0,0,0,0,87,0x86125b79,0x84124b6d
+24 Frames J3,1,0,1,127,0,Sample,0,0,2,0,127,0x85125b79,0x86124b6d
+24 Frames J3,2,1,0,64,104,Analog,0,4,2,0,64,0x841253bd,0x851232a5
+Wormhole Organ,0,0,1,64,0,Sample,0,3,1,0,64,0x86125b79,0x84124b6d
+Wormhole Organ,1,0,1,64,0,Sample,0,3,1,0,64,0x85125b79,0x86124b6d
+Wormhole Organ,2,1,0,18,0,Sample,0,3,1,1,18,0x841253bd,0x85124b6d
+Windhoek B3 II,0,1,2,40,30,Analog,0,5,1,0,40,0x8612549d,0x84121c54
+Widthh,0,1,4,38,32,Analog,0,5,1,0,38,0x86125913,0x84121c54
+Vintage OB Pad,0,1,0,50,0,Analog,0,0,2,0,50,0x861253bd,0x841215fb
+Vintage OB Pad,1,1,0,50,0,Analog,0,0,2,0,50,0x851253bd,0x861215fb
+Vintage OB Pad,2,1,4,83,0,Analog,0,7,0,0,83,0x84125913,0x85122030
+Sweet Supreme,0,0,1,108,0,Sample,0,0,2,0,108,0x86125b79,0x84124b6d
+Sweet Bells,0,1,3,94,91,Sample,0,3,1,0,94,0x861257b2,0x84124b6d
+Sweet Bells,1,0,1,127,0,Sample,0,3,1,0,127,0x85125b79,0x86124b6d
+Sunrise Mello,0,1,0,96,0,Sample,0,0,0,0,96,0x861253bd,0x84124b6d
+Sunrise Mello,1,1,0,96,0,Sample,0,0,0,0,96,0x851253bd,0x86124b6d
+Strings and Saws,0,0,0,127,0,Sample,0,3,1,0,127,0x86125b79,0x84124b6d
+Strings and Saws,1,1,2,56,0,Analog,0,0,2,0,56,0x8512549d,0x861215fb
+Steam Piano,0,1,3,46,105,Analog,0,0,6,0,46,0x861257b2,0x84121fd8
+Steam Piano,1,1,1,56,0,Fm,2,1,25,0,56,0x8512566e,0x8612453f
+Soul Bass Split,0,0,1,127,0,Sample,0,0,2,0,127,0x86125b79,0x84124b6d
+Soul Bass Split,1,0,1,127,0,Sample,0,0,2,0,127,0x85125b79,0x86124b6d
+Soul Bass Split,2,1,0,78,0,Sample,0,0,2,0,78,0x841253bd,0x85124b6d
+Sine Rain Pad,0,1,5,0,25,Analog,0,4,0,0,0,0x86125a50,0x84123427
+Sine Rain Pad,1,1,5,0,25,Analog,0,0,6,0,0,0x85125a50,0x86121fd8
+Silent Upright,0,1,4,127,0,Analog,0,0,6,0,127,0x86125913,0x84121fd8
+Scream Lead AT,0,1,2,82,10,Analog,0,6,3,1,82,0x8612549d,0x84124985
+Replica Lead,0,1,5,25,25,Analog,0,3,1,0,25,0x86125a50,0x8412169d
+Phat 3 Osc MiniM,0,1,2,118,0,Analog,0,0,2,0,118,0x8612549d,0x841215fb
+Phat 3 Osc MiniM,1,1,2,118,0,Analog,0,0,2,0,118,0x8512549d,0x861215fb
+Phat 3 Osc MiniM,2,1,2,118,0,Analog,0,0,2,0,118,0x8412549d,0x851215fb
+Ostinato Whl,0,1,1,127,0,Sample,0,0,2,1,127,0x8612566e,0x84124b6d
+Ostinato Whl,1,1,0,65,0,Analog,0,1,0,1,65,0x851253bd,0x8612179a
+Ostinato Whl,2,1,0,69,0,Sample,0,0,2,1,69,0x841253bd,0x85124b6d
+Newschool Old J3,0,1,4,25,0,Analog,0,0,2,0,25,0x86125913,0x841215fb
+Newschool Old J3,1,1,4,25,0,Analog,0,0,2,0,25,0x85125913,0x861215fb
+Newschool Old J3,2,1,2,0,0,Analog,0,0,2,0,0,0x8412549d,0x851215fb
+Necklace Upright,0,1,1,127,0,Fm,2,2,33,0,127,0x8612566e,0x8412453f
+Modern Descender,0,1,0,25,101,Analog,0,3,2,0,25,0x861253bd,0x84121ab5
+Modern Descender,1,1,0,25,101,Analog,0,3,2,0,25,0x851253bd,0x86121ab5
+Memory Glitch,0,0,1,64,0,Sample,0,3,1,0,64,0x86125b79,0x84124b6d
+Memory Glitch,1,1,2,70,0,Analog,0,3,1,0,70,0x8512549d,0x8612169d
+Lush Pluck Whl,0,1,0,53,13,Analog,0,6,0,1,53,0x861253bd,0x84121d6d
+Lush Pluck Whl,1,1,0,53,13,Analog,0,6,4,1,53,0x851253bd,0x86124985
+Lush Pluck Whl,2,1,0,53,13,Analog,0,4,0,1,53,0x841253bd,0x85123427
+Leaky Stabs II,0,1,2,90,5,Analog,0,3,1,0,90,0x8612549d,0x8412169d
+Leaky Stabs II,1,1,2,90,5,Analog,0,0,6,0,90,0x8512549d,0x86121fd8
+Innocense,0,1,0,52,0,Sample,0,3,1,0,52,0x861253bd,0x84124b6d
+Innocense,1,1,4,72,0,Sample,0,3,1,0,72,0x85125913,0x86124b6d
+Hybrid Knock EP,0,1,1,114,0,Analog,0,4,5,0,114,0x8612566e,0x84122f1f
+Glass Pad,0,1,2,63,127,Analog,0,0,6,0,63,0x8612549d,0x84121fd8
+Glass Pad,1,0,1,64,0,Sample,0,3,1,0,64,0x85125b79,0x86124b6d
+Funk Hit Split,0,1,0,108,0,Analog,0,5,1,0,108,0x861253bd,0x84121c54
+Funk Hit Split,1,1,2,80,24,Analog,0,5,1,0,80,0x8512549d,0x86121c54
+Felt Upright,0,1,1,127,0,Fm,1,1,13,0,127,0x8612566e,0x8412453f
+EP Steps,0,1,3,30,52,Analog,0,0,6,0,30,0x861257b2,0x84121fd8
+Digi Keys Pad,0,1,0,48,0,Fm,1,4,11,0,48,0x861253bd,0x84124269
+Digi Keys Pad,1,1,0,48,23,Analog,0,3,2,0,48,0x851253bd,0x86121ab5
+Dark Matter Mk I,0,1,1,61,0,Analog,0,3,3,0,61,0x8612566e,0x84120f55
+Daft Lead,0,1,1,29,61,Analog,0,0,2,0,29,0x8612566e,0x841215fb
+Daft Lead,1,1,1,29,61,Analog,0,0,2,0,29,0x8512566e,0x861215fb
+Clean OB Sawz,0,1,1,92,0,Analog,0,0,2,0,92,0x8612566e,0x841215fb
+Clean OB Sawz,1,1,1,92,0,Analog,0,0,2,0,92,0x8512566e,0x861215fb
+Clav LFO Wah Whl,0,1,1,55,72,Wavetable,3,4,8,0,55,0x8612566e,0x841247b6
+Church Layer 1,0,1,3,86,119,Analog,0,4,0,1,86,0x861257b2,0x84123427
+Choral Pad,0,1,0,112,0,Sample,0,0,2,0,112,0x861253bd,0x84124b6d
+Choral Pad,1,1,0,83,0,Sample,0,0,2,0,83,0x851253bd,0x86124b6d
+Choral Pad,2,1,0,80,0,Sample,0,0,2,0,80,0x841253bd,0x85124b6d
+Chip Bass,0,1,5,19,52,Analog,0,0,2,0,19,0x86125a50,0x841215fb
+Chip Bass,1,1,5,19,52,Analog,0,0,3,0,19,0x85125a50,0x86121b99
+Big Synth Whl,0,1,2,75,0,Analog,0,3,1,1,75,0x8612549d,0x8412169d
+Big Synth Whl,1,1,2,75,0,Analog,0,3,1,1,75,0x8512549d,0x8612169d
+Big Synth Whl,2,1,3,46,101,Analog,0,3,1,0,46,0x841257b2,0x8512169d
+1905 Orchestra,0,0,1,104,0,Sample,0,3,1,0,104,0x86125b79,0x84124b6d
+1905 Orchestra,1,0,1,127,0,Sample,0,3,1,0,127,0x85125b79,0x86124b6d
+1905 Orchestra,2,0,1,127,0,Sample,0,3,1,0,127,0x84125b79,0x85124b6d
+ZigZag Arp J3,0,1,2,67,34,Analog,0,0,3,1,67,0x8612549d,0x84121b99
+Worn Out Poly,0,1,0,73,0,Analog,0,0,2,0,73,0x861253bd,0x841215fb
+Wooden Queen,0,1,1,57,31,Analog,0,0,2,0,57,0x8612566e,0x841215fb
+Wind Section 2,0,0,1,127,0,Sample,0,2,0,0,127,0x86125b79,0x84124b6d
+Wind Section 2,1,0,1,127,0,Sample,0,2,0,0,127,0x85125b79,0x86124b6d
+Wind Section 2,2,0,1,127,0,Sample,0,2,0,0,127,0x84125b79,0x85124b6d
+Wind Section 1,0,0,1,127,0,Sample,0,2,0,0,127,0x86125b79,0x84124b6d
+Wind Section 1,1,0,1,127,0,Sample,0,2,0,0,127,0x85125b79,0x86124b6d
+White Grand,0,1,0,43,19,Analog,0,6,0,0,43,0x861253bd,0x84121d6d
+Wet Funk Syn Bs,0,1,2,56,67,Analog,0,3,1,0,56,0x8612549d,0x8412169d
+Wet Funk Syn Bs,1,1,2,56,67,Analog,0,3,1,0,56,0x8512549d,0x8612169d
+Wet Funk Syn Bs,2,1,2,56,67,Analog,0,3,2,0,56,0x8412549d,0x85121ab5
+Warm Syn Brass,0,1,1,64,15,Analog,0,5,1,0,64,0x8612566e,0x84121c54
+Wah EP Ondre J,0,1,1,127,0,Analog,0,3,1,0,127,0x8612566e,0x8412169d
+Vista Layer Whl,0,1,1,63,89,Analog,0,6,0,0,63,0x8612566e,0x84121d6d
+Vista Layer Whl,1,1,1,63,0,Sample,0,0,2,1,63,0x8512566e,0x86124b6d
+Vista Layer Whl,2,1,0,55,0,Sample,0,0,2,1,55,0x841253bd,0x85124b6d
+Vintage Wurly,0,1,1,64,0,Analog,0,0,0,0,64,0x8612566e,0x84120cd0
+Vintage Vox J3,0,1,1,127,0,Analog,0,0,2,0,127,0x8612566e,0x841215fb

@@ -10,7 +10,7 @@ Many are on engine models that a loaded program no longer runs (`FirmwareFx::DEF
 
 | Constant | Verdict |
 |---|---|
-| Swing divisions (`tables.rs`) | ARM answers: 1.16 / 0.58 / 0.29 beats. Program path already uses them; engine path opt-in `--fx-delay-swing` (D505). The other 14 lengths and the order equal the ARM table |
+| Swing divisions (`tables.rs`) | ARM answers: 1.16 / 0.58 / 0.29 beats. Program path already uses them; engine path opt-in `--fx-delay-swing` (D1084). The other 14 lengths and the order equal the ARM table |
 | `amp_variation` "no DSP difference" (`mod.rs`) | Stale comment: it selects the II amp types of the firmware stage. Comment fixed |
 | `mod2_spin.rs`, `reverb_variation.rs` "no firmware DSP is decoded" | Stale: loaded programs run `FwMod2`, and every reverb type runs a firmware routine. Comments fixed. Spin / Ensemble still play after a panel edit |
 | `modulation.rs` A-PAN / TREM shapes | Still reached under Master Clock sync and with no raw value; the firmware stage is free running only |

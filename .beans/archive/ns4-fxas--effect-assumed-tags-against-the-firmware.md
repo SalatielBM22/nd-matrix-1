@@ -28,4 +28,4 @@ Deleting the duplicated fallback models (separate change), default flips, new ca
 
 ## Summary of Changes
 
-`--fx-delay-swing` (D505), comment fixes, `docs/research/fx-assumed-audit.md`.
+`--fx-delay-swing` (D1084), comment fixes, `docs/research/fx-assumed-audit.md`.

@@ -37,7 +37,7 @@ PHASE_ADDR = 0xC242D  # DM word address of phase[0] (PM)
 OUT_X, OUT_Y = 0xC24E5, 0xC2655
 ARM_BASE = 0xC0000000
 ARM_INC_TABLE = 0xC0443EA8  # 184 u32 defaults written as DM(INC_ADDR + j) = v << 8
-ARM_TUNE_TABLE = 0xC027D9D8  # u32 ratios, index (cents * 64 / 100 + base) + 0x1F3, value << 8
+ARM_TUNE_TABLE = 0xC027D9D8  # u32 ratios, index (cents * 64 / 50 + base) + 0x1F3, value << 8
 ARM_TUNE_BASE_INDEX = 0x1F3
 DEFAULT_TUNE = 0x40000000
 

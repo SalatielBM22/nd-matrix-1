@@ -125,6 +125,6 @@ uv run --with numpy python program_level_sweep.py --ns4 C:\tmp\target-a11\releas
 
 ## Implications and follow-ups
 
-1. Plugin: per-parameter arming for Levels (candidate 1) is done in [D328](../DECISIONS.md), with tests that moving one level or the master level leaves the others at the program's values (`level_rearm_tests.rs`). Bean `ns4-a11l`, `ns4-aswe`.
+1. Plugin: per-parameter arming for Levels (candidate 1) is done in [D328](../decisions/D328-the-plugin-arms-the-levels-group-per-parameter-moving-one.md), with tests that moving one level or the master level leaves the others at the program's values (`level_rearm_tests.rs`). Bean `ns4-a11l`, `ns4-aswe`.
 2. OQ58 closed by D328 (code and tests; not confirmed in the owner's DAW, the plugin binary was not run).
 3. The B3 default shift of D225 changed the organ-minus-piano numbers of [organ-piano-balance](organ-piano-balance.md) (s8 at -12.0 is the pre-D225 path); that note carries a pointer here.

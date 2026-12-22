@@ -518,6 +518,8 @@ pub struct FirmwareOptions {
     pub synth_res_smooth: bool,
     /// `--synth-stage3`: `SynthLayer::fw_stage3` (raw filter type 3 runs the stage `0x1257B2`).
     pub synth_stage3: bool,
+    /// `--synth-knob-words`: `SynthLayer::knob_words` (cutoff through the firmware word, D490).
+    pub synth_knob_words: bool,
     /// `--synth-unison-gain <factor>`: `SynthLayer::unison_gain` (opt-in, default 1.0).
     pub synth_unison_gain_milli: Option<u16>,
     /// `--synth-unison-weights`: `SynthLayer::unison_fw_weights` (per-voice gain 1, no `1 / sqrt(N)`).
@@ -672,6 +674,7 @@ impl Default for FirmwareOptions {
             synth_fw_resonance: true,
             synth_res_smooth: true,
             synth_stage3: false,
+            synth_knob_words: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -716,6 +719,7 @@ impl FirmwareOptions {
             synth_fw_resonance: false,
             synth_res_smooth: false,
             synth_stage3: false,
+            synth_knob_words: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -809,6 +813,7 @@ impl FirmwareOptions {
             synth_fw_resonance: true,
             synth_res_smooth: true,
             synth_stage3: false,
+            synth_knob_words: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -1023,6 +1028,7 @@ impl FirmwareOptions {
             o.synth_p = Some(PSpec::OracleRows);
         }
         o.synth_stage3 |= has("--synth-stage3");
+        o.synth_knob_words |= has("--synth-knob-words");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
         o.synth_fw_lfo_law |= has("--synth-fw-lfo-law");
@@ -1575,6 +1581,9 @@ impl FirmwareOptions {
         engine.synth_a.fw_stage3 = self.synth_stage3;
         engine.synth_b.fw_stage3 = self.synth_stage3;
         engine.synth_c.fw_stage3 = self.synth_stage3;
+        engine.synth_a.knob_words = self.synth_knob_words;
+        engine.synth_b.knob_words = self.synth_knob_words;
+        engine.synth_c.knob_words = self.synth_knob_words;
         engine.synth_a.knob_laws = self.synth_knob_laws;
         engine.synth_b.knob_laws = self.synth_knob_laws;
         engine.synth_c.knob_laws = self.synth_knob_laws;
@@ -1825,6 +1834,9 @@ impl FirmwareOptions {
         }
         if self.synth_stage3 {
             parts.push("stage3".into());
+        }
+        if self.synth_knob_words {
+            parts.push("knob-words".into());
         }
         if self.synth_unison_weights {
             parts.push("unison-weights".into());
@@ -2494,6 +2506,13 @@ mod tests {
     fn stage3_and_unison_gain_are_opt_in_and_reach_the_layers() {
         let d = FirmwareOptions::default();
         assert!(!d.synth_stage3 && d.synth_unison_gain_milli.is_none());
+        assert!(!d.synth_knob_words && !FirmwareOptions::firmware_all().synth_knob_words);
+        let w = FirmwareOptions::from_args(&["--synth-knob-words".into()]).unwrap();
+        assert!(w.synth_knob_words && w.summary().contains("knob-words"));
+        let mut k = Stage4Engine::new(48_000.0);
+        assert!(!k.synth_a.knob_words);
+        w.apply_to(&mut k);
+        assert!(k.synth_a.knob_words && k.synth_b.knob_words && k.synth_c.knob_words);
         let o = FirmwareOptions::from_args(&[
             "--synth-stage3".into(),
             "--synth-unison-gain".into(),

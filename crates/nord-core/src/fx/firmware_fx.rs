@@ -146,7 +146,7 @@ pub struct FirmwareFx {
     /// line, left to right at unity, right to left at the feedback). Not in `FX_PORT_NAMES`, not
     /// in `ALL`.
     pub delay_ping_pong: bool,
-    /// Opt-in (D505): the engine's tempo synced delay (no `kDlyRateClkDiv` value, so no firmware
+    /// Opt-in (D1084): the engine's tempo synced delay (no `kDlyRateClkDiv` value, so no firmware
     /// time) takes the three swing divisions from the ARM ratio table (`fw_delay_sync`) instead of
     /// the `8/7` placeholders of `DELAY_SYNC_BEATS`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub delay_swing: bool,
