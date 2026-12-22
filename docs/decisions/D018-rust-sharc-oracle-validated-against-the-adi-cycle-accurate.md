@@ -1,0 +1,9 @@
+### D18. Rust SHARC oracle validated against the ADI cycle-accurate simulator
+
+- **Status:** accepted 2026-11-12
+- **Decided by:** Yuri Olive (accepted by merging PRs #74, #77, #94; spec [sharc-core](../specs/sharc-core.md))
+- **Context:** D2 keeps the engine HLE, but engine constants and algorithms had no ground truth beyond static reading. The firmware's own DSP routines are available as VISA code in `bank0_CODE@0x440000..0x52FFFF`.
+- **Decision:** Build `crates/nord-sharc`, a Rust core model that runs single routines and whole passes of the five DSP images, and treat the CCES 2.12.1 **cycle-accurate ADI simulator** as the reference for the model itself. The simulator is driven headless through CCES's own `TpsdkServer` API (`docs/research/sharc-seq/sim_run.py`, `sim_batch.py`; 32-bit Python 3.6, needs a CCES licence that this repo never touches). Every modelled behaviour has a measured fixture and a Rust test (`*_measured.rs`, `census_regress.rs`). Engine parity is then checked as oracle vs `nord-core` through `sharc-ref`, `sharc-organ`, `sharc-pass` and `sharc-fx` ([oracle-vs-engine](../research/oracle-vs-engine.md), [organ-oracle-audio](../research/organ-oracle-audio.md)).
+- **Why:** Two links, each testable: model vs simulator (every firmware instruction form diffed, 12 gaps fixed, [sharc-census-diff](../research/sharc-census-diff.md)), and engine vs oracle (bit exact or within stated ulps). It needs no SHARC hardware and no boot ROM.
+- **Alternatives:** Compare only against recordings (no routine-level evidence); run the simulator directly in CI (licensed, 32-bit, slow, not redistributable); a full-system emulator (the D2 reasons still hold).
+- **Impact:** Simulator output is committed as measured fixtures; the simulator itself is a local development tool. CI runs the Rust model against the fixtures only. Oracle speed is an open item ([ROADMAP](../ROADMAP.md) 7b.1).

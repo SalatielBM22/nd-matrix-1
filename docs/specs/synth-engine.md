@@ -21,7 +21,7 @@ Each Synth layer selects one of four synthesis paradigms:
 
 ---
 
-The wavetable bank is built once per process, by the first `SynthLayer::new` (never on the audio path), from sine rows shared across tables and mip levels; the result is bit-identical to the per-sample formula ([D476](../DECISIONS.md#d476-the-wavetable-bank-is-built-from-shared-sine-rows)).
+The wavetable bank is built once per process, by the first `SynthLayer::new` (never on the audio path), from sine rows shared across tables and mip levels; the result is bit-identical to the per-sample formula ([D476](../decisions/D476-the-wavetable-bank-is-built-from-shared-sine-rows.md)).
 
 ## 3. PolyBLEP Anti-Aliased Virtual Analog Oscillator
 

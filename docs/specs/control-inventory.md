@@ -99,7 +99,7 @@ The old code-review gap list is replaced by the `Unsupported` entries, each tied
 
 ## 6. Decisions and open questions
 
-Answered: trademark and art, parity scope, keybed variant, per-layer IDs and Phase 6 ticks in [D16](../DECISIONS.md#d16-phase-6b-scope-original-art-functional-or-stub-controls-ha88-first-additive-host-ids); toolkit, egui pinning and baker in [D15](../DECISIONS.md#d15-hybrid-blender-baked-sprite--egui-painter-25d-rendering). Still open: OQ13 (unconfirmed hardware behaviour) in [OPEN-QUESTIONS.md](../OPEN-QUESTIONS.md).
+Answered: trademark and art, parity scope, keybed variant, per-layer IDs and Phase 6 ticks in [D16](../decisions/D016-phase-6b-scope-original-art-functional-or-stub-controls-ha88.md); toolkit, egui pinning and baker in [D15](../decisions/D015-hybrid-blender-baked-sprite-egui-painter-25d-rendering.md). Still open: OQ13 (unconfirmed hardware behaviour) in [OPEN-QUESTIONS.md](../OPEN-QUESTIONS.md).
 
 ## 7. Layout (`crates/nord-panel/src/layout/`)
 

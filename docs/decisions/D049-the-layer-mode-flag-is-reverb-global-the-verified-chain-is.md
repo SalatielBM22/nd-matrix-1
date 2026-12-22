@@ -1,0 +1,9 @@
+### D49. The layer mode flag is Reverb GLOBAL; the verified chain is exposed opt-in; the level defaults stay
+
+- **Status:** accepted 2026-11-14
+- **Decided by:** Yuri Olive (PR for `feat/organ-k-derivation`; evidence [piano-receiver-scale](../research/piano-receiver-scale.md) s6, `tools/arm_master_level.py modes`)
+- **Context:** D48 left the layer mode flag `[mixer + scene + 0x5B8]` and the FX bus scale cells (2.5, 3.25, 0.25) open as candidates for the 13.4 dB between the organ `K = 2.8` and the piano reading, plus the source of the volume sender.
+- **Decision:** (1) Record the flag as the Reverb GLOBAL state (`0xC010E36C`, edit id `0x1B9`) and the sender's slot map: with Reverb GLOBAL off organ 1.6 (PNO chain words), piano 1.0 (SMP stream rows), synth 1.0; with it on piano 2.5 and synth 3.25; cells 1.3, 1.14, 0.25 are not reachable from layer slots (`layer_scale_cell`). (2) Add the verified chain as opt-in: `--organ-level chain` (`OutputLevel::Chain`, `1.6 * 0.3732 = 0.597`) and `--firmware-piano-chain` (`PianoLayer::receiver_chain_scale`, `4 G = 0.7464`). (3) Keep every default, `K = 2.8` and `render_hash`.
+- **Why:** The cells cannot close the gap (they apply only with a global reverb). The clips under the chain are 14 to 15 dB under (B3, Vox) and 10 to 12 dB over (Velvet Grand) on the same video, so the chain is not verified end to end (D22).
+- **Alternatives:** Lower `K` to 1.75 and apply the 1.6 word (rejected: the same 25 dB piano / organ spread remains and the clips decide the sum, not the words); flip the piano to 0.7464 (rejected: +10 dB on the Velvet Grand clip).
+- **Impact:** Two new opt-in switches (CLI, `FirmwareOptions`, GUI Firmware bar); defaults, GUI defaults and `render_hash` unchanged. OQ20 and OQ24 narrow: the flag and cells are resolved; open are the 25 dB engine spread, the rows `0..4` and `0xB2FF0` family writers, and White Grand / DSoundman clips under the chain.

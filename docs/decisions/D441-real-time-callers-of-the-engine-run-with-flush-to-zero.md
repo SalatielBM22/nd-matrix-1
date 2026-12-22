@@ -1,0 +1,8 @@
+### D441. Real-time callers of the engine run with flush-to-zero
+- **Status:** proposed (renumber on merge; D441 was free across `origin/main` and open PRs on 2026-12-21).
+- **Decided by:** performance task for issue #691; owner approval by merging.
+- **Context:** After a release the worst case costs 16 to 18 ms per 128-frame block (deadline 2.667 ms) because recursive states decay through the subnormal range. The plugin runs under flush-to-zero (nih-plug); the standalone callback and the benches did not. Earlier checks used held keys only and saw no difference ([release-tail-denormals](../research/release-tail-denormals.md)).
+- **Decision:** `nord_core::flush_denormals::FlushDenormals` (MXCSR FTZ on x86_64, FPCR.FZ on aarch64, restored on drop) is held by the standalone audio callback, `ns4 bench` and `ns4 bench --gui`. Offline renders and golden tests keep the default mode. New scenario `ns4 bench --scenario release` times the tail.
+- **Why:** 20 times cheaper in the tail; the standalone and the plugin now render under the same float mode; only values below 1.2e-38 change.
+- **Alternatives:** Snap every filter and delay state to zero below a threshold (bit-identical across callers is not gained, and every recursive state needs its own code); add DAZ too (no measurable gain here and the plugin does not set it); leave it (the standalone drops out after every release).
+- **Impact:** `flush_denormals.rs`, `bench_release.rs`, `bench.rs`, `bench_gui.rs`, `nord-gui/src/audio/callback.rs`, [gui-audio](../specs/gui-audio.md). Changing the MXCSR around Rust code is outside what Rust documents as defined; the same practice is in nih-plug for the plugin.

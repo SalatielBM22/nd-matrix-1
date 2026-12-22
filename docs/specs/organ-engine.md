@@ -6,7 +6,7 @@ Specifies the 2-layer (`Organ A`, `Organ B`) physical modeling Organ Engine and 
 
 Implemented in [`crates/nord-core/src/organ/`](../../crates/nord-core/src/organ/):
 
-The lookup tables that depend on no setting (B3 wheel tables, tonewheel x table, Vox step table) are built once per process by the first constructor and shared read-only by every layer and engine ([D477](../DECISIONS.md#d477-organ-lookup-tables-are-built-once-per-process-and-shared)).
+The lookup tables that depend on no setting (B3 wheel tables, tonewheel x table, Vox step table) are built once per process by the first constructor and shared read-only by every layer and engine ([D477](../decisions/D477-organ-lookup-tables-are-built-once-per-process-and-shared.md)).
 
 | Module | Content |
 |---|---|
