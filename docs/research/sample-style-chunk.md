@@ -171,4 +171,19 @@ With `x = -64` on key 60 (position relative to `0xB10D6`):
 
 So byte 3 (`sty` bytes 85..87) is where a key starts at low velocity, and full velocity reaches the top of the table whatever the byte says. It is a per-key velocity floor, **not** a decay, attack or release time as this note first assumed. What the looked-up value scales is not traced. Each run had a second load that behaved as `x = 0`; which voice makes it is not traced. ORG cores 1 and 2 were not traced.
 
+### The key-range words of bytes 43..75 (LLE, a voice playing)
+
+Checked 2026-12-22, same setup as above, with `--wwatch pno2:0x90000:0x60000` to find where the note-on code stores, and `--probe pno2:0xE06E9:8` to read it back. At key 60 the same PNO core 2 code loads `0xB13FB` (index words of bytes 26, 27), `0xB1D0D` (`0xB1CCE` + 63) and five words from `0xB1D8E` at a stride of 129 (the float words of bytes 43, 55, 67, 89). It loads none of `0xE1202..0xE1282` or `0xC1B49..0xC1B4E`, and ORG cores 1 and 2 load none of any of these windows. This is one program without a sample, so a sample voice may read more.
+
+The word at `0xB1CCE + k` holds two 16-bit floats (`sty` bytes 47, 59, 71 are the low half and 51, 63, 75 the high half, per key range: [data/sty-send-map.csv](data/sty-send-map.csv)). The code blends them by the velocity weight, on the raw bits of the 32-bit floats, so the result runs roughly geometrically from the low half to the high half. It stores `(blend - 1) * f` at `0xE06EF`, where `f` is the high half of the word at `0xB1D8E`.
+
+Test: write both words before the key (`f` = 1.0), read `0xE06EF`, add 1.
+
+| Low half, high half | Velocity 1 | 64 | 96 | 127 |
+|---|---|---|---|---|
+| 2.0, 6.0 | 2.0 | 2.75 | 4.17 | 6.0 |
+| 6.0, 2.0 | - | 4.5 | - | 2.0 |
+
+EMPIRICAL (run). On the float bits, 2.75 is weight 0.25 and 4.17 is 0.695, the same weights as the byte 3 table above. So each pair is a value at zero velocity and a value at full velocity. Which sound parameter `blend` and `f` scale is not traced: `--rwatch` on `0xE06EF` (and on `0xE070D`, the same field one stride up) lists no load in this program, over a note held and released (3,000 ticks). The consumer may be gated by a flag or need a sample voice.
+
 Bytes 79..84 stay open. Factory data (`tools/sty_env_score.py`, 213 layers): the stored Amp release equals byte 79 in 137 layers and the largest of 79..81 in 138, so these do not separate the two, and `SampleStyle` is unchanged. Attack knob 0 with byte 88 clear is stored by 173. The stored Amp decay is none of bytes 85..87 in any of the 101 layers whose bytes are not all 127, which agrees with the velocity reading. The engine does not model the table.

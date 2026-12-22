@@ -467,6 +467,8 @@ impl Stage4Engine {
     }
 
     /// Applies Swell to the two Organ layer outputs; a no-op at the default full-swell position.
+    /// The render applies the same gains in the organ job (`generate/`).
+    #[cfg(test)]
     pub(super) fn apply_organ_swell(&self, raw: &mut [[f32; 2]; 7]) {
         let gains = self.organ_swell_gains();
         for (frame, gain) in raw.iter_mut().zip(gains) {
