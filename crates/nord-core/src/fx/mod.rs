@@ -34,6 +34,7 @@ mod fw_defaults;
 mod fw_defaults_table;
 mod fw_delay;
 mod fw_delay_fb;
+mod fw_delay_line;
 pub mod fw_delay_sync;
 mod fw_delay_table;
 pub mod fw_delay_time;
@@ -524,6 +525,8 @@ pub struct LayerFxChain {
     delay_lp_state: [f32; 2],
     /// Firmware feedback filter of `FirmwareFx::delay_fb_filter`.
     fw_delay_filter: fw_delay_fb::FeedbackFilter,
+    /// Level ratio and packed storage of `FirmwareFx::delay_line`.
+    fw_delay_line: fw_delay_line::FwDelayLine,
     delay_hp_state: [f32; 2],
     fdn_bufs: Box<[[f32; FDN_BUF_LEN]; FDN_SIZE]>,
     fdn_write_indices: [usize; FDN_SIZE],
@@ -677,6 +680,7 @@ impl LayerFxChain {
             dfx_ap_idx: [0; 4],
             delay_lp_state: [0.0; 2],
             fw_delay_filter: fw_delay_fb::FeedbackFilter::default(),
+            fw_delay_line: fw_delay_line::FwDelayLine::default(),
             delay_hp_state: [0.0; 2],
             fdn_bufs: crate::heap_array::zeroed_rows::<FDN_SIZE, FDN_BUF_LEN>(),
             fdn_write_indices: [0; FDN_SIZE],
