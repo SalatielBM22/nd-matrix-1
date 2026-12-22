@@ -22,7 +22,7 @@ Make the native core match the firmware on every factory program, with the LLE a
 - [x] LLE side measured for the 41 `sample_bc` programs with the stand-in sample (ns4-syl1, D400); code-read rows retagged ASSUMED.
 - [ ] Local session: run the plan with the program's own sample on A, B, C; offset equal within 1 dB, or add an opt-in per-layer constant and a decision.
 
-Update 2026-12-22: own-sample runs done; a lone B or C voice in the LLE takes layer A's fader (note s5). Open: who sets `rec+0x33`.
+Update 2026-12-22: own-sample runs done; a lone B or C voice in the LLE takes layer A's fader (note s5). Cause: the ARM sends `rec+0x33` = 2 x rank among enabled layers (s5.1). Open: hardware fader check.
 
 ## Out of Scope
 Real-time, piano layer B, any default audio change.

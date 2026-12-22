@@ -105,4 +105,19 @@ Native minus LLE over the held note in the A variants, with each program's own s
 
 **Conclusion.** Section 4's pass criterion (same offset on A, B and C) cannot be tested with single-layer variants: the LLE level of B or C is layer A's. Whether the frame word of a lone B or C voice is a harness effect (the stand-in bind) or what the firmware does is not decided. No native change.
 
-**Next.** Find who sets the voice record word `rec+0x33` for a lone layer B or C voice (ARM side, or `nord-lle` `sample_bind.rs`), and check the same word on a program with A disabled and B on as stored by the hardware.
+### 5.1 Cause: the SY output word counts enabled layers
+
+`lle_engine_run --dump-msgs` on the variants, message `DM(0x92433)` (the voice record word `rec+0x33`):
+
+| Enabled synth layers (Sample voice) | Word sent | Tag |
+|---|---|---|
+| A only | 0 | EMPIRICAL |
+| B only | 0 | EMPIRICAL |
+| C only | 0 | EMPIRICAL |
+| A (level 0.3) and B | 2 | EMPIRICAL |
+| A (level 0.3) and C | 2 | EMPIRICAL |
+| Pillow Fight unedited (A, B, C) | 2 for the first Sample voice (B) | EMPIRICAL |
+
+So the word is `2 x` the rank of the layer among the enabled ones, not `2 x` the layer letter ([sample-sy-slots](sample-sy-slots.md) s2 saw only programs where the two agree). ARM `0xC01E1410` forms it as twice a slot number derived from a field (`+0x24`) of a per-layer object, and `0xC01E18A4` stores it (static read with capstone, EMPIRICAL). The layer level words stay by letter (`DM(0xC28D1)`, `0xC28E0`, `0xC28EF`), and no integer word of the FX boot log differs between the A-only and B-only variants, so nothing seen tells FX1 that slot 0 holds layer B.
+
+**Open.** Whether the hardware does the same, or the harness misses a step (who writes the `+0x24` field, or a second FX input map). A hardware check settles it: on a program with only Synth layer B playing a sample, move the fader of layer A (off) and then of layer B and hear which one changes the level.
