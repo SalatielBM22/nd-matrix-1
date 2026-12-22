@@ -156,6 +156,12 @@ pub struct FirmwareFx {
     /// the hardware drive knob does anything under type 7 is unconfirmed (ASSUMED). Not in
     /// `FX_PORT_NAMES`, not in `ALL`.
     pub to_rotary_no_drive: bool,
+    /// Opt-in: the firmware Amp EQ and compressor run once per DSP frame (43,402.34 Hz) behind
+    /// their own rate converter, like the amp and reverb stages, so the tone stack's response in
+    /// Hz and the compressor's attack and release are the firmware's (`fx/amp_tone.rs`). Adds
+    /// about 0.8 ms of latency per layer. Needs the FX rate match; only read with `eq` or
+    /// `compressor`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub eq_comp_rate: bool,
 }
 
 impl Default for FirmwareFx {
@@ -212,6 +218,7 @@ impl FirmwareFx {
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
+        eq_comp_rate: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -252,6 +259,7 @@ impl FirmwareFx {
         delay_ping_pong: false,
         delay_swing: false,
         to_rotary_no_drive: false,
+        eq_comp_rate: false,
     };
 }
 

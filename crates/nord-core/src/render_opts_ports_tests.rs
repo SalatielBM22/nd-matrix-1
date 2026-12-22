@@ -439,3 +439,13 @@ fn to_rotary_bypass_is_off_by_default_and_reaches_every_fx_chain() {
     o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.to_rotary_no_drive));
 }
+
+#[test]
+fn eq_comp_rate_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.eq_comp_rate);
+    let o = FirmwareOptions::from_args(&args(&["--fx-eq-comp-rate"])).unwrap();
+    assert!(o.fx.eq_comp_rate && o.summary().contains("fx-eq-comp-rate"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.eq_comp_rate));
+}
