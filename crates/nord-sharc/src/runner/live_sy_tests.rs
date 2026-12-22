@@ -155,6 +155,33 @@ fn a_pass_runs_isrs_per_pass_audio_interrupts_and_reads_the_frame() {
 }
 
 #[test]
+fn one_interrupt_per_pass_taps_the_plain_frame_and_then_the_packed_one() {
+    let mut c = core_with_rti_vectors();
+    c.dm_write(FRAME_POINTER, 0x9_4000).unwrap();
+    // layer A L R at word 0, layer B at word 2; the packed slice is 40 words behind
+    let plain = [0.5f32, -0.25, 0.125, -0.0625];
+    let next = [0.375f32, -0.4375, 0.25, -0.125];
+    for (k, (a, b)) in plain.iter().zip(next).enumerate() {
+        c.dm_write(0x9_4000 + k as u32, a.to_bits()).unwrap();
+        c.dm_write(0x9_4028 + k as u32, 0x8000_0000 | (b.to_bits() >> 1))
+            .unwrap();
+    }
+    let frame = |l: f32, r: f32| [l.to_bits(), r.to_bits()];
+    let mut one = SyModel::new(1);
+    one.tap_layers = true;
+    assert!(one.pass(&mut c).1, "{:?}", one.take_error());
+    assert_eq!(one.frames(), [frame(0.5, -0.25), frame(0.375, -0.4375)]);
+    assert_eq!(
+        one.layer_frames(0),
+        [frame(0.125, -0.0625), frame(0.25, -0.125)]
+    );
+    // two interrupts per pass keep the old tap: the plain frame of each
+    let mut two = SyModel::new(2);
+    assert!(two.pass(&mut c).1, "{:?}", two.take_error());
+    assert_eq!(two.frames(), [frame(0.5, -0.25), frame(0.5, -0.25)]);
+}
+
+#[test]
 fn a_stuck_interrupt_is_reported_not_hung() {
     let mut c = core_with_rti_vectors();
     // vector 17 at a pc that never returns: overwrite its RTI with NOPs is not needed, ask
