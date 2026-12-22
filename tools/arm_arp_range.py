@@ -10,6 +10,12 @@ chord, 12). Committed output is numbers only.
         target/fw_unpacked/bank0_SRAM.bin --eeprom target/oled/eeprom.bin \
         ".reference/progs/Horizon Whl.ns4p" --raw 47 --out /tmp/r47.json
     python tools/arm_arp_range.py collect DIR --csv docs/research/data/arp-range-span.csv
+
+With `--morphed X` the patched raw value is followed by a Morph dispatch of the fraction `X`
+(Q16.16) to layer C before the keys go down, to read how the firmware treats a morphed Range:
+
+    python tools/arm_arp_range.py run ... ".reference/progs/Horizon Whl.ns4p" --raw 7 \
+        --morphed 7.5 --keys 60,64,67 --seconds 2 --tempo 120 --out /tmp/m.json
 """
 
 from __future__ import annotations
@@ -23,6 +29,27 @@ LOWEST = 60
 KEYS = tuple(range(LOWEST, LOWEST + 12))
 CSV_HEADER = "raw,top_note,span_semitones,distinct_notes"
 DOWN = 1
+LAYER_C_STORE = "synth6"
+PARAM_TABLE = Path(__file__).resolve().parents[1] / "docs/research/arm-edit-params.csv"
+
+
+def q16(value: float) -> int:
+    """A morphed value as the firmware dispatches it (Q16.16)."""
+    if not 0 <= value <= 127:
+        raise ValueError(f"Range is 0..127, got {value}")
+    return round(value * 65536)
+
+
+def dispatch_range(emu, value: float) -> None:  # noqa: ANN001  # pragma: no cover - ARM run
+    import arm_edit_capture as aec
+    import arm_morph_census as mc
+    import arm_program_morph as am
+
+    if not any(b <= aec.SCRATCH <= e for b, e, _ in emu.uc.mem_regions()):
+        emu.uc.mem_map(aec.SCRATCH, 0x1000)
+    ids = {name: eid for eid, name in am.id_names(PARAM_TABLE).items()}
+    store = mc.all_stores(emu)[LAYER_C_STORE]
+    aec.apply_value(emu, store, ids["Edt_Syn_kArpRange"], q16(value), window=2_000_000)
 
 
 def predicted_pool(keys: list[int], raw: int) -> list[int]:
@@ -89,6 +116,8 @@ def run(ns) -> dict:  # noqa: ANN001  # pragma: no cover - needs the local firmw
     rec.objects.clear()
     rec.restart_masters()
     ast.run_ticking(emu, ev.INSNS_PER_TICK * 3, per_tick=ev.INSNS_PER_TICK)
+    if ns.morphed is not None:
+        dispatch_range(emu, ns.morphed)
     for key in ns.keys:
         rig.send(kd.note_on(key, 100))
     for tick in range(int(ns.seconds * ev.TICK_HZ)):
@@ -96,8 +125,8 @@ def run(ns) -> dict:  # noqa: ANN001  # pragma: no cover - needs the local firmw
         sv.pump(emu)
         rec.snapshot(tick)
     notes = [n for snap in rec.voice for n in snap["notes"]]
-    return {"raw": ns.raw, "keys": ns.keys, "seconds": ns.seconds, "notes": notes,
-            "voices": [s["notes"] for s in rec.voice]}  # fmt: skip
+    return {"raw": ns.raw, "morphed": ns.morphed, "keys": ns.keys, "seconds": ns.seconds,
+            "notes": notes, "voices": [s["notes"] for s in rec.voice]}  # fmt: skip
 
 
 def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
@@ -112,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
     r.add_argument("--keys", type=lambda t: [int(k) for k in t.split(",")], default=list(KEYS))
     r.add_argument("--seconds", type=float, default=0.5)
     r.add_argument("--tempo", type=float, default=300.0)
+    r.add_argument("--morphed", type=float, help="fraction to dispatch after the load")
     r.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("collect")
     c.add_argument("dir", type=Path)

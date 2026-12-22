@@ -1271,6 +1271,7 @@ impl FirmwareOptions {
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
         o.fx.clean_drive |= has("--fx-clean-drive");
         o.fx.eq_comp_rate |= has("--fx-eq-comp-rate");
+        o.fx.mod1_rate_morph |= has("--fx-mod1-rate-morph");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -2157,6 +2158,7 @@ impl FirmwareOptions {
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
             (self.fx.clean_drive, "fx-clean-drive"),
             (self.fx.eq_comp_rate, "fx-eq-comp-rate"),
+            (self.fx.mod1_rate_morph, "fx-mod1-rate-morph"),
         ] {
             if on {
                 parts.push(name.into());

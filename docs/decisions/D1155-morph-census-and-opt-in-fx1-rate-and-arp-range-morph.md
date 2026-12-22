@@ -1,0 +1,14 @@
+### D1155. The Fx1 rate and arp range Morph are opt-in
+- **Status:** proposed 2026-12-22.
+- **Decided by:** the task's rule that verified ports are opt-in; owner to confirm. A default change needs the owner.
+- **Context:** A census over the 384 factory programs ([morph-census](../research/morph-census.md)) found two Morph targets the native core did not play. The Fx1 rate Morph never reached the firmware Mod 1 stages, which are the default path. The arp range depths were dropped when a program was decoded.
+- **Decision:**
+  - `FirmwareFx::mod1_rate_morph` (`--fx-mod1-rate-morph`) plays the Fx1 rate Morph with the ARM's per type fraction law. It is off by default and not in `FirmwareFx::ALL`.
+  - The arp range Morph plays under the existing `--synth-arp-range-law` (D1083), rounded half up, in the Up, Down and Up/Down walks. No new flag.
+  - The morphed range is held apart from the panel value (`SynthLayer::arp_range_morphed`), so a saved program keeps the base.
+- **Why:** Both laws were measured on the ARM. The Fx1 rate port changes the sound of factory programs, so it must not change the default. The range Morph reads the Range value through the D1083 law, which is already opt-in.
+- **Alternatives:**
+  - Make the Fx1 rate Morph default: rejected, a default change needs the owner's approval.
+  - A separate flag for the arp range Morph: rejected, it has no meaning without the range law.
+  - Apply the range Morph to the ZIG ZAG walk as well: rejected, that ARM walk has not been captured.
+- **Impact:** The default render is bit identical. With `--fx-mod1-rate-morph`, EP Chop Whl and Clean Marimba AT react to the wheel or aftertouch on the Fx1 rate. FM Harpies, the one factory program with an arp range Morph, uses ZIG ZAG and does not change.

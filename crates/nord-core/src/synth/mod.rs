@@ -586,6 +586,9 @@ pub struct SynthLayer {
     /// Stored RANGE value `0..=127` of the program (`apply_arp_modes`); the firmware walk reads its
     /// span while it still projects onto `arp_octave_range` and `perf.range_extra_thirds`.
     pub arp_range_raw: u8,
+    /// Range raw under a Morph, what the firmware walk plays instead of the panel value
+    /// (`synth_morph.rs`; `None` without a depth). The panel fields keep the base.
+    pub arp_range_morphed: Option<u8>,
     /// Arp / Poly notes end after the firmware gate (2/3 of a step for the plain arpeggio and an
     /// `E` step, see `arp_gate.rs`) instead of lasting to the next step. On by default (D168): the
     /// ARM never writes the pattern object flag after its constructor, so 2/3 is the firmware
@@ -770,6 +773,7 @@ impl SynthLayer {
             arp_firmware_walk: true,
             arp_range_law: false,
             arp_range_raw: 0,
+            arp_range_morphed: None,
             arp_firmware_gate: true,
             arp_rate_bpm: 120.0,
             arp_step: 0,

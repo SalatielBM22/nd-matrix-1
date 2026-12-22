@@ -184,6 +184,8 @@ pub(super) fn rm_rate_word(v: usize) -> u32 {
 pub(super) struct FwMod1Rest {
     ty: u8,
     exact_laws: bool,
+    /// Fraction of a step above the rate value (a Morph, `fx::mod1_rate_morph`).
+    rate_frac: f32,
     st: Mod2State,
     phase_scale: f64,
     input: [[f32; 2]; 4],
@@ -228,6 +230,7 @@ impl FwMod1Rest {
         let mut me = Self {
             ty,
             exact_laws: false,
+            rate_frac: 0.0,
             st,
             phase_scale: crate::organ::FIRMWARE_FRAME_RATE_HZ / f64::from(fs),
             input: [[0.0; 2]; 4],
@@ -321,31 +324,42 @@ impl FwMod1Rest {
         let Some(sp) = spec(self.ty) else { return };
         for (laws, v, is_rate) in [(sp.amt, amount, false), (sp.rate, rate, true)] {
             for law in laws {
-                // The RM phase increment and the A-WAH rate are not linear between the 11 samples:
-                // they have 44 knots (`fw_mod1_dense`, VERIFIED at the knots, D100). With
-                // `exact_laws` (`FirmwareFx::mod_fx_laws`), RM uses the 128-entry ARM table and
-                // A-WAH uses `(v / 256)^2` (VERIFIED at all 0..=127 values).
-                let mut x = if is_rate
-                    && self.exact_laws
-                    && matches!(self.ty, 4 | 5)
-                    && law.off == -32
-                {
-                    RM_RATE_128[v.min(127) as usize] as i32 as f32
-                } else if is_rate && self.exact_laws && matches!(self.ty, 6 | 7) && law.off == -20 {
-                    let s = v.min(127) as f32 / 256.0;
-                    s * s
-                } else {
-                    match is_rate.then(|| dense::dense(self.ty, law.off)).flatten() {
-                        Some(w) => dense::eval(w, law.float, v),
-                        None => eval(law, v),
-                    }
-                };
+                let mut x = self.law_value(law, v, is_rate);
+                // A Morph fraction: the word between the two neighbouring steps.
+                if is_rate && self.rate_frac > 0.0 {
+                    let next = self.law_value(law, v + 1, true);
+                    x += (next - x) * self.rate_frac;
+                }
                 if sp.phase.contains(&law.off) {
                     x = (f64::from(x) * self.phase_scale).round() as f32;
                 }
                 self.st.ctx[index(law.off)] = to_word(law, x);
             }
         }
+    }
+
+    /// The value of one parameter word law at the 7 bit value `v`, before the phase scaling.
+    fn law_value(&self, law: &Law, v: u32, is_rate: bool) -> f32 {
+        // The RM phase increment and the A-WAH rate are not linear between the 11 samples:
+        // they have 44 knots (`fw_mod1_dense`, VERIFIED at the knots, D100). With
+        // `exact_laws` (`FirmwareFx::mod_fx_laws`), RM uses the 128-entry ARM table and
+        // A-WAH uses `(v / 256)^2` (VERIFIED at all 0..=127 values).
+        if is_rate && self.exact_laws && matches!(self.ty, 4 | 5) && law.off == -32 {
+            RM_RATE_128[v.min(127) as usize] as i32 as f32
+        } else if is_rate && self.exact_laws && matches!(self.ty, 6 | 7) && law.off == -20 {
+            let s = v.min(127) as f32 / 256.0;
+            s * s
+        } else {
+            match is_rate.then(|| dense::dense(self.ty, law.off)).flatten() {
+                Some(w) => dense::eval(w, law.float, v),
+                None => eval(law, v),
+            }
+        }
+    }
+
+    /// Fraction added to the rate value by the next [`Self::set_params`].
+    pub(super) fn set_rate_fraction(&mut self, frac: f32) {
+        self.rate_frac = frac;
     }
 
     /// Pushes one frame and returns the frame of the previous block at the same position.
