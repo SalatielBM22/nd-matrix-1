@@ -17,10 +17,10 @@ transmit / receive with or without a stop, `ICSTR` ready flags (`ARDY`, `RRDY`, 
     bus.write(I2C_MDR, MDR_STT | MDR_STP | MDR_MST | MDR_TRX)
     bus.write(I2C_DXR, 0x12); bus.write(I2C_DXR, 0x34)      # address 0x1234
 
-Register offsets, bit positions and the interaction with the driver are ASSUMED from the TI
-AM1808 TRM layout and corroborated by the driver's own polling masks (`tst #0xc`, `tst #0x400`,
-`orr #0x800`, `orr #0x8000`); the EEPROM size (64 KB, 16-bit address) is VERIFIED by the addresses
-the firmware writes (`0x0000..0xFFFF` on every slave).
+Register offsets and flag bit positions are VERIFIED against the AM1705 data sheet and AM17x TRM
+(`tools/check_am17x.py`, D460); the interaction with the driver is read from its own polling masks
+(`tst #0xc`, `tst #0x400`, `orr #0x800`, `orr #0x8000`); the EEPROM size (64 KB, 16-bit address) is
+VERIFIED by the addresses the firmware writes (`0x0000..0xFFFF` on every slave).
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 
 I2C_BASE = 0x01C22000
 I2C_SIZE = 0x1000
-# ASSUMED: TI I2C register offsets (AM1808 TRM), see the module docstring.
+# VERIFIED: TI I2C register offsets, `tools/check_am17x.py` (see the module docstring).
 I2C_STR, I2C_CNT, I2C_DRR, I2C_SAR, I2C_DXR, I2C_MDR = 0x08, 0x14, 0x18, 0x1C, 0x20, 0x24
 # ICSTR bits.
 STR_NACK, STR_ARDY, STR_RRDY, STR_XRDY, STR_BB = 0x02, 0x04, 0x08, 0x10, 0x1000
