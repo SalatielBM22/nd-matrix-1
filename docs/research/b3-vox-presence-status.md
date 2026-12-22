@@ -45,7 +45,7 @@ D315 ([organ-level-per-engine](organ-level-per-engine.md), follow-up 2) asked wh
 | Vibrato on | 6, +0.9, 5.7 | 10, -5.6, 5.8 |
 | Split | 6, -4.1, 5.4 | 10, -4.6, 6.4 |
 
-`EMPIRICAL`: no feature removes the spread (the sd stays 5 to 6 dB on both sides). Vibrato has the largest median difference, inside one sd at n = 16, so it is a lead to test on the same program with vibrato on and off, not a result. No code change.
+`EMPIRICAL`: no feature removes the spread (the sd stays 5 to 6 dB on both sides). Vibrato has a large median difference (rotary differs more, with n = 1 on one side) at n = 16, so it is a lead to test on the same program with vibrato on and off, not a result. No code change.
 
 ## Implications
 
