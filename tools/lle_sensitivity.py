@@ -192,11 +192,20 @@ def run(cmd: list[str], cwd: Path, timeout: int) -> str:
     return p.stdout + p.stderr
 
 
+def build_binaries(cmd: list[str], cwd: Path, timeout: int) -> None:
+    """Runs the build and raises unless it succeeds, so an old binary is never measured."""
+    try:
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError(f"build timed out after {timeout} s") from e
+    if p.returncode != 0:
+        raise RuntimeError(f"build failed:\n{(p.stdout + p.stderr)[-2000:]}")
+
+
 def measure(tree: Path, images: Path, ticks: int) -> dict[str, str]:
     build = ["cargo", "build", "--release", "-p", "nord-tools"]
     build += ["--bin", "lle_engine_run", "--bin", "arm-poll-census"]
-    if "error" in (log := run(build, tree, 1800)) and "Finished" not in log:
-        raise RuntimeError(f"build failed:\n{log[-2000:]}")
+    build_binaries(build, tree, 1800)
     engine = run(
         [str(tree / "target/release/lle_engine_run"), "--dir", str(images)]
         + ["--ticks", str(ticks), "--runs", "1", "--delivery"]

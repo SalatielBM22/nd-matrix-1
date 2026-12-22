@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import lle_sensitivity as s
@@ -44,3 +45,19 @@ def test_reports_are_parsed_and_compared():
     assert s.describe(base, base | {"arm": "ff"}) == "same output (ARM state hash differs)"
     assert s.describe(base, base | {"order": "1", "fx2": "2"}) == "moved: order cores(fx2)"
     assert s.describe(base, {}) == "run did not finish"
+
+
+@pytest.mark.parametrize(
+    ("code", "timeout", "message"),
+    [("raise SystemExit(1)", 60, "build failed"), ("import time; time.sleep(30)", 1, "timed out")],
+)
+def test_a_failed_or_timed_out_build_stops_the_measurement(tmp_path, code, timeout, message):
+    with pytest.raises(RuntimeError, match=message):
+        s.build_binaries([sys.executable, "-c", code], tmp_path, timeout)
+
+
+def test_a_successful_build_returns_nothing(tmp_path):
+    assert (
+        s.build_binaries([sys.executable, "-c", "print('error: not a failure')"], tmp_path, 60)
+        is None
+    )
