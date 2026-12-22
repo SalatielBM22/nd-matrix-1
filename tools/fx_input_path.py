@@ -10,6 +10,9 @@ master level word `DM(0xB6518)` is 1.0 (0 in the image; ARM writer: `tools/arm_m
     python tools/fx_input_path.py FX/core1_sram.bin pno          # PNO 2D words -> output
     python tools/fx_input_path.py FX/core1_sram.bin dac          # output words -> DAC word
     python tools/fx_input_path.py FX/core1_sram.bin interp       # the 2x bus interpolator
+    python tools/fx_input_path.py FX/core1_sram.bin organ        # the ungated strip words
+
+`organ` follows `docs/research/organ-fx1-bus.md`: the words the organ lane arrives on.
 
 `FX/core1_sram.bin` comes from `tools/ns4_dsp_ldr.py dsp_image_0_FX.bin --sram FX`. Needs the built
 `sharc-org` (`cargo build --release -p nord-sharc`). Nothing here is committed data.
@@ -37,6 +40,10 @@ ACCUMULATOR, FILTERED = 0xC2862, 0xC2872
 #: SMP word signs for the interpolator probe: a constant, and frame A against frame B (the
 #: highest frequency the input frames can carry).
 INTERP_PATTERNS = {"dc": (1, 1, 1, 1), "nyquist": (1, 1, -1, -1)}
+#: Ungated strip words of the `0xC01BC` buffer set, by strip offset (`organ-fx1-bus.md`).
+UNGATED_WORDS = {0x68: 0xC0224, 0x6C: 0xC0228, 0x70: 0xC022C}
+#: Where the input stage holds them (three slots of 8 words) and the second output accumulator.
+HELD, ACCUMULATOR_B = 0xC04A8, 0xC286A
 OUT_WORD = 0xC04D8
 TX_WORD = 0xC0430
 
@@ -82,6 +89,22 @@ def interp(exe: str, image: str, passes: int, level: float) -> None:
             print(f"{pattern:7s} {name} {values}")
 
 
+def ungated_pokes(addr: int, level: float) -> list[tuple[int, float]]:
+    """Four distinct values (`level` times 1, 2, 3, 4) at one ungated word set, master at 1.0."""
+    return [*((addr + k, level * (k + 1)) for k in range(4)), (MASTER_LEVEL, 1.0)]
+
+
+def organ(exe: str, image: str, passes: int, level: float) -> None:
+    """Print where each ungated word set lands: held slot, both accumulators, output words."""
+    dumps = [(HELD, 24), (ACCUMULATOR, 4), (ACCUMULATOR_B, 4), (OUT_WORD, 16)]
+    for offset, addr in UNGATED_WORDS.items():
+        got = run(exe, image, passes, ungated_pokes(addr, level), dumps)
+        print(f"strip +0x{offset:02X} (DM 0x{addr:X}):")
+        for dump_addr, _ in dumps:
+            values = " ".join(f"{bits_f32(w):+.4f}" for w in got[dump_addr])
+            print(f"  0x{dump_addr:X}: {values}")
+
+
 def gain(out: float, inp: float) -> float:
     return out / inp
 
@@ -101,7 +124,7 @@ def run(exe: str, image: str, passes: int, pokes, dumps) -> dict[int, list[int]]
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("image")
-    ap.add_argument("what", choices=["smp", "pno", "dac", "interp"])
+    ap.add_argument("what", choices=["smp", "pno", "dac", "interp", "organ"])
     ap.add_argument("--exe", default="target/release/sharc-org")
     ap.add_argument("--passes", type=int, default=1500)
     ap.add_argument("--level", type=float, default=0.25)
@@ -109,6 +132,9 @@ def main(argv: list[str]) -> int:
     master = [(MASTER_LEVEL, 1.0)]
     if a.what == "interp":
         interp(a.exe, a.image, a.passes, a.level)
+        return 0
+    if a.what == "organ":
+        organ(a.exe, a.image, a.passes, a.level)
         return 0
     if a.what == "dac":
         pokes = [(OUT_WORD + k, a.level) for k in (0, 1)] + [

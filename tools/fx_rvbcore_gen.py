@@ -224,15 +224,8 @@ def steps_rust() -> tuple[str, int, int]:
     return "\n".join(lines), n_run, n_pass
 
 
-def words_rust() -> str:
-    """The Rust source of `fw_rvb_words.rs` from the two CSV files."""
-    inst = []
-    with open(DATA / "fx-reverb-instance.csv", newline="") as f:
-        for r in csv.DictReader(f):
-            if r["core"] == "2":
-                inst.append((int(r["ctx"]), int(r["word"], 16)))
-    plain = [(c, w) for c, w in inst if w not in REGIONS]
-    ptrs = [(c, REGION_IDS[REGIONS[w]]) for c, w in inst if w in REGIONS]
+def type_words() -> dict[int, list[tuple[int, int]]]:
+    """`{type: sorted (ctx offset, word)}` of types 0 and 1, the organ unit's capture."""
     types: dict[int, list[tuple[int, int]]] = {0: [], 1: []}
     with open(DATA / "fx-type-words.csv", newline="") as f:
         for r in csv.DictReader(f):
@@ -243,6 +236,45 @@ def words_rust() -> str:
     for t in types.values():
         t.sort()
     assert len({len(t) for t in types.values()}) == 1
+    return types
+
+
+#: `c[0]` of the synth unit L6 reverb row in the probe CSV (VERIFIED: with it all 39 type words of
+#: both types equal the capture at colour Normal).
+PROBE_CTX = 0xB243A
+
+
+def colour_words(types: dict[int, list[tuple[int, int]]]) -> list[list[list[tuple[int, int]]]]:
+    """`[type][Dark, Bright]` = the `(ctx offset, word)` pairs `kRvbColor` changes against the type
+    words, from the ARM probe (`fx-reverb-spring-probe.csv`, unit L6, core 2)."""
+    probe: dict[tuple[int, int], dict[int, int]] = {}
+    with open(DATA / "fx-reverb-spring-probe.csv", newline="") as f:
+        for r in csv.DictReader(f):
+            if r["core"] == "2":
+                key = (int(r["type"]), int(r["color"]))
+                probe.setdefault(key, {})[int(r["dm_word"], 16) - PROBE_CTX] = int(r["word"], 16)
+    out = []
+    for t in (0, 1):
+        base = dict(types[t])
+        assert probe[t, 0] == base, f"type {t}: the Normal probe is not the type block"
+        out.append([])
+        for colour in (1, 2):
+            assert probe[t, colour].keys() == base.keys()
+            out[t].append(sorted((c, w) for c, w in probe[t, colour].items() if base[c] != w))
+    return out
+
+
+def words_rust() -> str:
+    """The Rust source of `fw_rvb_words.rs` from the three CSV files."""
+    inst = []
+    with open(DATA / "fx-reverb-instance.csv", newline="") as f:
+        for r in csv.DictReader(f):
+            if r["core"] == "2":
+                inst.append((int(r["ctx"]), int(r["word"], 16)))
+    plain = [(c, w) for c, w in inst if w not in REGIONS]
+    ptrs = [(c, REGION_IDS[REGIONS[w]]) for c, w in inst if w in REGIONS]
+    types = type_words()
+    colours = colour_words(types)
     out = [
         "//! The derived numeric words of the firmware reverb instance and of types 0 and 1.",
         "//!",
@@ -277,6 +309,27 @@ def words_rust() -> str:
         ],
         "];",
         "",
+        "/// `[type][Dark, Bright]`: the `(ctx offset, word)` pairs `kRvbColor` 1 and 2 change against",
+        "/// the type words, the output filter `c[12..=16]` and for type 1 Bright also `c[-11]`.",
+        "/// VERIFIED: ARM capture (`docs/research/data/fx-reverb-spring-probe.csv`), equal on an organ",
+        "/// and two synth units; oracle response in `tests_fw_rvb_golden_data.rs`",
+        "/// (`docs/research/fx-reverb-spring-color.md`).",
+        "#[rustfmt::skip]",
+        "pub(super) const COLOUR_WORDS: [[&[(i8, u32)]; 2]; 2] = [",
+        *[
+            line
+            for t in (0, 1)
+            for line in (
+                "    [",
+                *[
+                    "        &[" + ", ".join(f"({c}, {w:#010x})" for c, w in words) + "],"
+                    for words in colours[t]
+                ],
+                "    ],",
+            )
+        ],
+        "];",
+        "",
         "#[cfg(test)]",
         "mod tests {",
         "    use super::*;",
@@ -289,6 +342,11 @@ def words_rust() -> str:
         "        let tap = |t: usize, c: i8| TYPE_WORDS[t].iter().find(|e| e.0 == c).map(|e| e.1);",
         '        assert_eq!(tap(0, 43), Some(0xFFFF_F59E), "line A tap -2658");',
         '        assert_eq!(tap(1, 48), Some(0xFFFF_F01C), "line B tap -4068");',
+        "        for words in COLOUR_WORDS.iter().flatten() {",
+        "            assert!(words",
+        "                .iter()",
+        "                .all(|&(c, _)| c == -11 || (12..=16).contains(&c)));",
+        "        }",
         "    }",
         "}",
         "",

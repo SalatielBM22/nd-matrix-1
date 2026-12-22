@@ -30,8 +30,8 @@ Status words: `match` (level delta below 0.01 dB and null depth below -70 dB aft
 | Reverb types 0, 2 to 5, 7 to 11 | match, all | differs: wet level +9 to +17 dB at amount 127, first echo 3 to 4 times later, T60 differs |
 | Reverb type 6 (Stage), Spring variation (type 1), compressor row words | match (2026-12-21, [fx-lle-coverage](fx-lle-coverage.md) s2) | see section 4 |
 | Compressor | match | engine 1.7 to 10.9 dB lower than the port (makeup gain, section 6.5) |
-| EQ | not run live (tone stack stays 2-frame, section 5) | within 2 dB, band deltas up to 5 dB at the shelf edges |
-| Amp drive + cabinet | not runnable (tables in the PNO image) | modes 1 to 6: +4 to +24 dB at drive 5; +14 to +35 dB at drive 10 (section 4.6); modes 7 to 9 equal |
+| EQ | match, both routines, 56 of 56 (2026-12-22, section 3.5) | within 2 dB, band deltas up to 5 dB at the shelf edges |
+| Amp drive + cabinet | not in the live chain; organ chip copies equal the goldens of the port word for word ([fx-amp-pno-lane](fx-amp-pno-lane.md)) | modes 1 to 6: +4 to +24 dB at drive 5; +14 to +35 dB at drive 10 (section 4.6); modes 7 to 9 equal |
 | Delay | not wired (`FwDelay`) | level -2.9 .. +1.1 dB, echo time equal (411 ms) |
 | Delay feedback FX (types 2 to 11) | not runnable (no port) | engine only |
 | Rotary / Leslie | not runnable: gate `0x1256AD` not installable (D135, D148, D155) | not runnable |
@@ -98,6 +98,15 @@ Reverb type 0 (Spring) and 2 to 11 run through the live reverb routine. Stage (6
 |---|---|---|---|---|---|---|
 | Compressor | 0 | 8 | 0.00 | -553 .. -117 | noise r64 a127 | match |
 | identity | 0 | 4 | 0.00 | -548 .. -156 | notes r64 a64 | match |
+
+### 3.5 Amp EQ tone stack
+
+Added 2026-12-22. 7 settings of bass, mid, treble and mid index (piano words), 4 stimuli, for both routines ([fx-eq-words](fx-eq-words.md) s8).
+
+| Routine | Frames per call | Cases | Max level delta (dB) | Null depth range (dB) | Lag | Status |
+|---|---|---|---|---|---|---|
+| `0x124D68` | 2 | 28 | 0.00 | -166 .. -138 | 0 | match |
+| `0x124E0B` | 4 | 28 | 0.00 | -167 .. -137 | -4 | match |
 
 ## 4. Engine against port (step B)
 
@@ -170,7 +179,7 @@ Engine minus port; the engine level falls with the amount where the port does no
 
 ### 4.5 EQ (bass, mid, treble at +-12 dB)
 
-Level in 0.1 .. 1.8 dB, shelf corners differ by up to 5 dB in the octave next to each corner (the engine biquads against the firmware tone stack). Not run live (section 5).
+Level in 0.1 .. 1.8 dB, shelf corners differ by up to 5 dB in the octave next to each corner (the engine biquads against the firmware tone stack).
 
 | Setting | Level engine - port, noise (dB) | Band delta 31-63 .. 8-16k (dB) |
 |---|---|---|
@@ -209,8 +218,7 @@ The drive 10 column was re-measured on 2026-12-22 after the fix of section 6.3 (
 | Item | Why | Next |
 |---|---|---|
 | Rotary / Leslie | Gate `0x1256AD` is not in the static FX / ORG / PNO images and no recall installs it (D135, D148, D155). Recorded only. | [leslie-gate](leslie-gate.md) follow-ups |
-| EQ tone stack | The port stays 2-frame and the live pass is 4 frames; the same granularity fix as Mod 1 was not applied. Engine against port is reported (4.5). | add a 4-frame option as for `FwMod1Rest` |
-| Amp drive + cabinet | The live install failed ("pass 0 did not return to the poll loop"); the shaper tables live in the PNO image, not the FX image. | PNO-lane install |
+| Amp drive + cabinet, live chain | The live install failed ("pass 0 did not return to the poll loop"). The routines are verified by direct calls, on FX core 2 ([fx-type-map](fx-type-map.md) s8, s10) and on the organ chip ([fx-amp-pno-lane](fx-amp-pno-lane.md), 2026-12-22). | cabinet B of the synth units |
 | `FwDelay` | Not wired into `LayerFxChain`; the delay is engine only plus the delay-law port. | wire, then compare |
 | Delay feedback FX (types 2 to 11) | No port. Engine rows only in `fx-engine-vs-fw.csv` (`delayfx`). | port first |
 
@@ -248,13 +256,13 @@ The live stage output replaces the FX bus, and every type gives the same chain g
 
 - Every wired FX port equals the FX chip (match, section 3); the engine path does not, except dry-level cases and the Delay time.
 - The ports are therefore the better source for 1:1 parity. Flipping a default to the ports needs the owner's OK (D22, D145); this work changes none.
-- The only new runtime option is `LayerFxChain::mod1_rest_frames` (default 2, set 4 to match the live pass).
+- Runtime options from this harness, both off by default: `LayerFxChain::mod1_rest_frames` (default 2, set 4 to match the live pass) and `FirmwareFx::eq_unit_calls` (`--eq-unit-calls`, section 3.5).
 
 ## 9. Follow-ups
 
 - OQ38: real Mod 1 call count (amp drive 127 is closed, [fx-amp-drive-127](fx-amp-drive-127.md)).
-- Amp drive and Leslie need the PNO lane installed on the SHARC oracle.
-- 4-frame option for the EQ tone stack and live compare.
+- Leslie needs the PNO lane installed on the SHARC oracle; the synth units' cabinet routine B is not measured ([fx-amp-pno-lane](fx-amp-pno-lane.md) s3).
+- Wire the synth unit's own EQ words at `2 F` ([fx-eq-words](fx-eq-words.md) s8).
 - Wire `FwDelay`; port the delay feedback FX.
 
 ## 10. Reproduce

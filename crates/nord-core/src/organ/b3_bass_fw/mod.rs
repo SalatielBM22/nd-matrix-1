@@ -22,6 +22,7 @@ mod memexec;
 mod native;
 mod perc_env_oracle;
 mod perc_oracle;
+mod perc_response_oracle;
 mod plan;
 #[cfg(test)]
 mod probe;

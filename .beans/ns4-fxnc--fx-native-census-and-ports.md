@@ -19,7 +19,9 @@ The native Rust core matches the firmware, with the LLE as oracle.
 - [x] Amp EQ and compressor at the DSP frame rate, opt-in (D1140)
 - [x] Drive stage with the amp model off, LP24 and HP24, opt-in (D1145)
 - [x] Organ `To Rotary` drive under `clean_drive` (D1174)
-- [ ] Delay line, delay feedback effects, analog mode, spring colour, A-PAN / TREM with Master Clock (not decoded far enough)
+- [x] Delay line level ratio and storage (D1173)
+- [ ] Delay feedback effects, analog mode, A-PAN / TREM with Master Clock
+- [x] Spring reverb colour, opt-in
 
 ## Out of Scope
 Multi-tap and piano reverb comparisons. Default flips.

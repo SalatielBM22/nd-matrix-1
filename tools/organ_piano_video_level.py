@@ -143,6 +143,15 @@ def window_edits(window: dict[str, Any]) -> dict[str, Any]:
     return edits
 
 
+def post_gain(audio: np.ndarray, gain_db: float) -> np.ndarray:
+    """A linear gain on a finished render, for a stage the native render does not run.
+
+    Valid only for a stage that is a constant gain in front of linear stages, such as the FX1
+    per-bus words on the piano (``docs/research/organ-fx1-bus.md``).
+    """
+    return audio * 10.0 ** (gain_db / 20.0)
+
+
 def run(cmd: Sequence[str | Path]) -> str:
     return subprocess.run(
         [str(c) for c in cmd], check=True, capture_output=True, text=True, encoding="utf-8"
@@ -223,6 +232,7 @@ def measure(
         stream = transposed(stream, variant["transpose"])
     clip0, clip1 = window["clip"]
     native = renderer.render(name, program, stream, clip1 - clip0, variant.get("flags", []))
+    native = post_gain(native, variant.get("gain_db", 0.0))
     a, b = (int(round((t - clip0) * SR)) for t in window["measure"])
     hw, emu = video[a:b], native[a:b]
     row = level_delta(hw, emu, SR, window["measure"][0], window.get("exclude", []))

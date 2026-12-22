@@ -1265,6 +1265,7 @@ def detect_played_notes(
         "frames": len(frame_candidates),
         "events_audio": len(events),
         "events_confirmed": len(confirmed),
+        "video_check": key_vision.mask_check(frame_candidates),
         "audio_summary": audio_notes.summarize_events(events),
         "confirmed_summary": audio_notes.summarize_events(confirmed),
         "events": rows,
@@ -1477,6 +1478,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         video_path, _vid = resolve_video(args.source)
         crop = _parse_panel_box(args.kbd_crop) or key_vision.DEFAULT_KEYBOARD_CROP
         report = detect_played_notes(video_path, parse_timestamp(args.at), args.duration, crop=crop)
+        check = report["video_check"]
+        if check["over_marked"]:
+            print(
+                f"warning: the skin mask marks a median {check['keys_marked_median']:g} keys per "
+                "frame and a player has ten fingers: 'confirmed' is no reliable video check here",
+                file=sys.stderr,
+            )
         if args.events_out:
             Path(args.events_out).write_text(json.dumps(report, indent=2), encoding="utf-8")
         if args.json:

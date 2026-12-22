@@ -239,9 +239,9 @@ impl OrganLayer {
     }
 
     /// Dry sum of the B3 weight path over the wheel bus `bus`, including the percussion partial
-    /// (4' or 2 2/3' of the held keys with the `A * W(4')` weight, or the firmware percussion
-    /// weight with `--b3-percussion-weights`; level relative to a full 4' drawbar as in the legacy
-    /// percussion gains, ASSUMED).
+    /// (4' or 2 2/3' of the held keys with the `A * W(4')` weight, level relative to a full 4'
+    /// drawbar as in the legacy percussion gains, ASSUMED). `--b3-percussion-weights on` takes the
+    /// processor's partial instead, outside the dry dip (`b3_perc_response.rs`).
     pub(super) fn sum_b3_weights(&mut self, bus: &[f32; NUM_TONEWHEELS]) -> f32 {
         let shift = i32::from(self.octave_shift.clamp(-2, 2)) * 12;
         self.b3_weights.set_rate(self.sample_rate);
@@ -256,7 +256,7 @@ impl OrganLayer {
             self.drawbar_law,
         );
         let mut sum: f32 = w.iter().zip(bus.iter()).map(|(w, x)| w * x).sum();
-        if self.percussion_env > 1e-4 {
+        if self.b3_weights.perc_weights().is_none() && self.percussion_env > 1e-4 {
             let off = if self.percussion_third_harmonic {
                 19
             } else {
@@ -266,16 +266,19 @@ impl OrganLayer {
             for (note, _) in self.held_notes.iter().enumerate().filter(|(_, &h)| h) {
                 let key = note as i32 + shift;
                 let wheel = fold_wheel(key - 24 + off);
-                let weight = match self.b3_weights.perc_weights() {
-                    Some(table) => table.weight(key, self.percussion_third_harmonic),
-                    None => key_footage_weights(key)[3],
-                };
-                let a = WHEEL_GAIN[wheel - 12] * weight;
+                let a = WHEEL_GAIN[wheel - 12] * key_footage_weights(key)[3];
                 sum += self.note_gains[note] * self.perc_env_for(note) * gain * a * bus[wheel];
             }
         }
         let dip = self.percussion_dip();
-        DRY_GAIN * self.level_law().bus_gain() * dip * sum
+        let out = DRY_GAIN * self.level_law().bus_gain() * dip * sum;
+        match self.b3_weights.perc_weights() {
+            Some(table) if self.percussion_env > 1e-4 => {
+                let partial = self.sum_b3_perc_partial(table, shift, bus);
+                out + DRY_GAIN * self.level_law().bus_gain() * partial
+            }
+            _ => out,
+        }
     }
 }
 
