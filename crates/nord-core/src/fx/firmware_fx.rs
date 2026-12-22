@@ -160,7 +160,8 @@ pub struct FirmwareFx {
     pub delay_line: bool,
     /// Opt-in: what `kDlyMode` Analog does in the firmware (`fw_delay_analog`), in place of the
     /// engine's `tanh` and 80 ms slew: a soft asymmetric saturation of the line write, a low-pass
-    /// on the wet output (cutoff per engine type) and a 74 ms time glide. Implies the
+    /// on the wet output (cutoff per engine type) and a 150 ms time glide (the organ unit's; ASSUMED
+    /// for the others). Implies the
     /// `delay_fb_filter` all-passes. No effect in Digital mode. Not in `FX_PORT_NAMES`, not in
     /// `ALL`, off by default.
     pub delay_analog_fw: bool,

@@ -235,7 +235,8 @@ impl LayerFxChain {
                 .process(self.delay_filter, fb, self.sample_rate, write);
         }
         if self.firmware_fx.delay_line {
-            self.fw_delay_line.set_rate(self.sample_rate);
+            self.fw_delay_line
+                .set_rate(self.sample_rate, self.delay_unit);
             write = self.fw_delay_line.process(sends, write, fw_analog);
         } else if fw_analog {
             write = write.map(fw_delay_analog::shape);
@@ -247,6 +248,7 @@ impl LayerFxChain {
         let [dl, dr] = if fw_analog {
             self.fw_delay_analog.damp([dl, dr])
         } else {
+            self.fw_delay_analog.clear();
             [dl, dr]
         };
         [l * dry + dl * wet, r * dry + dr * wet]
