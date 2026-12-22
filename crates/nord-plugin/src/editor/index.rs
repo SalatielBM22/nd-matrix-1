@@ -59,6 +59,18 @@ impl ParamIndex {
         self
     }
 
+    /// Arms the hold group of `id` ([`ProgramHold::arm`](crate::program_hold::ProgramHold)).
+    pub fn arm(&self, id: &str) {
+        if let (Some(params), Some(group)) = (&self.hold, group_of(id)) {
+            params.program_hold.arm(group.bit());
+        }
+    }
+
+    /// The host's value of `id`, held by a program or not.
+    pub fn value(&self, id: &str) -> Option<f32> {
+        self.pending_value(id).or_else(|| self.plain(id))
+    }
+
     /// Like [`Self::plain`], but `None` while a loaded program owns the parameter's group: the
     /// panel keeps the program's values there until the host moves the group (D218).
     pub fn shown(&self, id: &str) -> Option<f32> {
