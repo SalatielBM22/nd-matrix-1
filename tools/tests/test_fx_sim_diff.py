@@ -110,3 +110,11 @@ def test_the_spring_scenario_keeps_its_buffers_below_the_dropped_addresses():
     mem, written = cases.spring_scenario(__import__("random").Random(1), 0)
     assert written and max(set(mem) | written) < 0xB8000
     assert cases.spring_registers({"m9": 0})["i1"] == 0xB0CAE
+
+
+def test_tap_words_lose_the_flag_that_cancels_over_a_pair():
+    assert cases.tap_without_flag(0xC0000C56) == 0xC56
+    assert cases.tap_without_flag(0x3FFFF470) == 0xFFFFF470
+    assert cases.tap_without_flag(0x40000258) == 0x258
+    for untouched in (0x106, 0xFFFFFFC0, 0x3E95F619):
+        assert cases.tap_without_flag(untouched) == untouched
