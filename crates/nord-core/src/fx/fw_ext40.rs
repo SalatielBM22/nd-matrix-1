@@ -15,7 +15,7 @@
 //! Allocation free, no state.
 
 /// A register-file number: operations, and the conversion to and from a 32-bit data word.
-pub trait Fp: Copy + Default + std::fmt::Debug {
+pub trait Fp: Copy + Default + std::fmt::Debug + FpPair {
     /// A data word read into a register (a zero exponent field flushes to zero).
     fn from_word(w: u32) -> Self;
     /// The data word a store keeps (upper 32 bits of the register).
@@ -408,3 +408,5 @@ mod tests {
 
 #[cfg(test)]
 mod fast_tests;
+mod pair;
+pub use pair::FpPair;
