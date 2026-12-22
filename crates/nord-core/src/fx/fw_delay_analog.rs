@@ -22,7 +22,7 @@ impl DelayUnit {
     /// VERIFIED: the rate the unit's words are written for. Synth units run at the DSP frame
     /// rate, piano and organ units at half of it (`tools/fx_delay_fb_words.py`: their delay
     /// filter words fit that rate within 2 ulp on units 0, 3 and 4).
-    const fn frame_rate_hz(self) -> f64 {
+    pub(super) const fn frame_rate_hz(self) -> f64 {
         match self {
             Self::Synth => FIRMWARE_FRAME_RATE_HZ,
             Self::Piano | Self::Organ => FIRMWARE_FRAME_RATE_HZ / 2.0,
@@ -93,6 +93,11 @@ impl FwDelayAnalog {
     #[inline]
     pub(super) fn time(&self, current: f32, target: f32) -> f32 {
         target + (current - target) * self.time_pole
+    }
+
+    /// What Digital mode leaves behind: its damping words are the identity, so the state is zero.
+    pub(super) fn clear(&mut self) {
+        self.z = [0.0; 2];
     }
 
     /// The low-pass of the wet output, one stereo frame.
@@ -182,6 +187,35 @@ mod tests {
         assert_ne!(engine, firmware);
         assert!(firmware.iter().all(|s| s.is_finite()));
         assert!(firmware[4800..].iter().any(|s| s.abs() > 1e-3), "repeats");
+    }
+
+    #[test]
+    fn a_stretch_of_digital_mode_leaves_no_analog_filter_state() {
+        use super::super::{FirmwareFx, LayerFxChain};
+        let mut fx = LayerFxChain::new(48_000.0);
+        fx.firmware_fx = FirmwareFx {
+            delay_fb_filter: true,
+            delay_analog_fw: true,
+            ..FirmwareFx::OFF
+        };
+        fx.delay_enabled = true;
+        fx.delay_analog = true;
+        fx.delay_mix = 0.8;
+        fx.delay_feedback = 0.0;
+        fx.snap_delay_time(120.0);
+        let time = fx.target_delay_samples(120.0) as usize;
+        let step = |fx: &mut LayerFxChain, x: f32| fx.process_delay(x, x, 120.0, 1.0 / 48_000.0)[0];
+        // a constant input, cut off while the first repeat is at the output
+        for n in 0..time + 2400 {
+            step(&mut fx, if n < 4800 { 0.5 } else { 0.0 });
+        }
+        fx.delay_analog = false;
+        for _ in 0..time * 3 {
+            step(&mut fx, 0.0);
+        }
+        fx.delay_analog = true;
+        let first = step(&mut fx, 0.0);
+        assert!(first.abs() < 1e-6, "stale wet output {first}");
     }
 
     #[test]

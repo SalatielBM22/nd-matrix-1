@@ -259,7 +259,8 @@ mod tests {
 
     #[test]
     fn every_variant_parses_and_differs_from_the_default() {
-        let base = format!("{:?}", FirmwareOptions::default());
+        // `options()` parses through `from_args`, which resolves the file backed defaults (D1152)
+        let base = format!("{:?}", FirmwareOptions::from_args(&[]).unwrap());
         for var in VARIANTS {
             // `--b3-bass-processor` style flags need the user's OS image and are not in the table.
             let o = var.options().unwrap_or_else(|e| panic!("{}: {e}", var.id));

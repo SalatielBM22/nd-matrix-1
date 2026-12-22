@@ -49,6 +49,9 @@ P(x) = 0.919995 x - 0.172017 x^2 - 0.092643 x^3 + 0.010366 x^4 + 0.011907 x^5 - 
 
 ## Implications
 
+- Digital mode writes identity damping (`b0 = 1`, `b1 = a = 0`), which leaves the filter state at zero, so the port clears it there.
+- `check` tests the law of `tools/fx_delay_analog.py`; `test_the_rust_port_ships_the_same_law` ties the Rust constants to it.
+
 - Corrects the reading of [fx-delay-line](fx-delay-line.md) s1: the shaper and damping words are inert only in Digital mode.
 - Other captures of boolean or small-range `Edt_Effects` ids that fed plain integers may be blind in the same way ([synth-knob-laws](synth-knob-laws.md) s2).
 

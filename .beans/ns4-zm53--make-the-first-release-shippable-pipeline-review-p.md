@@ -22,7 +22,7 @@ Cut `v0.1.0` (standalone GUI `nord-stage4`, `ns4` CLI, CLAP + VST3 via `cargo xt
 - [x] Archive `README.txt` documents install paths per OS and states the plugin is not DAW-verified
 - [x] Plugin metadata URL points at the live repository; test guards it and the manufacturer name
 - [x] `docs/RELEASING.md` written; ROADMAP, docs index, README, HOST_COMPATIBILITY updated
-- [ ] Maintainer dry run on GitHub Actions is green (needs a push to the default branch first, then Run workflow with empty tag)
+- [x] Maintainer dry run on GitHub Actions is green (needs a push to the default branch first, then Run workflow with empty tag)
 - [ ] `v0.1.0` tagged and published (maintainer)
 
 ## Out of Scope

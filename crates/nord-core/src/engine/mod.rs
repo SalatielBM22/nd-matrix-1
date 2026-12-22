@@ -43,6 +43,7 @@ mod extern_menu;
 mod extern_out;
 mod foot_switch;
 mod fx_params;
+mod generate;
 mod handoff;
 mod host_requests;
 mod layer_init;
@@ -363,19 +364,6 @@ impl Stage4Engine {
     pub fn render_frame(&mut self) -> [f32; 2] {
         let out = self.render_frame_multi();
         [out[0], out[1]]
-    }
-
-    /// Feeds the Master Clock tempo to the Synth layers and applies their KB Sync clock resets.
-    fn sync_synth_clock(&mut self) {
-        let bpm = self.master_clock.bpm;
-        let mut reset = false;
-        for synth in [&mut self.synth_a, &mut self.synth_b, &mut self.synth_c] {
-            synth.perf.master_bpm = bpm;
-            reset |= synth.take_clock_reset();
-        }
-        if reset {
-            self.master_clock.beat_phase = 0.0;
-        }
     }
 
     /// Per-block control work shared by `process_block` and `process_block_multi`.

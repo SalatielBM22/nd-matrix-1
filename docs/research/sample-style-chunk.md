@@ -184,6 +184,6 @@ Test: write both words before the key (`f` = 1.0), read `0xE06EF`, add 1.
 | 2.0, 6.0 | 2.0 | 2.75 | 4.17 | 6.0 |
 | 6.0, 2.0 | - | 4.5 | - | 2.0 |
 
-EMPIRICAL (run). On the float bits, 2.75 is weight 0.25 and 4.17 is 0.695, the same weights as the byte 3 table above. So each pair is a value at zero velocity and a value at full velocity. Which sound parameter `blend` and `f` scale is not traced.
+EMPIRICAL (run). On the float bits, 2.75 is weight 0.25 and 4.17 is 0.695, the same weights as the byte 3 table above. So each pair is a value at zero velocity and a value at full velocity. Which sound parameter `blend` and `f` scale is not traced: `--rwatch` on `0xE06EF` (and on `0xE070D`, the same field one stride up) lists no load in this program, over a note held and released (3,000 ticks). The consumer may be gated by a flag or need a sample voice.
 
 Bytes 79..84 stay open. Factory data (`tools/sty_env_score.py`, 213 layers): the stored Amp release equals byte 79 in 137 layers and the largest of 79..81 in 138, so these do not separate the two, and `SampleStyle` is unchanged. Attack knob 0 with byte 88 clear is stored by 173. The stored Amp decay is none of bytes 85..87 in any of the 101 layers whose bytes are not all 127, which agrees with the velocity reading. The engine does not model the table.

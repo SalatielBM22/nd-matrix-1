@@ -284,3 +284,10 @@ def test_bank_script_keeps_only_pno_core1_path2_words() -> None:
     assert only_organ.count("\n") == 2
     assert cap.bank_script(rows, "Edt_Org_kModel", 4, call=1) == ""  # SMP is not PNO
     assert cap.bank_script(rows, "nope", 3, call=1) == ""
+
+
+def test_checked_messages_joins_both_lists_and_raises_on_a_fault() -> None:
+    first, second = ae.Message(0, 1, 2, 3), ae.Message(0, 4, 5, 6)
+    assert cap.checked_messages(([first], [second], ""), "unit 0") == [first, second]
+    with pytest.raises(RuntimeError, match="unit 0 kDlyMode: irq: boom"):
+        cap.checked_messages(([first], [], "irq: boom"), "unit 0 kDlyMode")
