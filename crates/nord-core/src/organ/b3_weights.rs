@@ -10,9 +10,12 @@
 use super::b3_keys::{
     fold_wheel, footage_column, key_footage_weights, upper_footage_ratio, WHEEL_GAIN,
 };
+use super::b3_wheel_law::B3WheelLaw;
 use super::drawbar::{drawbar_gain_law, DrawbarLaw, DRAWBAR_OFFSETS};
 use super::types::NUM_TONEWHEELS;
 use super::{OrganLayer, OrganModel, ToneWheelSource};
+use crate::engine::TonewheelMode;
+use std::sync::Arc;
 
 /// Dry gain of the B3 processor, `DM(0xB44C0)`.
 ///
@@ -39,6 +42,9 @@ pub(super) struct B3Weights {
     seen_octave: i8,
     seen_law: DrawbarLaw,
     dirty: bool,
+    /// Opt-in firmware wheel law (`b3_wheel_law.rs`) and the Sound-menu options it follows.
+    wheel_law: Option<Arc<B3WheelLaw>>,
+    wheel_options: (TonewheelMode, bool),
 }
 
 impl B3Weights {
@@ -54,6 +60,24 @@ impl B3Weights {
             seen_octave: 0,
             seen_law: DrawbarLaw::Firmware,
             dirty: false,
+            wheel_law: None,
+            wheel_options: (TonewheelMode::Vintage1, false),
+        }
+    }
+
+    pub(super) fn set_law(&mut self, law: Option<Arc<B3WheelLaw>>) {
+        self.wheel_law = law;
+        self.dirty = true;
+    }
+
+    pub(super) fn has_law(&self) -> bool {
+        self.wheel_law.is_some()
+    }
+
+    fn set_law_options(&mut self, mode: TonewheelMode, high: bool) {
+        if self.wheel_law.is_some() && self.wheel_options != (mode, high) {
+            self.wheel_options = (mode, high);
+            self.dirty = true;
         }
     }
 
@@ -122,6 +146,10 @@ impl B3Weights {
             self.seen_octave = octave;
             self.seen_law = law;
             self.target = Self::targets(held, gains, drawbars, octave_shift, law);
+            if let Some(l) = &self.wheel_law {
+                let (mode, high) = self.wheel_options;
+                l.apply(&mut self.target, mode, high);
+            }
             let n = self.ramp_samples as f32;
             for ((d, &t), &c) in self.delta.iter_mut().zip(&self.target).zip(&self.current) {
                 *d = (t - c) / n;
@@ -162,6 +190,8 @@ impl OrganLayer {
     pub(super) fn sum_b3_weights(&mut self, bus: &[f32; NUM_TONEWHEELS]) -> f32 {
         let shift = i32::from(self.octave_shift.clamp(-2, 2)) * 12;
         self.b3_weights.set_rate(self.sample_rate);
+        self.b3_weights
+            .set_law_options(self.globals.tonewheel_mode, self.globals.click_high);
         let drawbars = *self.active_drawbars();
         let w = *self.b3_weights.step(
             &self.held_notes,

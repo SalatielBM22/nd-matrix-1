@@ -1,4 +1,5 @@
-//! The key-click switch of the shared firmware options (`--organ-key-click on|off`).
+//! The organ switches of the shared firmware options: `--organ-key-click on|off` and
+//! `--b3-wheel-law on|off` (the firmware leakage and Click Level curve, `organ/b3_wheel_law.rs`).
 //!
 //! The native organ adds a bandpass noise burst on note-on / note-off (`organ/keyclick.rs`,
 //! ASSUMED, TD-04) that the firmware organ lane does not produce (the LLE lane has no energy
@@ -12,6 +13,17 @@ pub fn apply_organ_key_click(engine: &mut Stage4Engine, on: Option<bool>) {
     if let Some(on) = on {
         engine.organ_a.key_click_enabled = on;
         engine.organ_b.key_click_enabled = on;
+    }
+}
+
+/// Applies `--b3-wheel-law` to both organ layers (`None` leaves the engine untouched). Unchanged
+/// layers are not touched: switching on reads the OS update file.
+pub fn apply_b3_wheel_law(engine: &mut Stage4Engine, on: Option<bool>) {
+    let Some(on) = on else { return };
+    for organ in [&mut engine.organ_a, &mut engine.organ_b] {
+        if on || organ.b3_wheel_law_loaded() {
+            organ.set_b3_wheel_law(on);
+        }
     }
 }
 
@@ -33,6 +45,18 @@ mod tests {
         assert!(!e.organ_a.key_click_enabled && !e.organ_b.key_click_enabled);
         apply_organ_key_click(&mut e, Some(true));
         assert!(e.organ_a.key_click_enabled && e.organ_b.key_click_enabled);
+    }
+
+    #[test]
+    fn the_wheel_law_is_off_by_default_and_parses() {
+        assert_eq!(FirmwareOptions::default().b3_wheel_law, None);
+        let o = FirmwareOptions::from_args(&args(&["--b3-wheel-law", "off"])).unwrap();
+        assert_eq!(o.b3_wheel_law, Some(false));
+        assert!(o.summary().contains("b3-wheel-law=off"));
+        assert!(FirmwareOptions::from_args(&args(&["--b3-wheel-law", "x"])).is_err());
+        let mut e = Stage4Engine::new(48_000.0);
+        apply_b3_wheel_law(&mut e, Some(false));
+        assert!(!e.organ_a.b3_wheel_law_loaded() && !e.organ_b.b3_wheel_law_loaded());
     }
 
     #[test]

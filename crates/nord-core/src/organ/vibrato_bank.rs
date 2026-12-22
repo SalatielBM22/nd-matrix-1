@@ -13,21 +13,25 @@ pub const BANK_ELEMENTS: usize = 184;
 
 /// MIDI note of wheel 0.
 ///
-/// ASSUMED: wheel 0 = MIDI 24 (C1), the existing project mapping (`drawbar::foldback_tonewheel`).
-/// The firmware ladder is 92 chromatic semitones (VERIFIED, step 100.00 cent) whose absolute
-/// pitch depends on the DSP frame rate and the tune word, neither known from the image.
+/// VERIFIED: wheel 0 = MIDI 24 (C1) in the ARM bank engine key map (`tools/arm_organ_weights.py
+/// verify`, 128 notes x 9 bars, `docs/research/organ-weights.md` section 2); the ladder is 92
+/// chromatic semitones (step 100.00 cent).
 pub const WHEEL0_MIDI: i32 = 24;
 
 /// Reference pitch of MIDI 69 before Fine Tune.
 ///
-/// ASSUMED: 440 Hz (the instrument's concert pitch default).
+/// VERIFIED to 0.35 cent: with the DSP frame rate 43 402.34375 Hz and the ARM's default tune word
+/// `0x3FA02A00` the firmware ladder is C1 -0.35 cent (`docs/research/dsp-frame-rate.md`, D502),
+/// checked by `tests::firmware_wheel_0_is_c1_of_the_440_ladder`.
 pub const A4_HZ: f64 = 440.0;
 
 /// Fine Tune range in cents: the firmware tune table (`bank0_CODE@0xC027D9D8`, step 0.78125
 /// cent) spans index 0 = -400 cent to index 1000 = +381 cent.
 ///
 /// VERIFIED: table ends from `docs/research/organ-tonewheel-bank.md` section 1; the mapping of
-/// the Fine Tune parameter onto it (cents as `r1`) is ASSUMED.
+/// the Fine Tune parameter onto it (cents as `r1`) is ASSUMED: the handler's index is
+/// `r1 * 64 / 100 + 0x1F3`, so one unit of `r1` moves 0.5 cent of this table, and the menu value
+/// that reaches `r1` was not traced.
 pub const FINE_TUNE_RANGE_CENTS: (f32, f32) = (-400.0, 381.0);
 
 /// Bank-programming gains of the vibrato-enable-off case (setter indices 5..8, flag 0).
@@ -48,8 +52,10 @@ pub const GAINS_DETUNED: [u32; 4] = [0x60_0000, 0x60_0000, 0x30_0000, 0x30_0000]
 /// `index`-ordered), rounded to 0.01 cent (word quantisation of the source is about 0.03 cent).
 /// Mean +0.11 cent, rms 1.41 cent, range -2.49..+2.46; the two copies of one wheel differ by
 /// 1.90 cent rms. Checked by `tests::detune_table_statistics` (statistics) and
-/// `tests::detune_table_spot_values` (first elements). The role of the detune as a vibrato /
-/// chorus ensemble effect is ASSUMED (it follows the vibrato-enable level in the ARM routine).
+/// `tests::detune_table_spot_values` (first elements). VERIFIED: it is the organ vibrato / chorus
+/// switch: the organ apply (`0xC01209C4`, `0xC0120C60`) passes the layer's vibrato-enable byte
+/// to `0xC022D9F0` as the level (`docs/research/organ-bleed-click.md` section 5), and the manual
+/// (p.21) describes Vibrato/Chorus on the Pipe models as a chorus-like detuned model.
 pub const DETUNE_CENTS: [f32; BANK_ELEMENTS] = [
     -0.20, -1.43, -2.19, 1.80, -0.30, 0.18, 2.46, 0.86, 1.73, -1.46, 0.97, -0.10, 1.64, -0.53,
     1.18, -0.77, -0.94, -1.24, 0.24, 2.10, 1.34, -2.06, 1.73, -1.62, -0.17, -2.49, 2.12, 0.29,
@@ -104,8 +110,10 @@ pub const BANK_WHEELS: usize = 92;
 
 /// Conversion of an ARM group gain (24-bit integer) to the float the mix stage multiplies by.
 ///
-/// ASSUMED: `value / 2^23` (so `0x600000` is 0.75). The oracle shows that the DSP words are plain
-/// floats with 1.0 as unity; the ARM-side conversion `0xC001FF18` was not decoded further.
+/// VERIFIED: `value / 2^23` (so `0x600000` is 0.75): the ARM sends `0x3F7FFFFE` for its gain
+/// `0x7FFFFF` (`docs/research/data/arm-edit-capture-detail.csv`, `DM 0x959AF`), checked by
+/// `tests::gain_conversion_matches_the_captured_word`; the same `0xC001FF18` conversion fits the
+/// weight sender to 1e-7 (`organ-weights.md`).
 pub fn gain_value(raw: u32) -> f32 {
     raw as f32 / 8_388_608.0
 }
@@ -237,6 +245,20 @@ mod tests {
         let e = lane_matrix(GAINS_EXACT);
         assert!((e[0][0] - 1.0).abs() < 1e-6 && (e[1][0] - 1.0).abs() < 1e-6);
         assert_eq!((e[0][1], e[1][1]), (0.0, 0.0));
+    }
+
+    #[test]
+    fn gain_conversion_matches_the_captured_word() {
+        assert_eq!(gain_value(0x7F_FFFF).to_bits(), 0x3F7F_FFFE);
+    }
+
+    #[test]
+    fn firmware_wheel_0_is_c1_of_the_440_ladder() {
+        // table B element 0 times the ARM tune word (`fracmul`), one frame per step
+        let step = (0x63_5300u64 * 0x3FA0_2A00) >> 31;
+        let hz = step as f64 / 4_294_967_296.0 * crate::organ::lane_mix::FIRMWARE_FRAME_RATE_HZ;
+        let off = cents(hz, wheel_hz(0, 0.0));
+        assert!((off + 0.35).abs() < 0.05, "{off}");
     }
 
     #[test]

@@ -124,10 +124,10 @@ The ARM routine `0xC022D9F0(this, level)` programs the 184 increments from a tab
 |---|---|---|
 | Vibrato level not 1 | exact 12-TET table `bank0_CODE@0x444188`: copies identical, spread 0.00 cent, step 100.00 cent (max 0.055 cent from `2^(w/12)`, word quantisation); gains (setter idx 5..8) `0x7FFFFF, 0, 0x7FFFFF, 0` (flag 0) | VERIFIED |
 | Vibrato level 1 | detuned table `@0x443EA8`: `DETUNE_CENTS[j]` (mean +0.11, rms 1.41, range -2.49..+2.46 cent; copies of a wheel differ 1.90 cent rms); gains `0x600000, 0x600000, 0x300000, 0x300000` (flag 0); flag-1 variants in the research doc | VERIFIED |
-| Reading of the detune | vibrato / chorus ensemble effect, replacing the earlier constant `-0.945 / +0.945` cent pair (`COPY_SPREAD_CENTS`, removed) | ASSUMED |
-| Pitch anchor | wheel 0 = MIDI 24 (C1), A4 = 440 Hz; the organ is equal tempered, not Hammond gear-ratio tuned (the gear table above applies to `Legacy` only) | ASSUMED |
+| Reading of the detune | vibrato / chorus switch: the organ apply passes the vibrato-enable byte as the level ([organ-bleed-click](../research/organ-bleed-click.md) s5); manual p.21. Replaces the earlier constant `-0.945 / +0.945` cent pair (`COPY_SPREAD_CENTS`, removed) | VERIFIED |
+| Pitch anchor | wheel 0 = MIDI 24 (C1), A4 = 440 Hz; the organ is equal tempered, not Hammond gear-ratio tuned (the gear table above applies to `Legacy` only). The ARM ladder is -0.35 cent from it (D502) | VERIFIED |
 | Fine Tune | `OrganLayer::fine_tune_cents`, multiplies every frequency by `2^(cents/1200)`; clamped to the firmware tune table range -400..+381 cent (the Fine Tune handler writes the bank rate `DM 0xC27C5`) | range VERIFIED, mapping ASSUMED |
-| Copy mix | `OrganLayer::detuned_copies` selects the table. The mix stage applies the lane matrix `out_x = g5 tx + g8 ty`, `out_y = g6 ty + g7 tx` (`vibrato_bank::lane_matrix`, [3.1.3](#313-mix-stage-of-the-bank-oracle-chain)); the mono bus uses its mean: exact `[1, 0]`, detuned `[0.5625, 0.5625]` (+1.02 dB against exact for equal copies). `ToneBank::advance_lanes` gives both lanes (not routed to the stereo path) | matrix VERIFIED, mono mean is a modelling choice, int-to-float `raw / 2^23` ASSUMED |
+| Copy mix | `OrganLayer::detuned_copies` selects the table. The mix stage applies the lane matrix `out_x = g5 tx + g8 ty`, `out_y = g6 ty + g7 tx` (`vibrato_bank::lane_matrix`, [3.1.3](#313-mix-stage-of-the-bank-oracle-chain)); the mono bus uses its mean: exact `[1, 0]`, detuned `[0.5625, 0.5625]` (+1.02 dB against exact for equal copies). `ToneBank::advance_lanes` gives both lanes (not routed to the stereo path) | matrix VERIFIED, mono mean is a modelling choice, int-to-float `raw / 2^23` VERIFIED |
 
 Tests: `vibrato_bank::tests` (12-TET step 100 cent, A4 anchor, Fine Tune, table statistics and spot values from the CSV rows, weights, lane matrix, smoother), `firmware_bank::tests::detuned_copies_follow_the_cent_table`, `tonewheel::tests::fine_tune_retunes_the_firmware_bank`.
 
@@ -144,7 +144,7 @@ The bank output (184 elements) goes through the PNO Core1 mix stage `0x12268F` (
 | Weights | `weight[i] = a[i] wB[i] + b[i] wA[i]`, `i` = 0..91 (92 wheels), applied to elements `2i` (copy 0) and `2i + 1` (copy 1); `a = DM 0x9594F + i`, `b = 0x95AE2 + i`, `wB = 0x957DE + i`, `wA = 0x9566E + i` (set 0; strides `0x65`, `0x64`, `0x5C` per set) |
 | Lanes | `tx = sum weight[i] x[2i]`, `ty = sum weight[i] x[2i+1]`; `out_x = L (g5 tx + g8 ty)`, `out_y = L (g6 ty + g7 tx)`; `g5 = DM 0x959AF`, `g6 = 0x959B0`, `g8 = 0x95B3E`, `g7 = 0x95B3F`, `L = 0x95B42` |
 | Smoothing | gains and level states move `s = 0.01 t + 0.99 s` per frame (steady level 0.999983 of the target) |
-| Group gains | `(g5, g6, g7, g8)` = `(0x7FFFFF, 0, 0x7FFFFF, 0)` exact (both lanes = copy 0), `(0x600000, 0x600000, 0x300000, 0x300000)` detuned (`/ 2^23`: ASSUMED conversion) |
+| Group gains | `(g5, g6, g7, g8)` = `(0x7FFFFF, 0, 0x7FFFFF, 0)` exact (both lanes = copy 0), `(0x600000, 0x600000, 0x300000, 0x300000)` detuned (`/ 2^23`: VERIFIED, `0x7FFFFF` is sent as `0x3F7FFFFE`) |
 | Python model agreement | 1.6e-5 (exact) / 1.8e-5 (detuned) relative rms over 16,384 frames of a chord |
 | Writer of `a`, `b`, `wB`, `wA` | ARM code not found; footage offsets, foldback and the drawbar curve as final gain stay ASSUMED |
 
@@ -156,7 +156,7 @@ Engine status: the 92 wheels exist in `ToneBank` (`BANK_WHEELS`); the layer feed
 
 | `VibratoLink` | Table / gains | Mixing |
 |---|---|---|
-| `Firmware` (default) | vibrato-enable level 1 = detuned table + stereo-blend gains, any other level = exact table + copy-0-on-both-lanes gains (VERIFIED, `0xC022D9F0`). The level follows `scanner_mode` (`Off` = 0, any `V1..C3` = 1: ASSUMED, the ARM passes the layer vibrato-enable byte `(value == 1)`); `detuned_copies = true` forces level 1 | gains `g5..g8` and the level ramp with `s = 0.01 t + 0.99 s` (VERIFIED) per firmware frame; the two lanes drive the stereo path |
+| `Firmware` (default) | vibrato-enable level 1 = detuned table + stereo-blend gains, any other level = exact table + copy-0-on-both-lanes gains (VERIFIED, `0xC022D9F0`). The level follows `scanner_mode` (`Off` = 0, any `V1..C3` = 1; VERIFIED that the ARM passes the layer vibrato-enable byte `(value == 1)`, ASSUMED that the preset decoder's scanner mode is that byte); `detuned_copies = true` forces level 1 | gains `g5..g8` and the level ramp with `s = 0.01 t + 0.99 s` (VERIFIED) per firmware frame; the two lanes drive the stereo path |
 | `Manual` | `detuned_copies` only | previous behaviour: instant mono mean `copy_weights`, organ mono until the rotary |
 
 - **Smoothing at the engine rate:** the VERIFIED coefficient is per firmware frame. The per-sample keep factor is `0.99^(F / fs)` with `F = FIRMWARE_FRAME_RATE_HZ` = 43,402.34 Hz (VERIFIED: the ARM's sample-rate literal, [dsp-frame-rate](../research/dsp-frame-rate.md)), so the time constant is 100 frames = 2.30 ms at any sample rate (`keep_for_rate`; 0.9909 at 48 kHz). Differences below `5e-5` snap to the target (the f32 fixed point sits about 7e-6 off).
@@ -386,7 +386,24 @@ Research: [organ-percussion-path](../research/organ-percussion-path.md), D284. W
 
 - **Key Click:** On note-on and note-off, a short $2.5\text{ ms}$ bandpass-filtered impulse burst ($f_c \approx 1.8\text{ kHz}$) simulates physical palladium contact bounce.
 - **Switch (D345):** `--organ-key-click on|off` (`render_opts_organ_click.rs`, default unchanged = on) switches the click of both organ layers for A/B work. Status ASSUMED (TD-04): against the LLE organ lane (the firmware chip before the FX chip) the click is 16.9 to 21.8 dB of a 32 to 41 dB gap in 2 to 8 kHz, against the hardware B3 clip the render without it is darker above 1.5 kHz ([organ-hf-gap](../research/organ-hf-gap.md)).
-- **Tonewheel Crosstalk:** Adjacent pickup coils bleed at $-42\text{ dB}$ (`vintage_level` scalable), adding subtle warm sub-harmonics.
+- **Tonewheel Crosstalk:** Adjacent pickup coils bleed at $-42\text{ dB}$ (`vintage_level` scalable), adding subtle warm sub-harmonics. ASSUMED, Legacy tonewheel path only; the firmware law is 3.4.1.
+
+#### 3.4.1 Firmware wheel law (`b3_wheel_law.rs`, opt-in `--b3-wheel-law on`, D500)
+
+Research: [organ-bleed-click](../research/organ-bleed-click.md). On the `B3Wheels` drawbar weights, with slot `i = wheel - 12` (79 slots) and `w` the weight before the wheel amplitude:
+
+$$out_i = \Big(w_i + 2^{-s}\sum_{j \ge j_0} M_{j,i}\, w_j\Big)\, c_i$$
+
+| Tonewheel Mode | `s` | `j0` |
+|---|---|---|
+| Clean | none | none |
+| Vintage 1 | 14 | `i - 12` |
+| Vintage 2 | 12 | 0 |
+
+- `c` is 1 for Click Level Normal and the firmware curve (0 to -5.81 dB) for High. With the law active High does not raise the noise burst.
+- `M` (79 x 79 bytes) and `c` are read at setup from `NS4_WAVE_TABLES` (D128). Without the file the switch does nothing.
+- Not covered: percussion, B3 Bass, the `--b3-processor` stage, other models.
+- Tests: `b3_wheel_law::tests`, `render_opts_organ_click::tests`, `tools/tests/test_arm_b3_wheel_law.py`; ARM equality by `tools/arm_b3_wheel_law.py verify`.
 
 ---
 

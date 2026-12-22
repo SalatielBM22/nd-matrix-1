@@ -27,11 +27,11 @@ impl VibratoLevel {
 /// Level for the organ's scanner setting: any vibrato or chorus mode is "vibrato enabled" (1),
 /// `Off` is level 0.
 ///
-/// ASSUMED: the ARM passes the layer's vibrato-enable byte (`Edt_Org_Preset_kVibratoEnable`,
-/// `(value == 1)`), which is the switch the preset decoder already maps onto
-/// `ScannerMode::Off` versus `V1..C3` (`cbin::organ_preset::scanner_mode`). That the V and C
-/// types behave alike for the bank table is shape-supported only (the type selects post-stage
-/// constants, not the bank).
+/// VERIFIED: the ARM passes the layer's vibrato-enable byte (`Edt_Org_Preset_kVibratoEnable`,
+/// `(value == 1)`) to the bank programmer as the level (`0xC01209C4`, `0xC0120C60`,
+/// `docs/research/organ-bleed-click.md` section 5); the type ids never reach the bank.
+/// ASSUMED: the preset decoder's `ScannerMode::Off` versus `V1..C3`
+/// (`cbin::organ_preset::scanner_mode`) is that byte.
 pub fn level_for_scanner(mode: ScannerMode) -> VibratoLevel {
     if mode == ScannerMode::Off {
         VibratoLevel(0)
