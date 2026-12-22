@@ -79,6 +79,7 @@ impl Stage4Engine {
             // the Classic opt-outs of the D292 and D225 firmware defaults are run options too
             o.legacy_vox = old.legacy_vox;
             o.legacy_b3 = old.legacy_b3;
+            o.keep_b3_wheel_law(old);
             o
         };
         let synth = |old: &SynthLayer| {
