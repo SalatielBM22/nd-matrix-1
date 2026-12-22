@@ -34,6 +34,7 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 | **TD-26** | `crates/nord-lle` (`tier_chips.rs`, `node.rs`) | Low | The tier-capable chips copy the 10 lines of `nord_sharc::runner::lle_system::wrap_node` (a `Box<dyn BusNode>` hides the pass engine), and `TierNode`'s `Body::Other(Box<dyn BusNode>)` is not `Send` | when `load.rs` is free (`lle4-audio`) and before a threaded bus needs `BusNode + Send` | Open |
 | **TD-35** | `crates/nord-gui/src/panel` (`bay_effects/`, `bay_master/`, `bay_synth/`) | Low | Uncompiled classic-panel directories, deleted with `StateEcho` and the `SynthUi` SOLO flag | done | Closed |
 | **TD-37** | `crates/nord-gui/src/panel` (`ui_state/` and others) | Low | Compiled code that only the classic panel drove: no production caller since it was removed | next GUI cleanup | Open |
+| **TD-38** | `crates/nord-plugin/tests` (allocation counters) | Low | FX worker threads are not counted by the per-thread counting allocators | next plugin test work | Open |
 
 ---
 
@@ -227,6 +228,10 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 - **Risk:** none for behaviour; a second place to change when the preset wiring changes.
 
 ---
+
+### TD-38: Plugin allocation tests do not count the FX workers
+- With the pool on by default (D1164), plugin tests that call `initialize` run some FX jobs on workers. Their counting allocators are armed per thread, so an allocation there goes uncounted.
+- **Fix:** count on the workers too, or run the counting tests on one core.
 
 ## 3. Maintenance Policy
 
