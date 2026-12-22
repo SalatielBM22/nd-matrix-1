@@ -1,6 +1,7 @@
 //! The per-layer sound rows of the preset browser's INSPECTOR (issue #1047): Organ A / B,
 //! Piano A / B and Synth A / B / C.
 
+use crate::audio::AudioHandle;
 use crate::modern_ui::state::ModernUiState;
 use crate::modern_ui::zones::Section;
 use crate::panel::Stage4PanelState;
@@ -29,7 +30,11 @@ impl LayerRow {
 }
 
 /// The seven layers in the engine's `LayerId` order.
-pub(super) fn rows(state: &Stage4PanelState, modern: &ModernUiState) -> [LayerRow; 7] {
+pub(super) fn rows(
+    state: &Stage4PanelState,
+    modern: &ModernUiState,
+    audio: &AudioHandle,
+) -> [LayerRow; 7] {
     let row = |section, key, sound: String, on| LayerRow {
         section,
         key,
@@ -61,7 +66,7 @@ pub(super) fn rows(state: &Stage4PanelState, modern: &ModernUiState) -> [LayerRo
         synth(1, "Synth B", b.osc_mode, state.synth_b_active),
         synth(2, "Synth C", c.osc_mode, state.synth_c_active),
     ]
-    .map(with_engine_activity(state.telemetry))
+    .map(with_engine_activity(audio.telemetry().latest()))
 }
 
 /// The engine's mask follows the selected Layer Scene; the panel flags hold scene I, so they are
@@ -110,7 +115,8 @@ mod tests {
         modern.organ_view_b.model = OrganModel::Vox;
         modern.synth_view[0].osc_mode = SynthOscMode::Fm;
         modern.synth_view[1].osc_mode = SynthOscMode::Sample;
-        let r = rows(&state, &modern);
+        let (audio, _rx) = AudioHandle::new();
+        let r = rows(&state, &modern, &audio);
         assert_eq!(r[0].sound, "B3");
         assert_eq!(r[1].sound, "Vox");
         assert_eq!(
@@ -146,16 +152,24 @@ mod tests {
 
     #[test]
     fn off_markers_follow_the_engine_scene_when_it_runs() {
-        let mut state = Stage4PanelState {
+        let state = Stage4PanelState {
             piano_a_active: true,
             ..Stage4PanelState::default()
         };
-        let t = nord_core::engine::Telemetry {
-            active_mask: 1 << 3,
-            ..Default::default()
-        };
-        state.telemetry = PanelTelemetry(Some(t));
-        let r = rows(&state, &ModernUiState::new(true));
-        assert!(!r[2].on && r[3].on);
+        let modern = ModernUiState::new(true);
+        let (audio, _rx) = AudioHandle::new();
+        assert!(
+            rows(&state, &modern, &audio)[2].on,
+            "no engine: panel flags"
+        );
+
+        let mut engine = nord_core::engine::Stage4Engine::new(48_000.0);
+        engine.attach_telemetry(audio.telemetry().cell());
+        engine.publish_telemetry();
+        let mask = audio.telemetry().latest();
+        let mask = mask.get().expect("published");
+        for (layer, row) in rows(&state, &modern, &audio).iter().enumerate() {
+            assert_eq!(row.on, mask.layer_active(layer), "{}", row.key);
+        }
     }
 }

@@ -535,7 +535,7 @@ pub fn render_preset_browser(
                         ui.add_space(8.0);
                         ui.separator();
                         ui.add_space(6.0);
-                        for row in inspector_layers::rows(state, modern) {
+                        for row in inspector_layers::rows(state, modern, audio) {
                             let color = match row.section {
                                 _ if !row.on => TEXT_MUTED,
                                 Section::Organ => ACCENT_ORGAN,
