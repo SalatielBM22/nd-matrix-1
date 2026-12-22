@@ -23,4 +23,4 @@ The native core matches the firmware with LLE as the oracle.
 Peripheral timing; audio default changes.
 
 ## Summary of Changes
-SIMD system-register gap fixed (D505). Table and limits in docs/research/sharc-fx-sim-diff.md.
+SIMD system-register gap fixed (D1095). Table and limits in docs/research/sharc-fx-sim-diff.md.

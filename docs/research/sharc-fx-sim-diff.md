@@ -50,7 +50,7 @@ In SIMD mode the simulator applies system-register operations to the complement 
 | `BIT TST/XOR` | PEy's `BTF` (`ASTATy` bit 18) holds the test of the complement register; of the register itself if it has none (`MODE1`) |
 | immediate load of `USTAT` | both registers, in both directions |
 
-328 bit-operation cases, 0 differences after the fix ([D505](../DECISIONS.md#d505-simd-bit-operations-and-ustat-loads-also-act-on-the-complement-system-register)). Tests: `simd_bit_tests_give_pey_the_complement_registers_result`, `simd_bit_writes_apply_to_the_complement_register_too`, `simd_immediate_loads_of_the_user_status_registers_fill_both`. Not measured: `STKYy` to `STKYx`, immediate loads of `ASTATy`/`STKYy`, `USTAT` register moves and memory loads in SIMD.
+328 bit-operation cases, 0 differences after the fix ([D1095](../decisions/D1095-simd-bit-operations-and-ustat-loads-also-act-on-the-complement.md)). Tests: `simd_bit_tests_give_pey_the_complement_registers_result`, `simd_bit_writes_apply_to_the_complement_register_too`, `simd_immediate_loads_of_the_user_status_registers_fill_both`. Not measured: `STKYy` to `STKYx`, immediate loads of `ASTATy`/`STKYy`, `USTAT` register moves and memory loads in SIMD.
 
 ## Limits of this simulator as a reference
 
@@ -80,7 +80,7 @@ uv run python -I docs/research/sharc-seq/fx_sim_diff.py IMG OUT/fx21.dxe docs/re
 ## Implications
 
 - The effect routines that ran are bit-exact on the model after one gap in SIMD system-register handling; the native ports checked against the model inherit that evidence.
-- A routine that depends on PEy's `BTF` or on `USTAT` pairs was wrong before D505.
+- A routine that depends on PEy's `BTF` or on `USTAT` pairs was wrong before D1095.
 
 ## Follow-ups
 
