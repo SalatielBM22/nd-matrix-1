@@ -119,7 +119,8 @@ pub const ENV: &str = "NS4_FX_WORKERS";
 /// Whether an unset [`ENV`] means `auto`: only where a worker can take the audio thread's
 /// priority (Windows: raised like the callback; Linux: `sched.rs`). Not on macOS.
 /// EMPIRICAL: Linux, 4 vCPU, `ns4 bench --fx-workers` (`docs/research/fx-worker-pool.md`
-/// section 5). ASSUMED for Windows, which is not measured; a `bench` run there would confirm it.
+/// section 5). ASSUMED for Windows, which is not measured; `--audio-probe` runs there would
+/// confirm it (`bench` does not raise its workers).
 pub const ON_BY_DEFAULT: bool = cfg!(any(target_os = "windows", target_os = "linux"));
 
 /// Workers for the value of [`ENV`]: `auto`, or a number capped by [`workers_for`]. Unset is

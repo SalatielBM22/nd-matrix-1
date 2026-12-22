@@ -54,7 +54,7 @@ No pool: the setting turns it off (or is unset on macOS), the host has one core,
 
 ## Limits
 
-- **A preempted worker delays the block.** The audio thread cannot take a job back once a worker started it. Windows: workers are raised like the callback thread (MMCSS `Pro Audio`, `priority.rs`). Linux: they follow the caller's class, which needs `RLIMIT_RTPRIO` or `CAP_SYS_NICE`; without that right (the `rtkit` case) every job runs on the audio thread. macOS: workers run at normal priority and do not join the audio workgroup, so the inversion is **not handled**. This is why macOS stays off by default.
+- **A preempted worker delays the block.** The audio thread cannot take a job back once a worker started it. Windows: workers are raised like the callback thread (MMCSS `Pro Audio`, `priority.rs`). Linux: they follow the caller's class, which needs `RLIMIT_RTPRIO` or `CAP_SYS_NICE`; without that right (the `rtkit` case) every job runs on the audio thread, so there is no gain. A caller with `SCHED_RESET_ON_FORK` passes the flag on, and a worker without `CAP_SYS_NICE` may then stay real-time after the caller leaves it (not tested). Nice values are not copied. macOS: workers run at normal priority and do not join the audio workgroup, so the inversion is **not handled**. This is why macOS stays off by default.
 - Workers compete with the host's own audio threads when the host already uses every core.
 - **The worst block can grow and p99 did not reliably improve** on the measured host ([fx-worker-pool](../research/fx-worker-pool.md) sections 2 and 4).
 - Only the FX stage is shared, so the gain is bounded by its share of the block ([fx-worker-pool](../research/fx-worker-pool.md)).
