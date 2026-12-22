@@ -50,15 +50,21 @@ pub(crate) fn fit_logical(
     (logical.0.min(limit(width)), logical.1.min(limit(height)))
 }
 
-/// The logical size in effect: a pending resize request, else the stored size, always fitted. The
-/// resize loop applies this same value, so `size()` does not change once the request is consumed.
+/// The logical size `Editor::size()` reports: a pending resize request, else the stored size. The
+/// stored size is shrunk to the work area only while the editor is closed (opening it applies that
+/// size). An open window keeps the size it has, so a drag past the limit is reported as applied.
 pub(crate) fn logical_size(
     requested: Option<(u32, u32)>,
     stored: (u32, u32),
+    open: bool,
     scale: f32,
     work_area: Option<(u32, u32)>,
 ) -> (u32, u32) {
-    fit_logical(requested.unwrap_or(stored), scale, work_area)
+    match requested {
+        Some(requested) => requested,
+        None if open => stored,
+        None => fit_logical(stored, scale, work_area),
+    }
 }
 
 /// `logical` in the units of `Editor::size()`.
@@ -67,6 +73,12 @@ pub(crate) fn scaled(logical: (u32, u32), report: f32) -> (u32, u32) {
         (logical.0 as f32 * report).round() as u32,
         (logical.1 as f32 * report).round() as u32,
     )
+}
+
+/// Whether the window about to open differs from the one the host was told about. `told` is in
+/// physical pixels, because the wrapper's multiplier can change between `size()` and the open.
+pub(crate) fn needs_resize(told: Option<(u32, u32)>, logical: (u32, u32), scale: f32) -> bool {
+    told.is_some_and(|told| told != scaled(logical, scale))
 }
 
 #[cfg(test)]
@@ -104,14 +116,26 @@ mod tests {
         assert!(fitted.0 * 3 < 3840 && fitted.1 * 3 < 2088);
     }
 
-    /// A drag past the work area: what the host is told, what is applied and what is reported
-    /// after the request is consumed are the same size.
+    /// A drag past the limit is reported as applied; a closed editor reports the size it will
+    /// open with.
     #[test]
-    fn a_resize_past_the_screen_reports_the_applied_size() {
-        let screen = Some((3840, 2088));
-        let told = logical_size(Some((1200, 650)), (1000, 600), 3.0, screen);
-        assert_eq!(told, (1152, 626));
-        assert_eq!(logical_size(None, told, 3.0, screen), told);
+    fn only_a_closed_editor_shrinks_the_stored_size() {
+        let screen = Some((1920, 1040));
+        let big = (1850, 1000);
+        assert_eq!(logical_size(Some(big), (800, 600), true, 1.0, screen), big);
+        assert_eq!(logical_size(None, big, true, 1.0, screen), big);
+        assert_eq!(logical_size(None, big, false, 1.0, screen), (1728, 936));
+    }
+
+    /// The host asked for the size before it set its factor: the same logical size is now twice as
+    /// many pixels, so the host must be asked to resize. An unchanged pixel size needs no request.
+    #[test]
+    fn a_resize_is_needed_when_the_pixel_size_changed() {
+        let logical = (1280, 820);
+        let told = scaled(logical, 1.0);
+        assert!(needs_resize(Some(told), logical, 2.0));
+        assert!(!needs_resize(Some(scaled(logical, 3.0)), logical, 3.0));
+        assert!(!needs_resize(None, logical, 2.0));
     }
 
     #[test]

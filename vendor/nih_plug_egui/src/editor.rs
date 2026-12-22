@@ -36,7 +36,7 @@ pub(crate) struct EguiEditor<T> {
     pub(crate) window_scale: AtomicCell<Option<f32>>,
     /// Work area of the monitor the editor was last attached on, in physical pixels.
     pub(crate) work_area: AtomicCell<Option<(u32, u32)>>,
-    /// What `size()` last told the host.
+    /// The window size `size()` last told the host, in physical pixels.
     pub(crate) reported_size: AtomicCell<Option<(u32, u32)>>,
 }
 
@@ -106,18 +106,17 @@ where
             self.window_scale.store(Some(win32::window_scale(hwnd)));
             self.work_area.store(win32::monitor_work_area(hwnd));
         }
-        let (window_scale, report, work_area) = self.display();
+        let (window_scale, _, work_area) = self.display();
         let (unscaled_width, unscaled_height) =
             dpi::fit_logical(self.egui_state.size(), window_scale, work_area);
         self.egui_state
             .size
             .store((unscaled_width, unscaled_height));
-        let actual = dpi::scaled((unscaled_width, unscaled_height), report);
-        if self
-            .reported_size
-            .load()
-            .is_some_and(|told| told != actual)
-        {
+        if dpi::needs_resize(
+            self.reported_size.load(),
+            (unscaled_width, unscaled_height),
+            window_scale,
+        ) {
             self.egui_state
                 .set_requested_size((unscaled_width, unscaled_height));
         }
@@ -166,10 +165,7 @@ where
                 // calling `request_resize()`, which reads `Editor::size()`; that then returned the
                 // OLD size, so the host was asked to keep its size while egui drew at the new one.
                 // The request now stays set during the call.
-                if let Some(requested) = egui_state.requested_size.load() {
-                    // Fitted like `size()` reports it (issue #994): a drag past the work area
-                    // must not apply a size the host is not told about later.
-                    let new_size = dpi::fit_logical(requested, window_scale, work_area);
+                if let Some(new_size) = egui_state.requested_size.load() {
                     let ok = context.request_resize();
                     egui_state.requested_size.store(None);
                     if ok {
@@ -220,12 +216,13 @@ where
         let logical = dpi::logical_size(
             self.egui_state.requested_size.load(),
             self.egui_state.size(),
+            self.egui_state.is_open(),
             window_scale,
             work_area,
         );
-        let size = dpi::scaled(logical, report);
-        self.reported_size.store(Some(size));
-        size
+        self.reported_size
+            .store(Some(dpi::scaled(logical, window_scale)));
+        dpi::scaled(logical, report)
     }
 
     fn set_scale_factor(&self, factor: f32) -> bool {
