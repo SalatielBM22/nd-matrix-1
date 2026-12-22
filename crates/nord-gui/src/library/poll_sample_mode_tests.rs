@@ -189,6 +189,8 @@ fn a_preset_sound_leaves_the_layer_switches_and_modes_to_the_preset() {
             matches!(cmds[..], [AudioCommand::LoadSynthSample { .. }]),
             "layer {layer}: {cmds:?}"
         );
+        // The preset names this bank itself: it is not a hand pick to save.
+        assert_eq!(lib.take_picked_banks(), <[Option<String>; 5]>::default());
     }
     for slot_b in [false, true] {
         let mut lib = BackupLibraryState::new();
@@ -209,5 +211,7 @@ fn a_preset_sound_leaves_the_layer_switches_and_modes_to_the_preset() {
             matches!(cmds[..], [AudioCommand::LoadPianoSound { .. }]),
             "slot_b {slot_b}: {cmds:?}"
         );
+        // The preset names this bank itself: it is not a hand pick to save.
+        assert_eq!(lib.take_picked_banks(), <[Option<String>; 5]>::default());
     }
 }
