@@ -47,9 +47,12 @@ CHIP = {"smp-key": "smp", "sy-key": "sy"}
 
 
 def active_layer(data: bytes, scenario: str, piano_b_only: bool) -> str:
-    """The layer the sweep moves: piano A (B when only B is enabled), else synth A."""
+    """The layer the sweep moves: piano A, else synth A. A program with only piano B is rejected:
+    `smp-key` binds the sound to layer A and taps layer A."""
     if scenario == "smp-key":
-        return "piano_b" if piano_b_only else "piano_a"
+        if piano_b_only:
+            raise RuntimeError("only piano B is enabled: smp-key binds and taps layer A")
+        return "piano_a"
     return "synth_a"
 
 
@@ -184,6 +187,15 @@ def reverb_global(args: argparse.Namespace, world: Path) -> int:
     return parse_peek(cp.stdout + cp.stderr)
 
 
+def check_standin(args: argparse.Namespace) -> None:
+    """`native_si` renders `census.STAND_IN_SAMPLE` by name, so `--sample` must be that file."""
+    with tempfile.TemporaryDirectory(dir=args.work) as d:
+        want = Path(d) / "standin.nsmp4"
+        extract(args, census.STAND_IN_SAMPLE, want)
+        if want.read_bytes() != args.sample.read_bytes():
+            raise RuntimeError(f"--sample is not the stand-in {census.STAND_IN_SAMPLE}")
+
+
 def program_fields(data: bytes, layer: str, member: str | None) -> dict:
     """The sound and the program fields of a piano `layer` (empty for a sample layer)."""
     if not layer.startswith("piano"):
@@ -314,6 +326,8 @@ def main(argv: list[str] | None = None) -> int:
     ns.base_eeprom = (ns.images / "arm" / "eeprom.bin").read_bytes()
     entries = list(scenarios(ns.causes, ns.only).items())[: ns.limit]
     standin = standin_sample_id()
+    if not ns.flags_only and any(scenario == "sy-key" for _, scenario in entries):
+        check_standin(ns)
     failed: list[str] = []
 
     def one(item: tuple[str, str]) -> None:
