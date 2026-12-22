@@ -6,6 +6,7 @@ Each decision records **Context, Decision, Why, Alternatives, Impact**, plus **S
 
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [D462](#d462-the-standalone-app-repaints-on-change-not-on-a-16-ms-timer) | 2026-12-22 | The standalone app repaints on input, on changes a watcher thread sees (MIDI keys, level meter edges, MIDI input) and on a 1 s heartbeat; idle CPU under Xvfb/llvmpipe 265-281 % to 11-15 % of one core | proposed (renumber on merge) |
 | [D432](#d432-per-boundary-gap-lines-are-opt-in-until-measured-on-real-frames) | 2026-12-21 | One Theil-Sen line per white-key boundary; synthetic test only | proposed (renumber on merge) |
 | [D431](#d431-no-audio-x-video-combination-variant-is-adopted) | 2026-12-21 | None beats the shipped rule held out (3 folds, n = 58) | proposed (renumber on merge) |
 | [D430](#d430-key-detector-changes-are-judged-leave-one-window-out) | 2026-12-21 | Choose on the other windows, score on the held-out one | proposed (renumber on merge) |
@@ -4128,3 +4129,12 @@ The rate matches in all three; the score of the clock word is better than flag o
 - **Why:** `fm_stage1`/`fm_stage2` emit 4 samples per pass (2 bus frames at `F_SY`) with `inc_k = FIX(e_k * p0 * r, 31)` wrapping mod `2^32`, so `p0 = f / F_SY` yields `f` Hz only at `2 * F_SY`. Keeping it opt-in leaves default audio unchanged (`render_hash` identical to `main`, 8,040 lines, 2026-12-21). Re-measured 2026-12-21: `Synth Clarinet` fundamental LLE 261.8 Hz, native 261.6 Hz, 130.8 Hz before (research note s6).
 - **Alternatives:** Modify `FmVoice::select` to write `arm[0]` immediately (deferred: unverified across all `FM-H`/`FM-I` categories 49..53); flip `--synth-fw-fm` or D127 (rejected: fails D22, no hardware FM/WT clip).
 - **Impact:** `crates/nord-core/src/synth/fw_fm/{stream,voice}.rs`, [lle-synth-fm-wavetable-gaps](research/lle-synth-fm-wavetable-gaps.md), [OPEN-QUESTIONS](OPEN-QUESTIONS.md), [ROADMAP](ROADMAP.md). Default audio bit-identical.
+
+### D462. The standalone app repaints on change, not on a 16 ms timer
+
+- **Status:** proposed 2026-12-22 (renumber on merge; D460 and D461 are used by #1036, D465 by #1037).
+- **Context:** `Stage4App::update` asked for the next frame 16 ms later whatever happened (issue #691). Under Xvfb with Mesa llvmpipe the idle app used 265 to 281 % of one core (UI thread 32 to 36 %, the rest llvmpipe).
+- **Decision:** Window input repaints as egui already does. A watcher thread (`nord-gui/src/idle_repaint.rs`, not the audio thread) samples every 16 ms what other threads write and the UI shows: MIDI-held keys, whether the output level is above the meter's 0.002 floor, and the engine's MIDI input count. It requests a frame on a change. Time-driven items schedule their own frame: toast expiry, file dialog poll, background decode (50 ms), settings drawer meter read-out (200 ms), screenshot runs (16 ms). A 1 s heartbeat covers the rest. The level meter still repaints every frame while audible.
+- **Why:** eframe has no way to run the logic without also tessellating and painting, so idle cost can only fall if frames are not requested. Sampling atomics on a separate thread costs 0.2 % of a core and keeps MIDI-to-screen latency at the old timer's 16 ms.
+- **Alternatives:** A slower fixed timer (rejected: adds latency to MIDI keys and still paints when nothing moved). `request_repaint` from the MIDI and audio threads (rejected: `request_repaint` locks, which the audio thread must not do, and the MIDI path alone would still need the watcher for the meter). Skipping the paint of unchanged frames inside eframe (rejected: needs a vendored eframe).
+- **Impact:** `crates/nord-gui/src/{idle_repaint.rs,main.rs,modern_ui}`, [gui-audio](specs/gui-audio.md#repaint). Not measured: Windows, macOS, a real GPU, a real audio device or MIDI port.
