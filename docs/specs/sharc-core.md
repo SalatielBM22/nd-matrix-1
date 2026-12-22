@@ -21,6 +21,7 @@ Run a routine of the FX, PNO, ORG, SY1SY2 or SMP image on test vectors and compa
 - Data address generators: `I0..I15`, `M0..M15`, `L0..L15`, `B0..B15` (circular buffers, bit-reverse), pre-modify and post-modify addressing.
 - Sequencer: `PC`, PC stack, loop stack (`LCNTR`, `CURLCNTR`, `DO ... UNTIL LCE`), delayed branches, status stack, `MODE1`, `MODE2`, `ASTAT`, `STKY`, `USTAT1..4`, `IMASK`, `MMASK`, `IRPTL`.
   - Arithmetic loops (`DO ... UNTIL cond`): a `JUMP` to the next instruction as the first or second to last body instruction ends the loop early when `cond` holds (VERIFIED on the simulator, rule in `core/arith_jump.rs`, [sharc-loops](../research/sharc-loops.md)). All engines run these loops through the interpreter's loop step.
+- SHARC+ register writes (VERIFIED on the ADSP-21571 simulator, [research](../research/sharc-mode-pcstk.md)): MODE1 keeps `0xF9E7FCFF`, MODE2 keeps `0x003801F9`; a `PCSTK` call entry keeps all 32 bits and `RTS`/`RTI` return to bits 23:0; a `DO` loop entry reads with bit 31 set; `CALL` and interrupt entries do not set `ISCALL` or `ISINT` (bits 27 and 29 of an interrupt entry are open).
 - Memory: four internal SRAM blocks as one byte array with short-word, normal-word (32-bit) and instruction-word (48-bit) views; the external delay-line window (`0x20xxxxxx` loader addresses, `0x0800_0000` data addresses) as a dense word array (`core/sdram.rs`).
 
 ## 4. Instruction scope (from the census)
