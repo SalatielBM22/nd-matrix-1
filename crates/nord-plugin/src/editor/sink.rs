@@ -135,9 +135,8 @@ impl<W: ParamWriter> PanelSink for ParamSink<'_, W> {
         for w in &self.scratch {
             if self.writer.write(w) {
                 written += 1;
-                if matches!(w.family, "synth_b_osc_mode" | "synth_c_osc_mode") {
-                    self.writer.arm(&w.host_id());
-                }
+                // A user's edit wins even when it writes the value the load started from.
+                self.writer.arm(&w.host_id());
                 done.push((w.host_id(), w.plain));
             }
         }

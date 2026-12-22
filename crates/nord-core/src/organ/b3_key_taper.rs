@@ -7,7 +7,8 @@
 //! the ARM sends is `d7 * value * 2^-19`, with `d7` the drawbar curve value (127 at 8). Without
 //! this option the engine interpolates the 24 captured keys of four footages and scales the 4'
 //! column for the other five ([`super::b3_keys`]). The table is read at setup time from the
-//! user's own OS update file (D128); nothing of it is stored here. Percussion is not covered.
+//! user's own OS update file (D128); nothing of it is stored here. Percussion has its own table
+//! (`b3_perc_weights.rs`).
 
 use super::OrganLayer;
 use crate::dsp_image::{self, cache::ImageCache};

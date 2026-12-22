@@ -82,6 +82,7 @@ impl Stage4Engine {
             o.legacy_b3 = old.legacy_b3;
             o.keep_b3_wheel_law(old);
             o.keep_b3_key_weights(old);
+            o.keep_b3_percussion_weights(old);
             o.swap_leslie(old);
             o
         };

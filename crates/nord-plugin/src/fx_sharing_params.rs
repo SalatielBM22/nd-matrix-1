@@ -10,8 +10,9 @@
 //! Sharing flags mean "this layer is the focused source": with several layers flagged for the same
 //! mode the lowest layer index wins (hardware: the Shift+On of the focused layer).
 
+use crate::program_hold::Gate;
 use nih_plug::prelude::*;
-use nord_core::engine::{FxSharing, Stage4Engine};
+use nord_core::engine::Stage4Engine;
 use nord_core::fx::DELAY_SYNC_BEATS;
 
 use crate::fx_params::FX_LAYERS;
@@ -153,6 +154,16 @@ impl LayerFxSharingBank {
     /// Mod 1 and Mod 2 VARIATION and Mod 1 PED follow the host only where it overrides the loaded
     /// program (D169, D321).
     pub fn sync_to_engine(&self, engine: &mut Stage4Engine, overrides: &ProgramOverrides) {
+        self.sync_gated(engine, overrides, Gate::OPEN);
+    }
+
+    /// [`Self::sync_to_engine`] writing only what `g` lets the host drive.
+    pub(crate) fn sync_gated(
+        &self,
+        engine: &mut Stage4Engine,
+        overrides: &ProgramOverrides,
+        g: Gate,
+    ) {
         for (i, (p, fx)) in self
             .layers
             .iter()
@@ -175,16 +186,25 @@ impl LayerFxSharingBank {
             if overrides.ped_pos_moved(i, pos) {
                 fx.mod1_ped_pos = pos;
             }
-            fx.delay_sync_beats = p.delay_beats.value().beats();
+            g.with(&p.delay_beats, |v| fx.delay_sync_beats = v.beats());
         }
         let l = &self.layers;
-        engine.fx_sharing = FxSharing {
-            delay_global: first_flagged(l, 0..FX_LAYERS, |p| p.global_delay.value()),
-            comp_global: first_flagged(l, 0..FX_LAYERS, |p| p.global_comp.value()),
-            reverb_global: first_flagged(l, 0..FX_LAYERS, |p| p.global_reverb.value()),
-            piano_group: first_flagged(l, 2..4, |p| p.group.value()),
-            synth_group: first_flagged(l, 4..FX_LAYERS, |p| p.group.value()),
-        };
+        let sharing = &mut engine.fx_sharing;
+        if l.iter().any(|p| g.open(&p.global_delay)) {
+            sharing.delay_global = first_flagged(l, 0..FX_LAYERS, |p| p.global_delay.value());
+        }
+        if l.iter().any(|p| g.open(&p.global_comp)) {
+            sharing.comp_global = first_flagged(l, 0..FX_LAYERS, |p| p.global_comp.value());
+        }
+        if l.iter().any(|p| g.open(&p.global_reverb)) {
+            sharing.reverb_global = first_flagged(l, 0..FX_LAYERS, |p| p.global_reverb.value());
+        }
+        if l[2..4].iter().any(|p| g.open(&p.group)) {
+            sharing.piano_group = first_flagged(l, 2..4, |p| p.group.value());
+        }
+        if l[4..FX_LAYERS].iter().any(|p| g.open(&p.group)) {
+            sharing.synth_group = first_flagged(l, 4..FX_LAYERS, |p| p.group.value());
+        }
     }
 }
 
@@ -213,7 +233,7 @@ mod tests {
             assert_eq!(a.mod1_ped_pos, b.mod1_ped_pos);
             assert_eq!(a.delay_sync_beats, b.delay_sync_beats);
         }
-        assert_eq!(e.fx_sharing, FxSharing::default());
+        assert_eq!(e.fx_sharing, nord_core::engine::FxSharing::default());
     }
 
     /// Engine whose layer 2 plays a loaded type 9 wah (PED on, raw words).

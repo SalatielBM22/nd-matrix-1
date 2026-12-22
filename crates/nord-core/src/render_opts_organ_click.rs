@@ -1,6 +1,7 @@
 //! The organ switches of the shared firmware options: `--organ-key-click on|off`,
 //! `--b3-key-weights on|off` (the firmware key taper,
-//! `organ/b3_key_taper.rs`), `--b3-wheel-law on|off` (the firmware leakage and Click Level curve, `organ/b3_wheel_law.rs`)
+//! `organ/b3_key_taper.rs`), `--b3-percussion-weights on|off` (`organ/b3_perc_weights.rs`),
+//! `--b3-wheel-law on|off` (the firmware leakage and Click Level curve, `organ/b3_wheel_law.rs`)
 //! `--vox-vibrato-program on|off` (`engine/vox_vibrato.rs`) and `--vox-key-queue on|off`
 //! (`organ/vox_queue.rs`).
 //!
@@ -67,6 +68,16 @@ pub(crate) fn default_b3_key_weights(
     (!legacy_all && named && loadable()).then_some(true)
 }
 
+/// Applies `--b3-percussion-weights` to both organ layers, like [`apply_b3_wheel_law`].
+pub fn apply_b3_percussion_weights(engine: &mut Stage4Engine, on: Option<bool>) {
+    let Some(on) = on else { return };
+    for organ in [&mut engine.organ_a, &mut engine.organ_b] {
+        if on || organ.b3_percussion_weights_loaded() {
+            organ.set_b3_percussion_weights(on);
+        }
+    }
+}
+
 /// Applies `--vox-vibrato-program` (`None` leaves the engine untouched).
 pub fn apply_vox_vibrato(engine: &mut Stage4Engine, on: Option<bool>) {
     if let Some(on) = on {
@@ -119,6 +130,18 @@ mod tests {
         // an explicit flag beats the default
         let off = FirmwareOptions::from_args_with_env(&args(&["--b3-wheel-law", "off"]), None);
         assert_eq!(off.unwrap().b3_wheel_law, Some(false));
+    }
+
+    #[test]
+    fn a_readable_update_file_turns_the_wheel_law_on_by_default() {
+        // Needs the OS update file, like the other file-gated tests here.
+        let Ok(path) = std::env::var("NS4_WAVE_TABLES") else {
+            return;
+        };
+        let parse = |a: &[&str]| FirmwareOptions::from_args_with_env(&args(a), Some(&path));
+        assert_eq!(parse(&[]).unwrap().b3_wheel_law, Some(true));
+        let off = parse(&["--b3-wheel-law", "off"]).unwrap();
+        assert_eq!(off.b3_wheel_law, Some(false));
     }
 
     #[test]
@@ -229,5 +252,49 @@ mod tests {
         let mut e = Stage4Engine::new(48_000.0);
         apply_b3_key_weights(&mut e, Some(false));
         assert!(!e.organ_a.b3_key_weights_loaded() && !e.organ_b.b3_key_weights_loaded());
+    }
+
+    /// Runs only with an OS update file (`NS4_WAVE_TABLES`, local, never committed).
+    #[test]
+    fn on_changes_the_percussion_render_and_off_restores_it() {
+        if std::env::var_os("NS4_WAVE_TABLES").is_none() {
+            return;
+        }
+        let on = FirmwareOptions::from_args(&args(&["--b3-percussion-weights", "on"])).unwrap();
+        let render = |weights: Option<bool>| {
+            let mut e = Stage4Engine::new(48_000.0);
+            e.organ_a.tonewheel_source = crate::organ::ToneWheelSource::B3Wheels;
+            e.organ_a.percussion_enabled = true;
+            apply_b3_percussion_weights(&mut e, weights);
+            e.handle_midi(crate::midi::MidiEvent::NoteOn {
+                channel: 0,
+                note: 60,
+                velocity: 100,
+            });
+            let (mut l, mut r) = (vec![0.0f32; 4800], vec![0.0f32; 4800]);
+            e.process_block(&mut l, &mut r);
+            l
+        };
+        let plain = render(None);
+        assert_ne!(render(on.b3_percussion_weights), plain);
+        assert_eq!(render(Some(false)), plain);
+    }
+
+    #[test]
+    fn the_b3_percussion_weights_switch_is_off_by_default_and_parses() {
+        assert_eq!(FirmwareOptions::default().b3_percussion_weights, None);
+        let args_off = args(&["--b3-percussion-weights", "off"]);
+        let o = FirmwareOptions::from_args(&args_off).unwrap();
+        assert_eq!(o.b3_percussion_weights, Some(false));
+        assert!(o.summary().contains("b3-percussion-weights=off"));
+        assert!(FirmwareOptions::from_args(&args(&["--b3-percussion-weights", "x"])).is_err());
+        if std::env::var_os("NS4_WAVE_TABLES").is_none() {
+            let on = args(&["--b3-percussion-weights", "on"]);
+            assert!(FirmwareOptions::from_args(&on).is_err());
+        }
+        let mut e = Stage4Engine::new(48_000.0);
+        apply_b3_percussion_weights(&mut e, Some(false));
+        assert!(!e.organ_a.b3_percussion_weights_loaded());
+        assert!(!e.organ_b.b3_percussion_weights_loaded());
     }
 }

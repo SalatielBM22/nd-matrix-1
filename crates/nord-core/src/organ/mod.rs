@@ -22,6 +22,7 @@ mod b3_key_taper;
 mod b3_keys;
 #[allow(dead_code)] // data only, not wired (research organ-percussion-path)
 mod b3_perc_fw;
+mod b3_perc_weights;
 mod b3_tail;
 mod b3_weights;
 mod b3_wheel_law;
@@ -99,6 +100,7 @@ pub use b3_bass_fw::firmware_status as b3_bass_firmware_status;
 pub use b3_key_taper::firmware_status as b3_key_weights_status;
 pub use b3_key_taper::firmware_status_of as b3_key_weights_status_of;
 pub use b3_keys::{A_CAPTURED_WHEELS as B3_A_CAPTURED_WHEELS, WHEEL_GAIN as B3_WHEEL_GAIN};
+pub use b3_perc_weights::firmware_status as b3_perc_weights_status;
 pub use b3_wheel_law::firmware_status as b3_wheel_law_status;
 pub use b3_wheel_law::firmware_status_of as b3_wheel_law_status_of;
 pub use b3_wheels::{

@@ -18,18 +18,18 @@
 //! point and the extra passes are VERIFIED on the CCES ADSP-21489 simulator by
 //! `loops_measured.rs` (1 072 cases: conditions `eq ne lt ge gt le` and `LCE`, bodies of 1 to 6
 //! instructions, every flag-setting position) and `entry_measured.txt` (conditions true at loop
-//! entry), see `docs/research/sharc-loops.md`. SIMD loops are VERIFIED too (`simd_loops_measured.txt`). A jump or
-//! call inside the body is VERIFIED except as the first or last body instruction, where the model
-//! differs from the simulator (`loops_measured.rs`, bean `ns4-cafu`, no firmware use). AV, AC and
+//! entry), see `docs/research/sharc-loops.md`. SIMD loops are VERIFIED too (`simd_loops_measured.txt`). A jump to
+//! the next instruction anywhere in the body but last is VERIFIED too, the first and second to last
+//! positions through the rules of `arith_jump.rs` (`loops_measured.rs`, bean `ns4-cafu`). AV, AC and
 //! their `NOT` forms are VERIFIED on both simulators (`loopcost_measured.rs`); FLAGn_IN (pin default),
 //! the 21489 `SF` and an arithmetic outer loop around an inner loop differ from the simulator and are
 //! pinned there (`docs/research/sharc-loops.md`, bean `ns4-gowd`, no firmware use).
 use super::exec::Decoded;
 use super::{sign_extend, Core, Fault, LoopFrame};
-use crate::visa::bits;
+use crate::visa::{bits, Kind};
 
 /// Termination code `FOREVER` (Table 10-4 `TRUE/FOREVER`).
-const FOREVER: u8 = 31;
+pub(super) const FOREVER: u8 = 31;
 /// Instructions that still run after the condition was found true (see the module comment).
 const RUN_ON: u8 = 3;
 /// Longest loop body the walk for the check address follows.
@@ -114,18 +114,23 @@ impl Core {
     }
 
     /// Whether the termination condition `code` holds on PEx (and PEy in SIMD mode).
-    fn term_holds(&self, code: u8) -> bool {
+    pub(super) fn term_holds(&self, code: u8) -> bool {
         let c = u64::from(code);
         self.cond(c) && (!self.simd() || self.cond_for(true, c))
     }
 
     /// End-of-instruction bookkeeping of the innermost arithmetic loop for the instruction at
     /// `pc`, which was followed by `next`. Returns the pc to continue at.
-    pub(super) fn arith_loop_step(&mut self, pc: u32, mut next: u32) -> u32 {
+    pub(super) fn arith_loop_step(&mut self, pc: u32, kind: Kind, mut next: u32) -> u32 {
         let Some(f) = self.loops.last().copied() else {
             return next;
         };
         let in_body = pc >= f.start && pc <= f.end;
+        if in_body && kind == Kind::T8a {
+            if let Some(to) = self.arith_loop_jump(&f, pc, next) {
+                return to;
+            }
+        }
         if in_body && f.exit_in > 0 {
             if f.exit_in == 1 {
                 self.loops.pop(); // the last body instruction ran: fall out of the loop
