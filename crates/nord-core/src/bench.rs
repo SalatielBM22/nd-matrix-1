@@ -9,7 +9,7 @@
 //! dependent; only the hash is deterministic.
 
 use crate::bench_fw_mod2::{fw_mod2_engine, RAW_CHORUS, RAW_SPIN};
-use crate::bench_organ_fw::organ_fw_engine;
+use crate::bench_organ_fw::{organ_b3_fw_engine, organ_fw_engine};
 use crate::bench_release::released_engine;
 use crate::engine::Stage4Engine;
 use crate::flush_denormals::FlushDenormals;
@@ -57,6 +57,8 @@ pub enum Scenario {
     OrganBassFast,
     /// `typical` with the firmware Farfisa organ stage on Organ A (D74, TD-15).
     OrganFarfisa,
+    /// `typical` with the firmware B3 processor stage on Organ A (TD-15).
+    OrganB3,
 }
 
 impl Scenario {
@@ -72,6 +74,7 @@ impl Scenario {
             Self::OrganBass => "organ-bass",
             Self::OrganBassFast => "organ-bass-fast",
             Self::OrganFarfisa => "organ-farfisa",
+            Self::OrganB3 => "organ-b3",
         }
     }
 
@@ -87,6 +90,7 @@ impl Scenario {
             Self::OrganBass,
             Self::OrganBassFast,
             Self::OrganFarfisa,
+            Self::OrganB3,
         ]
         .into_iter()
         .find(|s| s.name() == name)
@@ -108,6 +112,7 @@ impl Scenario {
             Self::OrganBass => organ_fw_engine(sample_rate, true, true),
             Self::OrganBassFast => organ_fw_engine(sample_rate, true, false),
             Self::OrganFarfisa => organ_fw_engine(sample_rate, false, true),
+            Self::OrganB3 => organ_b3_fw_engine(sample_rate),
         }
     }
 }
@@ -377,12 +382,17 @@ pub fn format_report(cfg: BenchConfig, r: &BenchReport) -> String {
             "7 layers (Scene II), all keys released, 7 FX racks + master comp".to_string()
         }
         Scenario::Typical => "Scene I (3 layers), 10 keys held, default FX".to_string(),
-        Scenario::OrganBass | Scenario::OrganBassFast | Scenario::OrganFarfisa => format!(
+        Scenario::OrganBass
+        | Scenario::OrganBassFast
+        | Scenario::OrganFarfisa
+        | Scenario::OrganB3 => format!(
             "Scene I (3 layers), 10 keys held, default FX, firmware {} stage on Organ A",
             if cfg.scenario == Scenario::OrganBassFast {
                 "B3 Bass (fast f64)"
             } else if cfg.scenario == Scenario::OrganBass {
                 "B3 Bass"
+            } else if cfg.scenario == Scenario::OrganB3 {
+                "B3 processor"
             } else {
                 "Farfisa"
             }
@@ -539,6 +549,7 @@ mod tests {
             Scenario::OrganBass,
             Scenario::OrganBassFast,
             Scenario::OrganFarfisa,
+            Scenario::OrganB3,
             Scenario::Release,
         ] {
             assert_eq!(Scenario::parse(sc.name()), Some(sc));

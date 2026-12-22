@@ -88,6 +88,19 @@ fn every_oracle_line_of_the_seven_cases_matches_within_a_tenth_of_a_db() {
     }
 }
 
+/// The stage runs the generator it shares with the Bass stage as native equations (bit identical,
+/// `b3_bass_fw::native::tests`); its own processor stays interpreted.
+#[test]
+fn the_b3_stage_is_built_with_the_native_generator() {
+    let Some(image) = real_image() else { return };
+    let stage = B3BassStage::new_b3(&image);
+    assert_eq!(stage.machine().native_parts(), (true, false));
+    assert_eq!(
+        B3BassStage::new(&image).machine().native_parts(),
+        (true, true)
+    );
+}
+
 /// Line amplitude at `hz` of the layer render of `key` with `drawbars`, tail or stage.
 fn layer_line(
     image: &BassImage,

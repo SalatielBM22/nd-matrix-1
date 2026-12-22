@@ -19,6 +19,8 @@
 //! (checked: a perturbed register file leaves the DM unchanged except the constants `m0..m10`
 //! and the `l` registers, which [`ready`] checks at every call). They apply to the decoded rows
 //! of the OS v1.66 image only ([`GEN_FP`], [`PROC_FP`]); any other rows keep the interpreter.
+//! Each routine is matched on its own: the B3 stage (processor `0x121E2B`) runs [`gen`] beside
+//! the interpreted processor.
 //!
 //! Real-time safety: no allocation, lock or I/O.
 
@@ -61,9 +63,14 @@ pub(super) fn fingerprint(rows: &[Row]) -> u64 {
     h
 }
 
-/// Whether the rows are the ones the equations were derived from.
-pub(super) fn fits(gen: &[Row], main: &[Row]) -> bool {
-    fingerprint(gen) == GEN_FP && fingerprint(main) == PROC_FP
+/// Whether the generator rows are the ones [`gen`] was derived from (Bass and B3 stages).
+pub(super) fn fits_gen(rows: &[Row]) -> bool {
+    fingerprint(rows) == GEN_FP
+}
+
+/// Whether the processor rows are the ones [`proc`] was derived from (the Bass processor).
+pub(super) fn fits_main(rows: &[Row]) -> bool {
+    fingerprint(rows) == PROC_FP
 }
 
 /// Register constants the equations assume at the start of a call: the modifier registers the
@@ -147,7 +154,7 @@ mod unit {
         assert_eq!(fingerprint(&a), fingerprint(&b));
         b[0][7] = 9;
         assert_ne!(fingerprint(&a), fingerprint(&b));
-        assert!(!fits(&a, &b));
+        assert!(!fits_gen(&a) && !fits_main(&b));
         let mut m = super::tests::seeded(1);
         assert!(ready(&m));
         m.m[0] = 1;
