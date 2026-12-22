@@ -238,3 +238,160 @@ uv run python -I tools/key_eval.py hands30_geo --truth docs/research/data/key_tr
 ```
 
 `hands30_geo` reads only committed data (the `_auto` calibration needs the clip). The landmarks were written by `key_hands.dump_window` in the s6 venv (same model, 30 fps).
+
+## 10. DSoundman truth set, key-edge proposals and a combiner (EMPIRICAL labels, VERIFIED rescoring)
+
+Checked: 2026-12-22. Sources: four of the owner's local clips under `.reference/DSoundman-course/` (`zhdWGoWux1w`, `9OQdETpuIE8`, `hR31DQrxfT4`, `SuilmCpKeps`; overhead view, 3840x2160, 29.97 fps, 88-key keyboard with both ends out of frame; untrusted data, read with `uv run python -I`), their subtitles (only the `[Music]` time spans), [data/key_truth_v2.json](data/key_truth_v2.json), [data/key_geometry_ds.json](data/key_geometry_ds.json), [data/key_ds/](data/key_ds/) (derived numbers), [data/key_ds_results.json](data/key_ds_results.json). Bean `ns4-58nt`. Only numbers are committed.
+
+Question: on a larger truth set that uses no audio, how good is the current detector, and does a detector that proposes notes from the picture help?
+
+### 10.1 Truth set
+
+330 notes in 9 windows of 4 videos. `zhdWGoWux1w` is held out; the other three videos are for development.
+
+| Window | Video | Span (s) | Notes | Below C4 | Uncertain | Program on the screen |
+|---|---|---|---|---|---|---|
+| `v01_a` (held out) | `zhdWGoWux1w` | 118.1 to 128.2 | 39 | 5 | 6 | A:11 B3 Gospel 1 (organ) |
+| `v01_b` (held out) | `zhdWGoWux1w` | 139.05 to 151.08 | 50 | 35 | 2 | A:11 Pearl Upright L (piano) |
+| `v03_a` | `9OQdETpuIE8` | 453.05 to 457.5 | 18 | 11 | 3 | A:11 SwingStr Legato Amb (synth) |
+| `v03_b` | `9OQdETpuIE8` | 458.6 to 462.95 | 12 | 12 | 0 | A:11 Silk Pad (synth) |
+| `v03_c` | `9OQdETpuIE8` | 466.9 to 471.05 | 12 | 12 | 0 | A:11 Wave Bell (synth) |
+| `v04_a` | `hR31DQrxfT4` | 1056.2 to 1070.0 | 59 | 36 | 6 | H:13 White Grand XL + Soft Pad 1 |
+| `v04_b` | `hR31DQrxfT4` | 931.1 to 940.1 | 27 | 19 | 1 | H:13 White Grand XL + Soft Pad 1 |
+| `v08_a` | `SuilmCpKeps` | 337.7 to 364.5 | 89 | 0 | 20 | B:23 Sub Surface (B3 organ) |
+| `v08_b` | `SuilmCpKeps` | 393.9 to 397.45 | 24 | 0 | 8 | B:23 Sub Surface (B3 organ) |
+
+181 of the 330 notes start within 50 ms of another labelled note (chords and octaves). A label is the pressed key, not the sounding pitch.
+
+Protocol:
+
+1. Labels were read by eye from time-slice images of the back of the keys (one image row per frame) against the per-column median. A pressed white key shows a dark block on its own back segment; a pressed black key shifts its own top edge and brightens the white segment next to it; a finger is an irregular blob. The white-key backs and the black keys give the horizontal geometry (least-squares fit of the black keys, per window).
+2. No transcriber or detector output was read before the file was written. The notes were not edited afterwards (one program name was filled in, before any detector ran). SHA-256 ``dd7777a30b01679690f55221efb37b9fa382ef08e9deef8370a5f25bf11be10d``.
+3. Places the labeller could not read (mostly hands over the key backs) are `ignore` boxes: unmatched events there are not counted.
+4. `medium` (the "Uncertain" column): 46 of 330 notes.
+
+### 10.2 Scoring
+
+One-to-one matching of events to labels, onsets within 100 ms, exact pitch (tol 0) and +-1 semitone (tol 1). Precision and recall carry Wilson 95 % intervals; F1 carries a bootstrap over the 9 windows. Both are too narrow: notes of one chord are not independent, and the windows come from only 4 videos and one player.
+
+```powershell
+uv run python -I tools/key_ds_eval.py report --json out.json
+```
+
+`report` reads committed data only (`test_report_reproduces_the_committed_results`). `extract` and `key_ds.py dump` need the clips.
+
+### 10.3 Detectors
+
+| Name | What it is |
+|---|---|
+| `audio` | `audio_notes` events, no video |
+| `shipped` | `audio` checked by the rule `video_ref` ships (skin mask, 4 fps, default crop and key table) |
+| `shipped_geo` | the same with this video's geometry |
+| `audio_hands` | `audio` checked by the MediaPipe fingertip rule of s6 (opt-in; 30 fps, onset +-0.3 s, support >= 0.30, +-1 semitone), this video's geometry |
+| `audio_hands_preset` | the same with the `ha88_overhead` preset, measured on another video |
+| `transkun`, `transkun_hands` | Transkun events, unchecked and checked by the fingertip rule |
+| `edge` | `tools/key_edge.py`: proposals from the back rows of the keys, no audio |
+| `combined_all` | `tools/key_combine.py`: logistic regression over Transkun, `audio_notes`, `edge` and fingertip distance |
+| `combined_no_edge`, `combined_picture_only` | the same without the key-edge features; key-edge and fingertips without audio |
+
+The combiner is scored leave-one-video-out: weights, threshold and the audio onset lags come from the other three videos.
+
+### 10.4 Results, exact pitch (tol 0)
+
+All 330 notes:
+
+| Detector | events | right | Precision (95 %) | Recall (95 %) | F1 (95 %) | F1 at +-1 |
+|---|---|---|---|---|---|---|
+| `audio` | 696 | 77 | 0.111 (0.089 to 0.136) | 0.233 (0.191 to 0.282) | 0.150 (0.052 to 0.263) | 0.164 |
+| `shipped` | 448 | 71 | 0.158 (0.128 to 0.195) | 0.215 (0.174 to 0.263) | 0.183 (0.085 to 0.259) | 0.203 |
+| `shipped_geo` | 489 | 72 | 0.147 (0.119 to 0.181) | 0.218 (0.177 to 0.266) | 0.176 (0.069 to 0.283) | 0.195 |
+| `audio_hands` | 286 | 73 | 0.255 (0.208 to 0.309) | 0.221 (0.180 to 0.269) | 0.237 (0.108 to 0.345) | 0.256 |
+| `audio_hands_preset` | 159 | 28 | 0.176 (0.125 to 0.243) | 0.085 (0.059 to 0.120) | 0.115 (0.017 to 0.178) | 0.135 |
+| `transkun` | 467 | 152 | 0.325 (0.285 to 0.369) | 0.461 (0.408 to 0.515) | 0.381 (0.096 to 0.822) | 0.384 |
+| `transkun_hands` | 243 | 135 | 0.556 (0.493 to 0.617) | 0.409 (0.357 to 0.463) | 0.471 (0.157 to 0.766) | 0.475 |
+| `edge` | 713 | 276 | 0.387 (0.352 to 0.423) | 0.836 (0.793 to 0.872) | 0.529 (0.401 to 0.658) | 0.533 |
+| `combined_all` | 311 | 236 | 0.759 (0.708 to 0.803) | 0.715 (0.664 to 0.761) | 0.736 (0.665 to 0.818) | 0.743 |
+| `combined_no_edge` | 384 | 195 | 0.508 (0.458 to 0.557) | 0.591 (0.537 to 0.643) | 0.546 (0.421 to 0.659) | 0.549 |
+| `combined_picture_only` | 344 | 227 | 0.660 (0.608 to 0.708) | 0.688 (0.636 to 0.735) | 0.674 (0.577 to 0.761) | 0.682 |
+
+Development (241 notes) and held-out video (89 notes):
+
+| Detector | dev P / R / F1 | held-out P / R / F1 |
+|---|---|---|
+| `audio` | 0.108 / 0.220 / 0.145 | 0.117 / 0.270 / 0.163 |
+| `shipped` | 0.167 / 0.220 / 0.190 | 0.138 / 0.202 / 0.164 |
+| `shipped_geo` | 0.128 / 0.220 / 0.162 | 0.257 / 0.213 / 0.233 |
+| `audio_hands` | 0.241 / 0.203 / 0.221 | 0.289 / 0.270 / 0.279 |
+| `audio_hands_preset` | 0.183 / 0.091 / 0.122 | 0.154 / 0.067 / 0.094 |
+| `transkun` | 0.408 / 0.407 / 0.407 | 0.238 / 0.607 / 0.342 |
+| `transkun_hands` | 0.723 / 0.357 / 0.478 | 0.395 / 0.551 / 0.460 |
+| `edge` | 0.389 / 0.776 / 0.518 | 0.384 / 1.000 / 0.555 |
+| `combined_all` | 0.818 / 0.614 / 0.701 | 0.677 / 0.989 / 0.804 |
+| `combined_no_edge` | 0.511 / 0.490 / 0.500 | 0.503 / 0.865 / 0.636 |
+| `combined_picture_only` | 0.801 / 0.585 / 0.676 | 0.512 / 0.966 / 0.669 |
+
+F1 by what the program plays (piano 136 notes, organ 152, synth 42):
+
+| Detector | piano | organ | synth |
+|---|---|---|---|
+| `audio` | 0.274 | 0.000 | 0.209 |
+| `shipped` | 0.261 | 0.000 | 0.230 |
+| `shipped_geo` | 0.278 | 0.000 | 0.239 |
+| `audio_hands` | 0.330 | 0.000 | 0.323 |
+| `audio_hands_preset` | 0.194 | 0.000 | 0.045 |
+| `transkun` | 0.946 | 0.023 | 0.370 |
+| `transkun_hands` | 0.881 | 0.043 | 0.370 |
+| `edge` | 0.591 | 0.557 | 0.332 |
+| `combined_all` | 0.806 | 0.667 | 0.741 |
+| `combined_no_edge` | 0.702 | 0.400 | 0.467 |
+| `combined_picture_only` | 0.736 | 0.623 | 0.667 |
+
+### 10.5 Why the current detector misses notes
+
+Each of the 330 labelled notes gets one cause. "Geometry wrong" means the event existed and a better geometry confirms it: the white-key front correction for this video's geometry, or this video's geometry for the preset.
+
+| Events, geometry | hit | audio missed | video rejected | geometry wrong |
+|---|---|---|---|---|
+| `audio_notes`, this video's | 73 | 253 | 4 | 0 |
+| `audio_notes`, preset | 28 | 253 | 4 | 45 |
+| Transkun, this video's | 135 | 178 | 17 | 0 |
+| Transkun, preset | 48 | 178 | 17 | 87 |
+
+- The audio side is the limit: 253 of 330 notes have no `audio_notes` event at the labelled key. In the organ windows the organ sounds an octave below the key: 65 of 152 organ labels match an `audio_notes` event one octave down and none at the key (Transkun: 43 and 5).
+- The fingertip rule loses few true notes (4 of 77 matched ones) but lets false ones through: of its 286 accepted events 213 are wrong.
+- With this video's black-key fit the geometry costs nothing (the rule's +-1 tolerance absorbs a few pixels; the front correction changes no decision). With another video's preset it costs 45 notes. `key_calibrate.calibrate` returned no geometry on any of the 9 windows (keyboard ends out of frame), so each window here uses a least-squares fit of its black keys and key rows read by eye.
+
+### 10.6 The picture proposes notes
+
+- `edge` alone finds 276 of 330 (recall 0.836) with median onset error 0.001 s, at precision 0.387: hands, shadows and releases also look like presses.
+- `combined_all` reaches F1 0.736 (precision 0.759, recall 0.715), above every other row on the whole set (its interval overlaps the Transkun rows). The key-edge features carry the gain: without them F1 is 0.546.
+- **On piano programs Transkun alone is still better** (F1 0.946 against 0.806). The combiner helps where the audio cannot name the key: organ (0.667 against 0.023) and synth (0.741 against 0.370).
+- Onset: Transkun is late by a median 0.04 s, `edge` by 0.001 s.
+
+### 10.7 How far to trust these numbers
+
+**Shared cue.** The labels and `edge` read the same pixels the same way, and one agent wrote both.
+
+- A press that leaves no trace in the key backs is in neither the labels nor the proposals: `edge` recall is recall of *visible* presses and is likely overstated.
+- A shadow or finger that fooled the labeller would also fool `edge`: precision can be overstated too.
+- The detectors use the key geometry the labels were read with, so a misaligned key would be wrong in both and count as right.
+- The `ignore` boxes remove the places the cue could not be read, which are the hardest ones.
+
+The one check that uses no picture is Transkun, and it works only on the piano windows (onsets moved 0.06 s earlier, matched within 0.15 s; `picture_free_check` in the results file): Transkun hears 132 of the 136 piano labels, and 11 of its 143 events match no label (6 of those 11 are also in `edge`, so some may be presses the labeller missed). That also shows the key alignment is right in the two videos with piano windows. For organ and synth windows the only support is that audio agrees with many labels one octave down (organ) or at the key (synth, 15 of 42).
+
+**Held-out video.** `zhdWGoWux1w` is not a clean held-out test for `edge` or the combiner. The first version of `edge` scored 0 of 89 there (development: precision 0.21, recall 0.22); I saw both, rewrote the rule while debugging on development windows only, and saw held-out rows again in later runs. Variants were chosen on development numbers: a variant that clipped the white-key signal at zero gave `edge` a better development F1 (0.627 against 0.518) but the combiner a worse one (0.623 against 0.701) and was not kept. The `audio`, `shipped`, `audio_hands` and Transkun rows were not tuned on this set.
+
+**Other limits.** One labeller, one pass; one player, one keyboard model, overhead view only; the windows were picked where the key backs could be read; the key rows and band of each video were read by eye (+-10 px).
+
+### Implications
+
+- For a hardware clip with an organ or synth program, audio events cannot name the keys; a picture-based proposal is needed. For a piano program, use Transkun.
+- No default changes: `video_ref` is untouched, and `edge` and the combiner are offline evaluation tools ([DPR](../decisions/DPR-picture-note-detector-stays-offline.md)).
+- A `shipped`-rule note list is not key truth on these clips (precision 0.158).
+
+### Follow-ups
+
+- Label a fifth video before any further tuning, and score it once: it is the clean test this set lacks.
+- A second labeller (or agy with the s5 protocol, owner's OK needed) for a sample of windows, without the key-back cue.
+- Fit the geometry automatically when the keyboard ends are out of frame.
+- Choose per program class: Transkun for piano, picture proposals for organ and synth.
