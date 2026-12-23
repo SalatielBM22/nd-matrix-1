@@ -33,7 +33,7 @@ fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> CliArgs {
     let mut parsed = CliArgs::default();
     let args: Vec<String> = args.into_iter().collect();
     // Invalid firmware flag values are reported by `main` before the window opens.
-    parsed.firmware = nord_core::render_opts::FirmwareOptions::from_args(&args).unwrap_or_default();
+    parsed.firmware = nord_gui::audio::standalone_options(&args).unwrap_or_default();
     let mut iter = args.into_iter().skip(1);
     while let Some(arg) = iter.next() {
         if arg == "--screenshot" || arg == "--screenshot-modern" {
@@ -530,7 +530,7 @@ fn main() -> eframe::Result<()> {
     if let Err(e) = nord_core::oled_font::install_from_env() {
         eprintln!("nd-matrix-1: OLED fonts not loaded ({e}); using the built-in OLED text");
     }
-    let firmware = match nord_core::render_opts::FirmwareOptions::from_args(&argv) {
+    let firmware = match nord_gui::audio::standalone_options(&argv) {
         Ok(f) => f,
         Err(e) => {
             eprintln!("nd-matrix-1: {e}");

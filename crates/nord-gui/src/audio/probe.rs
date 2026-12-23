@@ -18,7 +18,6 @@ use super::AudioCommand;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use nord_core::bench_gui::GuiBenchConfig;
 use nord_core::midi::MidiEvent;
-use nord_core::render_opts::FirmwareOptions;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -40,7 +39,7 @@ pub fn requested(args: &[String]) -> Option<f32> {
 /// Runs the probe and returns the report. Blocks for the run time.
 pub fn run(args: &[String]) -> Result<String, String> {
     let secs = requested(args).ok_or("--audio-probe needs a number of seconds")?;
-    let options = FirmwareOptions::from_args(args)?;
+    let options = super::standalone_options(args)?;
     let keys: u8 = value(args, "--keys").unwrap_or(6);
     let layers: u8 = value(args, "--layers").unwrap_or(3);
     let boost = !args.iter().any(|a| a == "--no-thread-boost");

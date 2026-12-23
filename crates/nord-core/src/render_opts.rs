@@ -365,6 +365,7 @@ pub struct FirmwareOptions {
     pub b3_wheel_law: Option<bool>,
     /// `--b3-key-weights on|off` (`None` = off): the firmware per-key, per-footage taper of the
     /// `B3Wheels` drawbar weights (`organ/b3_key_taper.rs`; needs `NS4_WAVE_TABLES`).
+    /// [`Self::from_args`] turns it on when that variable names a readable file (D1158).
     pub b3_key_weights: Option<bool>,
     /// `--b3-percussion-weights on|off` (`None` = off): the firmware per-key weight of the
     /// percussion partial on the `B3Wheels` path (`organ/b3_perc_weights.rs`; needs
@@ -981,6 +982,20 @@ impl FirmwareOptions {
             if o.b3_key_weights == Some(true) && !crate::organ::b3_key_weights_status()? {
                 return Err("--b3-key-weights on needs NS4_WAVE_TABLES (an OS update file)".into());
             }
+        }
+        // D1158: the key taper is the default wherever `NS4_WAVE_TABLES` names a file it can be
+        // read from; `--b3-key-weights off` and `--legacy-all` keep the captured weights.
+        if o.b3_key_weights.is_none() {
+            o.b3_key_weights = crate::render_opts_organ_click::default_b3_key_weights(
+                has("--legacy-all"),
+                wave_tables_env,
+                || {
+                    matches!(
+                        crate::organ::b3_key_weights_status_of(wave_tables_env),
+                        Ok(true)
+                    )
+                },
+            );
         }
         if let Some(v) = value("--b3-percussion-weights") {
             o.b3_percussion_weights = Some(parse_on_off("--b3-percussion-weights", v)?);
