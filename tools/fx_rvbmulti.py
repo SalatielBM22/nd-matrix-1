@@ -42,6 +42,9 @@ ROW_REF = 0xC1AC8
 ROW = 0xC1A28
 ROW_WORDS = 108
 CTX = ROW + 0x20
+# The port and its committed fingerprints wrap the delay line index as unsigned 32-bit words. A
+# SHARC+ compares signed (D1110), which moves the output; see docs/research/fx-rvbmulti-bounds.md.
+ORACLE_FLAGS = ("--cb-unsigned32",)
 PC = 0x120FDB  # wrapper: three fs/4 biquads, hold, core 0x120D8A, mix (fx-reverb-leslie s11)
 END = 0x1FFFFF  # never reached: the routine's RTS returns here
 IN_ADDR = chk.IN_ADDR
@@ -96,7 +99,7 @@ def layout(image: str, rvb_type: int, amount: int = 127) -> dict[int, int]:
 def run_oracle(image: str, binary: Path, frames, mem0):
     """Oracle text for `0x120FDB` on `frames` (8 words per call at `IN_ADDR`)."""
     sets = {"I0": IN_ADDR, "I1": CTX, "M0": 0, "M1": 1, "M2": 2, "M9": 1, "M10": 2}
-    rt = fo.Routine("rvbmulti", PC, END, sets, lambda *_: None, lambda *_: {}, mem0)
+    rt = fo.Routine("rvbmulti", PC, END, sets, lambda *_: None, lambda *_: {}, mem0, ORACLE_FLAGS)
     dumps = {IN_ADDR + k for k in range(8)}
     cases = [{IN_ADDR + k: w for k, w in enumerate(f)} for f in frames]
     return fo.run_oracle(image, binary, rt, cases, dumps)

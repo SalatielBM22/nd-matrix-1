@@ -62,6 +62,8 @@ pub struct EditorState {
     pub(super) followed: Option<std::path::PathBuf>,
     /// The library's `layout_rev` last written to the project.
     pub(super) recorded_rev: u32,
+    /// Whether the user closed the blurry-window notice (`stretch_notice.rs`).
+    pub(super) stretch_dismissed: bool,
     /// Whether `apply_modern_visuals` has been applied to the `egui::Context` yet.
     visuals_initialized: bool,
 }
@@ -132,6 +134,7 @@ impl EditorState {
             resized: false,
             followed: None,
             recorded_rev: 0,
+            stretch_dismissed: false,
             visuals_initialized: false,
         };
         if let Some(path) = super::prefs::user_prefs_path() {
@@ -222,6 +225,7 @@ pub fn draw_editor<W: ParamWriter>(
 
     let was_config_open = st.modern.settings_open || st.modern.setup_wizard_open;
     let was_fw_loaded = st.os_update.is_loaded();
+    super::stretch_notice::show(ctx, egui_state.host_stretch(), &mut st.stretch_dismissed);
     render_modern_ui(
         ctx,
         &mut st.panel,

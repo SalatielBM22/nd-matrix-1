@@ -29,3 +29,5 @@ Peripheral timing.
 
 ## Summary of Changes
 Every effect routine compared. SHARC+ circular-buffer bounds (D1110) and SIMD system-register pairs (D1138) fixed. The 21489 circular-buffer rule is found. Left: the flagged tap words (needs silicon).
+
+2026-12-22: the multi-tap reverb port follows the unsigned bounds, not D1110; the difference is audible (`docs/research/fx-rvbmulti-bounds.md`). Owner decision pending.

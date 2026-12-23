@@ -23,6 +23,7 @@
 //! --fill [N:]ADDR=V,V,...   consecutive data words before call N
 //! --dump ADDR:COUNT   print `dump ADDR hex float` rows after every call
 //! @FILE               read more arguments from FILE (whitespace separated; for long scenario lists)
+//! --cb-unsigned32     circular bounds as unsigned 32-bit words (`Core::cb_unsigned32`)
 //! --trace             print `trace PC R S I M L B (16 words each)` (hex) before every step of a call
 //! --max N             instruction limit per phase (default 1000000)
 //! ```
@@ -119,6 +120,7 @@ struct Options {
     pokes: Vec<(u32, u32, u32)>,
     dumps: Vec<(u32, u32)>,
     trace: bool,
+    cb_unsigned32: bool,
 }
 
 fn parse_args(args: &[String]) -> Result<Options, String> {
@@ -142,6 +144,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
             "--trigger" => o.trigger = Some(num(&need()?)?),
             "--stop-at" => o.stop_at = Some(num(&need()?)?),
             "--trace" => o.trace = true,
+            "--cb-unsigned32" => o.cb_unsigned32 = true,
             "--fir-accel" => o.fir_accel = true,
             "--pre" => {
                 let s = need()?;
@@ -269,6 +272,7 @@ fn run(args: &[String]) -> Result<String, String> {
     let o = parse_args(&expand_args(args)?)?;
     let data = std::fs::read(&o.image).map_err(|e| format!("{}: {e}", o.image))?;
     let mut core = Core::new(&data);
+    core.cb_unsigned32 = o.cb_unsigned32;
     core.pc = o.entry;
     for &(n, high) in &o.flags {
         core.set_flag_input(n, high);
@@ -360,6 +364,16 @@ mod tests {
         }
         std::fs::write(&path, &image).unwrap();
         path.to_string_lossy().to_string()
+    }
+
+    #[test]
+    fn the_bounds_option_is_off_unless_asked_for() {
+        assert!(!parse_args(&strings(&["img"])).unwrap().cb_unsigned32);
+        assert!(
+            parse_args(&strings(&["img", "--cb-unsigned32"]))
+                .unwrap()
+                .cb_unsigned32
+        );
     }
 
     #[test]

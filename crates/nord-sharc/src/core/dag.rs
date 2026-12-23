@@ -72,6 +72,26 @@ impl Core {
         }
     }
 
+    /// The bounds as unsigned 32-bit words (`Core::cb_unsigned32`). ASSUMED: matches no simulator
+    /// (232 of 400 cases on the ADSP-21571, 338 of 400 on the 21489).
+    #[inline]
+    fn dag_next_unsigned32(i: u32, m: u32, l: u32, b: u32) -> u32 {
+        let next = i.wrapping_add(m);
+        if l == 0 {
+            next
+        } else if (m as i32) >= 0 {
+            if next >= b.wrapping_add(l) {
+                next.wrapping_sub(l)
+            } else {
+                next
+            }
+        } else if next < b {
+            next.wrapping_add(l)
+        } else {
+            next
+        }
+    }
+
     /// Index register `ii` stepped by `delta`. With `circular` the buffer registers `L`/`B` apply.
     #[inline]
     fn stepped(&self, ii: usize, delta: u32, circular: bool) -> u32 {
@@ -80,7 +100,9 @@ impl Core {
         } else {
             (0, 0)
         };
-        let next = if self.sharc_plus {
+        let next = if self.cb_unsigned32 {
+            Self::dag_next_unsigned32(self.i[ii], delta, l, b)
+        } else if self.sharc_plus {
             Self::dag_next_plus(self.i[ii], delta, l, b)
         } else {
             Self::dag_next(self.i[ii], delta, l, b)
@@ -178,6 +200,21 @@ mod tests {
             (c.i[2], c.b[2], c.l[2]) = (0xB4800, 0xB2000, 0x5000);
             assert_eq!(c.modified_by(2, delta), expected, "{plus} {delta:#x}");
         }
+    }
+
+    #[test]
+    fn unsigned32_bounds_leave_the_flagged_tap_where_it_stepped() {
+        let mut c = core_at_zero(&[0x0001]);
+        c.mode1 = MODE1_CBUFEN;
+        c.cb_unsigned32 = true;
+        for plus in [false, true] {
+            c.sharc_plus = plus;
+            (c.i[2], c.b[2], c.l[2]) = (0x0802_2906, 0x0802_0000, 0x5000);
+            assert_eq!(c.modified_by(2, 0xC000_0C56), 0xC802_355C);
+        }
+        // a negative step below the base still wraps by L
+        (c.i[2], c.b[2], c.l[2]) = (0x2000, 0x2000, 0x10);
+        assert_eq!(c.modified_by(2, 0xFFFF_FFFF), 0x200F);
     }
 
     /// ADSP-21489 simulator results (`dag_probe.py --target 21489`): `B + L` does not wrap at 32
