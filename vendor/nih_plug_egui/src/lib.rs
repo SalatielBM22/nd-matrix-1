@@ -81,6 +81,10 @@ pub struct EguiState {
     /// Whether the editor's window is currently open.
     #[serde(skip)]
     open: AtomicBool,
+
+    /// How much Windows stretches the window, read when the editor opens (issue #994).
+    #[serde(skip)]
+    host_stretch: AtomicCell<Option<f32>>,
 }
 
 impl<'a> PersistentField<'a, EguiState> for Arc<EguiState> {
@@ -104,6 +108,7 @@ impl EguiState {
             size: AtomicCell::new((width, height)),
             requested_size: Default::default(),
             open: AtomicBool::new(false),
+            host_stretch: Default::default(),
         })
     }
 
@@ -116,6 +121,17 @@ impl EguiState {
     // Called `is_open()` instead of `open()` to avoid the ambiguity.
     pub fn is_open(&self) -> bool {
         self.open.load(Ordering::Acquire)
+    }
+
+    /// The factor by which the OS enlarges the editor's bitmap, so it looks blurry; `None` when it
+    /// draws at native resolution. Only Windows reports one.
+    pub fn host_stretch(&self) -> Option<f32> {
+        self.host_stretch.load()
+    }
+
+    /// Set by the editor when it opens (public so UI tests can stand in for Windows).
+    pub fn set_host_stretch(&self, factor: Option<f32>) {
+        self.host_stretch.store(factor);
     }
 
     /// Set the new size that will be used to resize the window if the host allows.
