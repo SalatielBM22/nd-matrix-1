@@ -42,6 +42,11 @@ impl PWords {
         self.words.get(&index).map(|b| f32::from_bits(*b))
     }
 
+    /// Replaces one word (the Unison rows laid over the base rows, `p_unison.rs`).
+    pub(super) fn set(&mut self, index: i32, bits: u32) {
+        self.words.insert(index, bits);
+    }
+
     fn at(&self, index: i32) -> f32 {
         self.get(index).unwrap_or(0.0)
     }

@@ -81,6 +81,10 @@ fn apply_oscillator(synth: &mut SynthLayer, dec: &SynthLayerDecoded) {
     } else {
         None
     };
+    synth.stage_unison_words = (dec.osc_mode == SynthOscMode::Analog)
+        .then(|| crate::synth::type_of_wave(dec.osc_category, dec.osc_wave))
+        .flatten()
+        .and_then(crate::synth::stage_unison);
     synth.strip_stage = if dec.osc_mode == SynthOscMode::Analog {
         FwStage::from_category_wave(dec.osc_category, dec.osc_wave)
     } else {

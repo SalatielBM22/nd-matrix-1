@@ -75,6 +75,7 @@ mod p_block;
 mod p_stage_words;
 mod p_table;
 mod p_type;
+mod p_unison;
 mod p_wave_mode;
 mod p_words;
 mod pattern;
@@ -142,6 +143,8 @@ pub use p_block::{PBlock, PSpec};
 pub use p_stage_words::StageWords;
 pub use p_table::{PTable, PTableSpec, PWave, PWAVE_COUNT};
 pub use p_type::{row_type_cutoff_scale, row_type_cutoff_scale_with, type_cutoff_scale};
+pub use p_unison::{stage_unison, StageUnison, UnisonMix};
+pub(crate) use p_words::type_of as type_of_wave;
 pub use p_words::{type_count, type_of, words_for, words_of_type, PWords, GAIN_PER_P16};
 pub use pattern::{pan_gains, CustomPattern, PatternPan, ACCENT_VELOCITY_BOOST, PATTERN_MAX_STEPS};
 pub use perf::{
@@ -349,6 +352,10 @@ pub struct SynthLayer {
     /// P words of the unison stage of the oscillator (MULTI, SUPER), used when the table is the
     /// verified-words one (`PTable::words`, `--synth-p verified`).
     pub stage_words: Option<StageWords>,
+    /// Unison words of the layer's stage wave, set with `stage_words` at program load.
+    pub stage_unison_words: Option<StageUnison>,
+    /// Opt-in `--synth-stage-unison`: the Unison knob also plays on the firmware stage waves.
+    pub stage_unison: bool,
     /// ANALOG category / wave of the decoded oscillator as a modelled firmware stage (`fw_stages.rs`).
     pub strip_stage: Option<FwStage>,
     /// Strip chain only, opt-in (default off): play `strip_stage` (noise, Shape Square, SUPER, MULTI)
@@ -622,6 +629,9 @@ pub struct SynthLayer {
 
     // 16 Polyphonic Voices
     voices: [SynthVoice; MAX_SYNTH_VOICES],
+    /// Per voice, the stage states of the other lane and oscillator under `stage_unison`
+    /// (heap: too large for the layer value; allocated here, never on the audio path).
+    uni_stages: Vec<[FwStageState; 3]>,
 }
 
 impl SynthLayer {
@@ -663,6 +673,7 @@ impl SynthLayer {
     }
 
     pub fn new(sample_rate: f32) -> Self {
+        p_unison::stage_unison(0);
         // Warm up the static mipmapped wavetable bank at construction time so render_frame never initializes it.
         let _ = wavetable_bank();
         Self {
@@ -680,6 +691,8 @@ impl SynthLayer {
             p_table: Some(PTable::FITTED),
             p_wave: PWave::Other,
             stage_words: None,
+            stage_unison_words: None,
+            stage_unison: false,
             strip_stage: None,
             strip_stages: true,
             fw_filter_law: None,
@@ -804,6 +817,7 @@ impl SynthLayer {
             sinc_kernels: sample_osc::shared_sinc_kernels(),
 
             voices: [SynthVoice::default(); MAX_SYNTH_VOICES],
+            uni_stages: vec![Default::default(); MAX_SYNTH_VOICES],
         }
     }
 
