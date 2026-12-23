@@ -49,7 +49,8 @@ mod tests {
     #[test]
     fn a_layer_renders_brighter_only_with_the_flag() {
         use crate::synth::{LfoDestination, SynthLayer};
-        let energy = |unipolar| {
+        // share of the energy in the first difference: a level change alone leaves it equal
+        let brightness = |unipolar| {
             let mut s = SynthLayer::new(48_000.0);
             s.fw_lfo_unipolar = unipolar;
             s.lfo_dest = LfoDestination::FilterCutoff;
@@ -57,11 +58,12 @@ mod tests {
             s.lfo_rate_hz = 4.0;
             s.cutoff_hz = 131.0;
             s.note_on(60, 100);
-            (0..48_000)
-                .map(|_| s.render_frame()[0].powi(2))
-                .sum::<f32>()
+            let x: Vec<f32> = (0..48_000).map(|_| s.render_frame()[0]).collect();
+            let high: f32 = x.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum();
+            high / x.iter().map(|v| v * v).sum::<f32>()
         };
-        assert!(energy(true) != energy(false));
+        let (unipolar, centred) = (brightness(true), brightness(false));
+        assert!(unipolar > centred, "{unipolar} {centred}");
     }
 
     #[test]
