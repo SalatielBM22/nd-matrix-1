@@ -69,8 +69,12 @@ impl SynthLayer {
             LfoDestination::FilterCutoff
                 if strip.is_some() && (self.fw_env_law || self.fw_lfo_law) =>
             {
-                super::fw_cutoff_env::fw_lfo_cutoff_hz(self.cutoff_hz, self.lfo_amount, lfo_val)
-                    .clamp(14.0, 0.48 * self.sample_rate)
+                let law = if self.fw_lfo_unipolar {
+                    super::fw_lfo_output::unipolar_cutoff_hz
+                } else {
+                    super::fw_cutoff_env::fw_lfo_cutoff_hz
+                };
+                law(self.cutoff_hz, self.lfo_amount, lfo_val).clamp(14.0, 0.48 * self.sample_rate)
             }
             LfoDestination::FilterCutoff => (self.cutoff_hz
                 * (1.0 + self.lfo_amount * lfo_val * 0.8))

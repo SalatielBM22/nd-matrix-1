@@ -592,6 +592,8 @@ pub struct FirmwareOptions {
     /// Default on since D326: `SynthLayer::fw_lfo_law` (cutoff LFO in semitones, `128 amount lfo`).
     /// `--legacy-synth-lfo-law` and `--legacy-all` turn it off; `--synth-fw-lfo-law` stays accepted.
     pub synth_fw_lfo_law: bool,
+    /// `--synth-lfo-unipolar`: `SynthLayer::fw_lfo_unipolar` (the DSP's LFO range).
+    pub synth_lfo_unipolar: bool,
     /// `--synth-ladder-law`: `SynthLayer::fw_ladder_law` (Ladder24 stage at the firmware cutoff
     /// position, type factor 1.0, D276). Strip chain only.
     pub synth_ladder_law: bool,
@@ -759,6 +761,7 @@ impl Default for FirmwareOptions {
             synth_filter_gain: false,
             synth_fw_env_law: false,
             synth_fw_lfo_law: true,
+            synth_lfo_unipolar: false,
             synth_ladder_law: true,
             synth_ladder_rate: true,
             synth_legacy_ladder_step: false,
@@ -811,6 +814,7 @@ impl FirmwareOptions {
             synth_filter_gain: false,
             synth_fw_env_law: false,
             synth_fw_lfo_law: false,
+            synth_lfo_unipolar: false,
             synth_ladder_law: false,
             synth_ladder_rate: false,
             synth_legacy_ladder_step: false,
@@ -922,6 +926,7 @@ impl FirmwareOptions {
             synth_filter_gain: false,
             synth_fw_env_law: false,
             synth_fw_lfo_law: true,
+            synth_lfo_unipolar: false,
             synth_ladder_law: true,
             synth_ladder_rate: true,
             synth_legacy_ladder_step: false,
@@ -1215,6 +1220,7 @@ impl FirmwareOptions {
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
         o.synth_fw_lfo_law |= has("--synth-fw-lfo-law");
+        o.synth_lfo_unipolar |= has("--synth-lfo-unipolar");
         if has("--legacy-synth-lfo-law") || has("--no-synth-fw-lfo-law") {
             o.synth_fw_lfo_law = false;
         }
@@ -1831,6 +1837,9 @@ impl FirmwareOptions {
         engine.synth_a.fw_lfo_law = self.synth_fw_lfo_law;
         engine.synth_b.fw_lfo_law = self.synth_fw_lfo_law;
         engine.synth_c.fw_lfo_law = self.synth_fw_lfo_law;
+        engine.synth_a.fw_lfo_unipolar = self.synth_lfo_unipolar;
+        engine.synth_b.fw_lfo_unipolar = self.synth_lfo_unipolar;
+        engine.synth_c.fw_lfo_unipolar = self.synth_lfo_unipolar;
         engine.synth_a.fw_ladder_law = self.synth_ladder_law;
         engine.synth_b.fw_ladder_law = self.synth_ladder_law;
         engine.synth_c.fw_ladder_law = self.synth_ladder_law;
@@ -2192,6 +2201,9 @@ impl FirmwareOptions {
         }
         if self.synth_fw_env_law {
             parts.push("fw-env-law".into());
+        }
+        if self.synth_lfo_unipolar {
+            parts.push("lfo-unipolar".into());
         }
         if !self.synth_fw_lfo_law {
             parts.push("legacy-lfo-law".into());
