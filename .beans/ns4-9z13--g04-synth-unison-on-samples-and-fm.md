@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: low
 created_at: 2026-11-28T20:30:00Z
-updated_at: 2026-11-28T20:30:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -31,3 +31,5 @@ Any other gap of the audit; flipping a default without owner approval and a hard
 
 ## Summary of Changes
 None yet: audit entry only. Related: `docs/research/synth-unison-level.md`.
+
+(2026-12-23: sample layers and FM in progress in a parallel session; text not re-audited.)

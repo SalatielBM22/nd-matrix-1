@@ -4,7 +4,7 @@ title: 'Implement D275: SY and SMP pace by default'
 status: in-progress
 type: task
 created_at: 2026-12-01T22:30:54Z
-updated_at: 2026-12-01T22:30:54Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -22,3 +22,6 @@ SAMPLE programs voice by default in the LLE harness; no wrong SMP tap.
 
 ## Out of Scope
 Golden silence cause, SY mechanism proof.
+
+## 2026-12-23
+D283 (2026-12-05) covers the live engine and the golden nodes another way: burst for the first 200 FIFO feeds, then pace 1. A group-aware pace is still not implemented; scrap the box if D283 is enough.

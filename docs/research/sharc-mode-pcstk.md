@@ -47,13 +47,17 @@ Read by the debugger, single-stepping:
 | `RTI` through an entry with high bits 0, `0xFF` | returns to bits 23:0 |
 | loop entry rewritten with high byte `0x00` or `0x80` | two passes, then the loop ends |
 | loop entry rewritten with high byte `0x01` or `0xFF` | the loop had not ended after 12 passes of `lcntr=2` |
+| one bit at a time, `lcntr=2`: bit 24 | loop does not end, `CURLCNTR` stays 2 |
+| one bit at a time: each of bits 25..31 | two passes, then the loop ends, as with no high bit |
 | `SFT0I` entry, first instruction of the vector | `0x281C0C2D` (bits 27 and 29 set; bits 24 and 25 clear) |
 
 The `ADSP-21573` functional simulator differs: it fetches with bits 24 and 25 of a return address, and its interrupt and loop entries read without the high bits. The model follows the 21571.
 
+Bits 27 and 29 of the interrupt entry (`irq_status_probe.py`, debugger reads): the high byte is `0x28` at the `SFT0I`, `SFT3I` and `TMZHI` vectors, with `MODE1` `0x200000` or `0x1010000` and `ASTATx`/`ASTATy` `0` or all ones. No ADI header names them. One reading, not tested: `0x28000000` is where the multiprocessor alias of core 1 L1 starts. A read by a program was not obtained (moving `PC` from the debugger at the vector did not redirect execution).
+
 ## Model
 
-`set_mode1` and the `MODE2` write mask on `sharc_plus`; a `PCSTK` call entry keeps 32 bits and both return paths use bits 23:0; a `DO` entry reads with bit 31 set and a written one reads back. Tests: `sharc_plus_mode_writes_keep_only_the_implemented_bits`, `sharc_plus_pcstk_keeps_high_bits_and_rts_ignores_them`, `sharc_plus_loop_top_entry_reads_bit_31_until_written`.
+`set_mode1` and the `MODE2` write mask on `sharc_plus`; a `PCSTK` call entry keeps 32 bits and both return paths use bits 23:0; a `DO` entry reads with bit 31 set and a written one reads back. Tests: `sharc_plus_mode_writes_keep_only_the_implemented_bits`, `sharc_plus_pcstk_keeps_high_bits_and_rts_ignores_them`, `sharc_plus_loop_top_entry_reads_bit_31_until_written`, `sharc_plus_loop_does_not_count_down_while_bit_24_of_its_entry_is_set`.
 
 ## Implications
 
@@ -64,5 +68,5 @@ The `ADSP-21573` functional simulator differs: it fetches with bits 24 and 25 of
 
 Not measured or not modelled:
 
-* Bits 27 and 29 of the interrupt entry: meaning unknown, read only by the debugger (a vector patched to store `PCSTK` hung the simulator). The model reads an interrupt entry as a plain address.
-* The model ends a loop whose entry has bits 30:24 set; the simulator did not.
+* Bits 27 and 29 of the interrupt entry: meaning unknown and not read by a program (a vector patched to store `PCSTK` hung the simulator). The model reads an interrupt entry as a plain address.
+* Bit 24 on a loop whose `CURLCNTR` is already 1 was not measured; the model keeps looping.

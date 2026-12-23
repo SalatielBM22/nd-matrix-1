@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-11-28T20:30:00Z
-updated_at: 2026-11-28T20:30:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -31,3 +31,5 @@ Any other gap of the audit; flipping a default without owner approval and a hard
 
 ## Summary of Changes
 None yet: audit entry only. Related: `ns4-jfym`, `docs/research/synth-filter-type-corners.md`.
+
+2026-12-23: the stage-rate unit in the first criterion is settled (`UNIT_2F_BASE = 1.0` VERIFIED, D276, `synth/fw_filter_law.rs`; `UNIT_2F` stays EMPIRICAL). The exact Ladder24 pole is the default (D363). The firmware cutoff knob word is opt-in `--synth-knob-words` (D490, #1077). Remaining: the per-type and per-wave factors are still EMPIRICAL (`synth/p_type.rs`, `p_table.rs`).

@@ -576,6 +576,8 @@ pub struct FirmwareOptions {
     pub synth_arp_range_law: bool,
     /// `--synth-arp-accent-law`: `SynthLayer::arp_accent_law` (the ARM's accent on the key byte).
     pub synth_arp_accent_law: bool,
+    /// `--synth-glide-law`: `SynthLayer::glide_law` (the DSP's glide speed).
+    pub synth_glide_law: bool,
     /// `--synth-unison-gain <factor>`: `SynthLayer::unison_gain` (opt-in, default 1.0).
     pub synth_unison_gain_milli: Option<u16>,
     /// `--synth-unison-weights`: `SynthLayer::unison_fw_weights` (unison as loud as one voice,
@@ -753,6 +755,7 @@ impl Default for FirmwareOptions {
             synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_arp_accent_law: false,
+            synth_glide_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -805,6 +808,7 @@ impl FirmwareOptions {
             synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_arp_accent_law: false,
+            synth_glide_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -916,6 +920,7 @@ impl FirmwareOptions {
             synth_octave_limit: false,
             synth_arp_range_law: false,
             synth_arp_accent_law: false,
+            synth_glide_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -1211,6 +1216,7 @@ impl FirmwareOptions {
         o.synth_octave_limit |= has("--synth-octave-limit");
         o.synth_arp_range_law |= has("--synth-arp-range-law");
         o.synth_arp_accent_law |= has("--synth-arp-accent-law");
+        o.synth_glide_law |= has("--synth-glide-law");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
         o.synth_fw_lfo_law |= has("--synth-fw-lfo-law");
@@ -1874,6 +1880,9 @@ impl FirmwareOptions {
         engine.synth_a.arp_accent_law = self.synth_arp_accent_law;
         engine.synth_b.arp_accent_law = self.synth_arp_accent_law;
         engine.synth_c.arp_accent_law = self.synth_arp_accent_law;
+        engine.synth_a.glide_law = self.synth_glide_law;
+        engine.synth_b.glide_law = self.synth_glide_law;
+        engine.synth_c.glide_law = self.synth_glide_law;
         engine.synth_a.knob_laws = self.synth_knob_laws;
         engine.synth_b.knob_laws = self.synth_knob_laws;
         engine.synth_c.knob_laws = self.synth_knob_laws;
@@ -2178,6 +2187,9 @@ impl FirmwareOptions {
         }
         if self.synth_arp_accent_law {
             parts.push("arp-accent-law".into());
+        }
+        if self.synth_glide_law {
+            parts.push("glide-law".into());
         }
         if self.synth_unison_weights {
             parts.push("unison-weights".into());

@@ -267,6 +267,11 @@ impl SynthLayer {
             }
             v.mod_env *= mod_decay_coeff;
 
+            let glide_step_semi = if v.glide_rate > 0.0 {
+                v.glide_rate * inv_fs
+            } else {
+                glide_step_semi
+            };
             if glide_step_semi > 0.0 && v.freq_hz != v.target_freq_hz {
                 let d = 12.0 * (v.target_freq_hz / v.freq_hz.max(1.0)).log2();
                 if d.abs() <= glide_step_semi {

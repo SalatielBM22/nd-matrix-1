@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-12-20T13:35:07Z
-updated_at: 2026-12-20T13:35:07Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-tg1t
 ---
 
@@ -21,3 +21,6 @@ parent: ns4-tg1t
 **Out of Scope**: FX Core 2 input (ns4-b1e0), reverb line lengths.
 
 **Summary of Changes**: (fill when completed)
+
+## 2026-12-23
+Related evidence, no box ticked: `NS4_LLE_BOOT_POOLS=1` (D312, D349) lets the firmware pump install the PNO core 1 chain without `NS4_LLE_FX_INSTALL`; under opt-in `--fx-routing firmware` (D482) Vintage Vox J3 is audible at the host with no `NS4_LLE_FX_INSTALL` in the documented command (peak 0.0106, [lle-fx-routing](../docs/research/lle-fx-routing.md) s3, s4). The default route is still silent, the FX-core install start is not found, and the census was not re-run.

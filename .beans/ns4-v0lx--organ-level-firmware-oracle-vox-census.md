@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-21T02:00:00Z
-updated_at: 2026-12-21T16:00:00Z
+updated_at: 2026-12-23T00:00:00Z
 ---
 
 ## Context
@@ -17,7 +17,8 @@ Native core matches the firmware; the LLE is the oracle.
 ## Acceptance Criteria
 - [x] Native chain compared with the LLE lane on Vox programs at a settled swell, commands recorded
 - [x] Census tool fixed (run length, stale WAV, plain run), tests added
-- [ ] Pipe weight scale, Farfisa state, percussion consumer (follow-ups of the note)
+- [x] Percussion consumer (2026-12-23: [organ-percussion-consumer](../docs/research/organ-percussion-consumer.md), processor stage in PR #1186)
+- [ ] Pipe weight scale and Farfisa state (follow-ups of the note; partial: [organ-farfisa-register-words](../docs/research/organ-farfisa-register-words.md), PR #1028)
 
 ## Out of Scope
 Default audio changes; hardware clips.
