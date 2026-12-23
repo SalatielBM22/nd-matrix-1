@@ -256,11 +256,12 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Real flash reads: `NS4_LLE_FLASH_IMAGE=<.ns4b>` serves the library as sample flash, opt-in, read-only (D371, [lle-flash-reads](research/lle-flash-reads.md)); the note-on fault is explained and fixed opt-in (frozen tick word, D425); the SY side of a note and stroke tables on a PIANO SELECT stay open
 - [x] SY / SMP boot-state equality: every data word the ARM sends is held by the DSP, two SMP mailboxes consumed (`tools/sharc_boot_equality.py`, [arm-boot-state](research/arm-boot-state.md) s1.1)
 - [x] Farfisa state: the silent oracle pass was the missing key-down weights; with them it sounds ([organ-output-level](research/organ-output-level.md) s4)
-- [ ] Output-stage level for the B3 clip, Vox level word (2026-12-23: in progress in a parallel session)
+- [x] Vox level word: the swell word `DM 0x95FD1` (D25); the Vox lane is the verified chain (D374)
+- [ ] Output-stage level for the B3 clip: no organ gain word in the firmware (D315), default unchanged (D334); open: multi-note LLE replay with the rotary, FX1 `+0x68` / `+0x70` with a running rotary, a hardware recording at a known level ([organ-output-level](research/organ-output-level.md), status 2026-12-23)
 - [x] B3 clip gap decomposed: layer B (section II off in the program) and notes outside the zone cause the sub and most of the RMS gap; Farfisa sounds in the oracle with the key-down words ([organ-output-level](research/organ-output-level.md))
 - [x] Engine rotary drive scale: preset unit 0..10 reaches the tube law unscaled (gain 8.3 instead of 1.73); opt-in `--rotary-drive scaled` ([b3-rotary](research/b3-rotary.md)); B3 clip with routing: presence -12 dB still fails, flip not made
 - [x] Organ engine routing and level (2026-11-15 split of the item below): section I / II and zone flags honoured by default (D73, `FirmwareRouting`), Farfisa processor port (D74, PR #376), layer level law (organ swell and `(v / 127)^2` D25; synth D87)
-- [ ] Engine: re-run `emu_vs_hw.py --only organ_b3` (re-run since, D225, D291); Vox level word (2026-12-23: in progress in a parallel session)
+- [x] Engine: re-run `emu_vs_hw.py --only organ_b3` (re-run since, D225, D291); Vox level word (D25, D374)
 
 ### 7b.3 Organ
 

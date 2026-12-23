@@ -80,3 +80,24 @@ Documented Vox chord (`pno-pass-install-vox.script` + the 12 key weights) with t
 ## Update 2026-11-13 (output law)
 
 The Vox word `0x3F1EB100` is the swell word of the default pedal (`Fnc_Swell = 100`), the layer level law is `(v / 127)^2`, and the program rotary drive is now imported in the firmware unit (`preset / 10`): see [organ-output-law](organ-output-law.md) and D25.
+
+## Status 2026-12-23: what is left of "output-stage level"
+
+No new measurement was made. The hardware clips are local files that this pass did not have; the figures are the ones of the notes linked.
+
+| Item | State | Evidence |
+|---|---|---|
+| Vox level word | **Answered.** `DM 0x95FD1 = 0x3F1EB100` is the swell word of pedal 100, not the layer level (the reading of s5 is superseded) | [organ-output-law](organ-output-law.md), D25 |
+| Vox level against the firmware lane | **Answered.** Bank x swell x 1.6 x 1.3 is the lane within 0.05 dB; seven programs, -0.05 to +0.11 dB | [organ-vox-level](organ-vox-level.md), [organ-level-lle-grid](organ-level-lle-grid.md), D374 |
+| B3 clip sub and most of the RMS gap | **Answered.** Layer B of section II, which is off, now routed out by default | D73, [engine-routing](engine-routing.md) |
+| B3 clip cabinet body | **Ported, opt-in.** The 370-tap FIR0 tail of the Leslie (needs a local coefficient file) | D306, [b3-leslie-fir-tail](b3-leslie-fir-tail.md) |
+| An organ output gain word behind `K` | **None found** in the images, the ARM code, the ARM write log or the recalls. `K` is a clip fit for every engine | D315, [organ-level-per-engine](organ-level-per-engine.md) |
+| Default level | **Unchanged** (`K = 2.8`, Vox 1.7): no candidate passes the hardware guard (D22) | D334, [organ-level-hardware-balance](organ-level-hardware-balance.md) |
+
+Still open:
+
+| Open | What would settle it |
+|---|---|
+| Absolute level and the analog output stage, so also `K` | a recording of one B3 and one Vox note at a known fader, pedal and master volume (needs the instrument) |
+| The B3 clip itself against the LLE with the rotary running (only single notes were run) | a multi-note LLE replay of the Part A note stream ([b3-leslie-fir-accel](b3-leslie-fir-accel.md) follow-up 4), with the local factory program |
+| What a running rotary puts on the FX1 words `+0x68` and `+0x70` | the FIR and stage stand-ins in the firmware routing run ([organ-fx1-bus](organ-fx1-bus.md) follow-up 1) |
