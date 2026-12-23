@@ -151,6 +151,9 @@ impl SynthLayer {
             (None, 1.0, 0.0)
         };
 
+        if self.stage_unison {
+            self.uni_stages[idx] = std::array::from_fn(|_| self.new_stage_state());
+        }
         self.voices[idx] = SynthVoice {
             active: true,
             gate: true,

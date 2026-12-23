@@ -229,7 +229,7 @@ impl SynthLayer {
             0.0
         };
 
-        for v in &mut self.voices {
+        for (v, uni_stage) in self.voices.iter_mut().zip(&mut self.uni_stages) {
             if !v.active {
                 continue;
             }
@@ -405,8 +405,35 @@ impl SynthLayer {
 
             let (raw_osc_l, raw_osc_r) = match self.osc_mode {
                 SynthOscMode::Analog => {
-                    if let Some(stage) = stage_osc {
-                        let y = match &stage_words {
+                    let unison = self
+                        .stage_unison_words
+                        .as_ref()
+                        .filter(|_| self.stage_unison && uni_level > 0);
+                    if let Some(stage) =
+                        stage_osc.filter(|_| unison.is_some() && stage_words.is_none())
+                    {
+                        let mix = &unison.expect("filtered above").mix[uni_level];
+                        let mut s = [0.0f32; 4];
+                        let used = if mix.second_oscillator() { 4 } else { 2 };
+                        for (k, out) in s.iter_mut().enumerate().take(used) {
+                            let ratio = mix.ratios[k / 2][k % 2];
+                            let dt_k = (dt * ratio).clamp(1e-5, 0.49);
+                            let t_k = v.uni_phase[k];
+                            let state = match k {
+                                0 => &mut v.stage,
+                                _ => &mut uni_stage[k - 1],
+                            };
+                            *out = state.sample(stage, t_k, dt_k, eff_freq * ratio, stage_ctrl);
+                            v.uni_phase[k] = wrap_pos(t_k + dt_k, 1.0);
+                        }
+                        let (l, r) = mix.mix(s);
+                        (l, Some(r))
+                    } else if let Some(stage) = stage_osc {
+                        let words = match (&stage_words, unison) {
+                            (Some(_), Some(u)) => Some(u.words[uni_level]),
+                            (w, _) => *w,
+                        };
+                        let y = match &words {
                             Some(w) => v.stage.sample_words(stage, t, dt, eff_freq, stage_ctrl, w),
                             None => v.stage.sample(stage, t, dt, eff_freq, stage_ctrl),
                         };

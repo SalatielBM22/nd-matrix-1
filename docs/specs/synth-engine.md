@@ -288,6 +288,8 @@ D237 ([synth-env-pass-period](../research/synth-env-pass-period.md)) closes the 
 
 **D335 guard result.** The oracle envelope law and the oracle white-noise row (`--synth-noise-row-oracle`, gain 1.0 instead of 0.4, EMPIRICAL from the ORG oracle) were run through the D22 guards on 2026-12-18 and both fail (17-clip mean 3.407 default, 3.656 envelope law, 3.461 noise row, 3.718 both; 14 of 384 programs move by more than 3 dB with both): they stay opt-in. Numbers: [boxxx-oracle-corrections](../research/boxxx-oracle-corrections.md).
 
+**Unison on stage waves (opt-in `--synth-stage-unison`, [synth-stage-unison](../research/synth-stage-unison.md)):** the ARM's `a = b = Unison` P-block rows. A single-oscillator stage plays two lanes (and from Unison 2 a second oscillator) with the captured ratios, weights and `P[16]`; MULTI and SUPER read the same rows. Default: the knob has no effect on these waves.
+
 ## 5. Envelopes, LFO & Arpeggiator
 
 - **Amp Envelope (ADR / ADSR):** Exponential Attack (`ENV_ATTACK_MS_TABLE`: $0.5\text{ ms}..45\text{ s}$), Decay/Sustain (`ENV_DECAY_MS_TABLE`: $3.0\text{ ms}..43\text{ s}$, index `127 = Hold/Inf`), and Release (`ENV_RELEASE_MS_TABLE`: $3.0\text{ ms}..45\text{ s}$) with velocity sensitivity switch.
