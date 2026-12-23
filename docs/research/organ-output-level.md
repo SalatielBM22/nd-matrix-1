@@ -88,8 +88,8 @@ No new measurement was made. The hardware clips are local files that this pass d
 | Item | State | Evidence |
 |---|---|---|
 | Vox level word | **Answered.** `DM 0x95FD1 = 0x3F1EB100` is the swell word of pedal 100, not the layer level (the reading of s5 is superseded) | [organ-output-law](organ-output-law.md), D25 |
-| Vox level against the firmware lane | **Answered.** Bank x swell x 1.6 x 1.3 is the lane within 0.05 dB; seven programs, -0.05 to +0.11 dB | [organ-vox-level](organ-vox-level.md), [organ-level-lle-grid](organ-level-lle-grid.md), D374 |
-| B3 clip sub and most of the RMS gap | **Answered.** Layer B of section II, which is off, now routed out by default | D73, [engine-routing](engine-routing.md) |
+| Vox level against the firmware lane | **Answered.** Bank x swell x 1.6 x 1.3 is the lane within 0.11 dB (seven programs, -0.05 to +0.11 dB) | [organ-vox-level](organ-vox-level.md), [organ-level-lle-grid](organ-level-lle-grid.md), D374 |
+| B3 clip sub and most of the RMS gap | **Answered.** Section II is empty and both layers are on in section I; layer B only takes the keys of its key zone, which the engine now honours by default. This supersedes the "section II" reading of the summary and sections 4 to 6 above | D73, [engine-routing](engine-routing.md) |
 | B3 clip cabinet body | **Ported, opt-in.** The 370-tap FIR0 tail of the Leslie (needs a local coefficient file) | D306, [b3-leslie-fir-tail](b3-leslie-fir-tail.md) |
 | An organ output gain word behind `K` | **None found** in the images, the ARM code, the ARM write log or the recalls. `K` is a clip fit for every engine | D315, [organ-level-per-engine](organ-level-per-engine.md) |
 | Default level | **Unchanged** (`K = 2.8`, Vox 1.7): no candidate passes the hardware guard (D22) | D334, [organ-level-hardware-balance](organ-level-hardware-balance.md) |
