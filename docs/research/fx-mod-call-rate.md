@@ -99,7 +99,7 @@ Programs per type, from [fx-usage-census.csv](data/fx-usage-census.csv); one pro
 ## Reproduce
 
 ```bash
-python tools/ns4_dsp_ldr.py target/DSP/dsp_image_0_FX.bin --sram FX
+python tools/ns4_dsp_ldr.py target/DSP/dsp_image_0_FX.bin --sram target/sram
 cargo build --release -p nord-sharc --bin sharc-fxlive
 cargo build --release -p nord-tools --bin fx_live_install --bin fx_live_native
 python tools/fx_mod_call_rate.py advance target/sram/core1_sram.bin

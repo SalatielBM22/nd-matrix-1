@@ -3,11 +3,28 @@
 //!
 //! Every field defaults to "off", so a layer that never touches `perf` renders exactly as before.
 
+use super::key_velocity::key_velocity_g;
 use super::*;
 
 pub use super::pattern_presets::{
     GatePattern, PATTERN_PRESETS, PATTERN_PRESET_COUNT, PATTERN_PRESET_MAX,
 };
+
+/// Added to the key byte `g` of an accented step.
+/// VERIFIED: `moveq r2, #0x38` in the arp listener `0xC0123A18`, and the key words of a factory
+/// program at four velocities are `min(g + 0x38, 127)` on every accented step but the first after
+/// the key press (`tools/arm_arp_accent.py`, `docs/research/data/arp-accent.csv`).
+pub const ACCENT_KEY_G: u8 = 0x38;
+
+/// The lowest MIDI velocity whose key byte reaches `min(g(velocity) + ACCENT_KEY_G, 127)`.
+/// The engine carries velocities, not key bytes, so the result can sit up to 2 steps of `g` high
+/// (test `the_accent_law_reaches_the_firmware_key_byte`).
+pub(super) fn accent_law_velocity(velocity: u8) -> u8 {
+    let target = (key_velocity_g(velocity) + ACCENT_KEY_G).min(127);
+    (velocity.min(127)..127)
+        .find(|&v| key_velocity_g(v) >= target)
+        .unwrap_or(127)
+}
 
 /// Plain gate (Pattern off): the `E` code (4 eighths) on every step.
 /// VERIFIED: with the firmware gate (default, D168) `E` lasts 2/3 of the step, measured on 53 ARM
@@ -253,10 +270,12 @@ impl SynthLayer {
 
     /// Velocity of an arp/poly note: boosted on an accented pattern step.
     pub(super) fn accent_velocity(&self, velocity: u8) -> u8 {
-        if self.perf.pattern_on && self.perf.cur_accent {
-            velocity.saturating_add(ACCENT_VELOCITY_BOOST).min(127)
-        } else {
+        if !(self.perf.pattern_on && self.perf.cur_accent) {
             velocity
+        } else if self.arp_accent_law {
+            accent_law_velocity(velocity)
+        } else {
+            velocity.saturating_add(ACCENT_VELOCITY_BOOST).min(127)
         }
     }
 
@@ -390,6 +409,32 @@ impl SynthLayer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_accent_law_reaches_the_firmware_key_byte() {
+        for v in 1..=127u8 {
+            let want = (key_velocity_g(v) + ACCENT_KEY_G).min(127);
+            let got = key_velocity_g(accent_law_velocity(v));
+            assert!(
+                (want..=want.saturating_add(2)).contains(&got),
+                "{v}: {got} for {want}"
+            );
+        }
+        // the ARM run: g 4 -> 60, 41 -> 97, 98 -> 127
+        assert!(accent_law_velocity(70) > 70 + ACCENT_VELOCITY_BOOST / 2);
+    }
+
+    #[test]
+    fn the_accent_law_is_opt_in_and_needs_an_accented_step() {
+        let mut layer = SynthLayer::new(48_000.0);
+        layer.perf.pattern_on = true;
+        layer.perf.cur_accent = true;
+        assert_eq!(layer.accent_velocity(70), 70 + ACCENT_VELOCITY_BOOST);
+        layer.arp_accent_law = true;
+        assert_eq!(layer.accent_velocity(70), accent_law_velocity(70));
+        layer.perf.cur_accent = false;
+        assert_eq!(layer.accent_velocity(70), 70);
+    }
 
     #[test]
     fn division_lengths_in_beats() {

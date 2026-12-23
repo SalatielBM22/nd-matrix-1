@@ -3,21 +3,23 @@
 //!
 //! The ORG, PNO and FX images run one pass from a poll loop: a mailbox write or a Core1 interrupt
 //! starts it and the core stops at its poll pc. SY1SY2 and SMP have no poll loop: their work is
-//! the audio interrupt (vector 17, one stereo frame per interrupt) behind a command-FIFO reset
-//! interrupt (vector 13) (`docs/research/sy-smp-audio.md` s2, s3). An [`IsrDrive`] makes one such
-//! chip a [`PassJob`](super::PassJob): ARM messages go into the [`SyModel`] queue, one pass is
-//! [`SY_ISRS`] audio interrupts, and the frames the model taps are folded into [`IsrStats`], so a
-//! benchmark run carries the output proof (finite, non-silent, digest) along with the latency.
+//! the audio interrupt (vector 17) behind a command-FIFO reset interrupt (vector 13)
+//! (`docs/research/sy-smp-audio.md` s2, s3). An [`IsrDrive`] makes one such chip a
+//! [`PassJob`](super::PassJob): ARM messages go into the [`SyModel`] queue, one pass is the chip's
+//! audio interrupts (`sy_rate`: SY 1, SMP 2), and the frames the model taps are folded into
+//! [`IsrStats`], so a benchmark run carries the output proof (finite, non-silent, digest) along
+//! with the latency.
 //!
-//! Provenance. VERIFIED (`sy-smp-audio.md` s1, `sy_voice_sine.scn`): one ISR is one output frame.
-//! `lle_system::SY_ISRS` is `audio_clock::FRAMES_PER_PASS` (2 frames per pass, VERIFIED for PNO
-//! core 1, `audio-clock.md`; ASSUMED that SY1SY2 and SMP are run for the same pass period). The step counts of an ISR are not in `sy-smp-audio.md` (it gives the ISR's
-//! structure, not its length): they are measured by `lle_sharc_bench` and recorded in
+//! Provenance. An SY interrupt renders two output frames (VERIFIED, `sy-pitch-sport3.md` s6), an
+//! SMP interrupt one (`sy-smp-audio.md` s3). A pass is `audio_clock::FRAMES_PER_PASS` = 2 frames
+//! (VERIFIED for PNO core 1, `audio-clock.md`; ASSUMED that SY1SY2 and SMP run for the same pass
+//! period). The step counts of an ISR are not in `sy-smp-audio.md` (it gives the ISR's structure,
+//! not its length): they are measured by `lle_sharc_bench` and recorded in
 //! `docs/research/sharc-lle-realtime.md`.
 use super::super::live_presets::Preset;
 use super::super::live_sy::SyModel;
-use super::super::lle_system::SY_ISRS;
 use super::super::msg::Msg;
+use super::super::sy_rate::{sy_isrs, SMP_ISRS_PER_PASS};
 use crate::core::Core;
 
 /// What the frames of the ISR passes held: counters and a digest of every tapped word.
@@ -95,9 +97,9 @@ impl IsrDrive {
     pub fn new(smp: bool) -> Self {
         Self {
             model: if smp {
-                SyModel::smp(SY_ISRS)
+                SyModel::smp(SMP_ISRS_PER_PASS)
             } else {
-                SyModel::new(SY_ISRS)
+                SyModel::new(sy_isrs())
             }
             .unpaced(), // D275: recorded ARM streams arrive in groups
             stats: IsrStats::default(),
@@ -114,7 +116,7 @@ impl IsrDrive {
         self.model.send(m.word1, m.word2);
     }
 
-    /// One pass: [`SY_ISRS`] audio interrupts. `(steps, every interrupt ran to its RTI)`; the
+    /// One pass: the chip's audio interrupts (`sy_rate`). `(steps, every interrupt ran to its RTI)`; the
     /// first error text stays in the model ([`IsrDrive::take_error`]).
     pub fn run_pass(&mut self, core: &mut Core) -> (u64, bool) {
         let r = self.model.pass(core);
@@ -137,17 +139,25 @@ mod tests {
     use super::*;
     use crate::runner::live_presets::{org_preset, sy_preset};
     use crate::runner::live_sy::FRAME_POINTER;
+    use crate::runner::sy_slots::PACKED_SLICE;
 
     fn put_frame(core: &mut Core, l: f32, r: f32) {
         core.dm_write(FRAME_POINTER, 0x9_4000).unwrap();
         core.dm_write(0x9_4000, l.to_bits()).unwrap();
         core.dm_write(0x9_4001, r.to_bits()).unwrap();
+        // the second frame of an SY interrupt: the packed slice
+        for (w, v) in (0x9_4000 + PACKED_SLICE..).zip([l, r]) {
+            core.dm_write(w, v.to_bits() >> 1).unwrap();
+        }
     }
 
     #[test]
-    fn a_pass_is_as_many_interrupts_as_the_audio_clock_has_frames() {
-        assert_eq!(SY_ISRS, crate::audio_clock::FRAMES_PER_PASS);
-        assert_eq!(IsrDrive::new(false).model.isrs_per_pass, SY_ISRS);
+    fn a_pass_is_one_sy_interrupt_and_one_smp_interrupt_per_frame() {
+        assert_eq!(IsrDrive::new(false).model.isrs_per_pass, 1);
+        assert_eq!(
+            IsrDrive::new(true).model.isrs_per_pass,
+            crate::audio_clock::FRAMES_PER_PASS
+        );
     }
 
     #[test]
@@ -165,7 +175,7 @@ mod tests {
     fn only_the_sample_chip_presets_make_a_drive() {
         assert!(IsrDrive::from_preset(&org_preset()).is_none());
         let sy = IsrDrive::from_preset(&sy_preset()).unwrap();
-        assert_eq!(sy.model.isrs_per_pass, SY_ISRS);
+        assert_eq!(sy.model.isrs_per_pass, sy_isrs());
         assert_eq!(sy.stats, IsrStats::default());
     }
 

@@ -1,4 +1,4 @@
-//! Program Transpose on load (OQ64): stored always, applied only under the opt-in.
+//! Program Transpose on load (OQ64): applied by default; `--legacy-program-transpose` opts out.
 
 use super::Stage4Engine;
 use crate::cbin::ProgramDecoded;
@@ -12,14 +12,19 @@ fn program(enabled: bool, value: i8) -> ProgramDecoded {
 }
 
 #[test]
-fn default_load_ignores_the_stored_transpose() {
+fn default_load_applies_the_stored_transpose_and_the_opt_out_ignores_it() {
     let mut e = Stage4Engine::new(48_000.0);
     e.apply_program(&program(true, 5));
-    assert_eq!(e.effective_transpose(), 0);
+    assert_eq!(e.effective_transpose(), 5);
+    for flag in ["--legacy-program-transpose", "--legacy-all"] {
+        let off = FirmwareOptions::from_args(&[flag.to_string()]).unwrap();
+        off.apply_to(&mut e);
+        assert_eq!(e.effective_transpose(), 0, "{flag}");
+    }
 }
 
 #[test]
-fn opt_in_applies_it_on_top_of_the_panel_value_in_either_order() {
+fn it_applies_on_top_of_the_panel_value_in_either_order() {
     let on = FirmwareOptions::from_args(&["--firmware-program-transpose".to_string()]).unwrap();
     let mut e = Stage4Engine::new(48_000.0);
     on.apply_to(&mut e);

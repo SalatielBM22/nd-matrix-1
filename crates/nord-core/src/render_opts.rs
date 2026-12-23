@@ -415,7 +415,8 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
-    /// `--firmware-program-transpose`: `Stage4Engine::firmware_program_transpose` (opt-in, OQ64;
+    /// `Stage4Engine::firmware_program_transpose` (default on, owner OK 2026-12-22, OQ64;
+    /// `--legacy-program-transpose` opts out;
     /// not part of `--firmware-all`).
     pub program_transpose: bool,
     /// `--firmware-master-stage`: `MasterBus::firmware_output` (opt-in, D1081; not part of
@@ -443,7 +444,8 @@ pub struct FirmwareOptions {
     /// the ARM run; `--legacy-pedal-cc64` and `--legacy-all` take CC64 as a continuous depth.
     pub pedal_cc64: bool,
     /// `--firmware-swell-law`, `--firmware-volume-law`, `--firmware-bend-law`:
-    /// `Stage4Engine::control_laws` (D495, all opt-in; not part of `--firmware-all`).
+    /// `Stage4Engine::control_laws` (D495). Volume is the default (`--legacy-volume-law` opts
+    /// out); swell and bend are opt-in and not part of `--firmware-all`.
     pub control_laws: ControlLaws,
     /// `--legacy-piano-soft-pedal`: `PianoLayer::firmware_soft_pedal`. On by default since D279:
     /// the soft pedal strikes the velocity 15 lower with a measured level residual, VERIFIED by
@@ -559,6 +561,8 @@ pub struct FirmwareOptions {
     pub synth_octave_limit: bool,
     /// `--synth-arp-range-law`: `SynthLayer::arp_range_law` (the ARM's arpeggiator RANGE pool).
     pub synth_arp_range_law: bool,
+    /// `--synth-arp-accent-law`: `SynthLayer::arp_accent_law` (the ARM's accent on the key byte).
+    pub synth_arp_accent_law: bool,
     /// `--synth-unison-gain <factor>`: `SynthLayer::unison_gain` (opt-in, default 1.0).
     pub synth_unison_gain_milli: Option<u16>,
     /// `--synth-unison-weights`: `SynthLayer::unison_fw_weights` (unison as loud as one voice,
@@ -690,7 +694,7 @@ impl Default for FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
-            program_transpose: false,
+            program_transpose: true,
             master_stage: false,
             master_compressor: false,
             piano_key_up: false,
@@ -732,6 +736,7 @@ impl Default for FirmwareOptions {
             synth_fixed_osc_ctrl: false,
             synth_octave_limit: false,
             synth_arp_range_law: false,
+            synth_arp_accent_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -782,6 +787,7 @@ impl FirmwareOptions {
             synth_fixed_osc_ctrl: false,
             synth_octave_limit: false,
             synth_arp_range_law: false,
+            synth_arp_accent_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -801,7 +807,8 @@ impl FirmwareOptions {
             piano_touch: false,
             piano_pedal_voices: false,
             pedal_cc64: false,
-            control_laws: ControlLaws::default(),
+            control_laws: ControlLaws::OFF,
+            program_transpose: false,
             piano_soft_pedal: false,
             piano_pedal_restrike: false,
             legacy_vox: true,
@@ -847,7 +854,7 @@ impl FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
-            program_transpose: false,
+            program_transpose: true,
             master_stage: false,
             master_compressor: false,
             piano_key_up: false,
@@ -889,6 +896,7 @@ impl FirmwareOptions {
             synth_fixed_osc_ctrl: false,
             synth_octave_limit: false,
             synth_arp_range_law: false,
+            synth_arp_accent_law: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: false,
             synth_filter_gain: false,
@@ -1072,6 +1080,9 @@ impl FirmwareOptions {
         }
         o.piano_slew |= has("--piano-slew-fw");
         o.program_transpose |= has("--firmware-program-transpose");
+        if has("--legacy-program-transpose") {
+            o.program_transpose = false;
+        }
         o.piano_dyn_comp |= has("--firmware-piano-dyn-comp");
         o.master_stage |= has("--firmware-master-stage");
         o.master_compressor |= has("--firmware-master-compressor");
@@ -1088,6 +1099,9 @@ impl FirmwareOptions {
         }
         o.control_laws.swell |= has("--firmware-swell-law");
         o.control_laws.volume |= has("--firmware-volume-law");
+        if has("--legacy-volume-law") {
+            o.control_laws.volume = false;
+        }
         o.control_laws.bend |= has("--firmware-bend-law");
         o.piano_soft_pedal |= has("--firmware-piano-soft-pedal");
         if has("--legacy-piano-soft-pedal") {
@@ -1159,6 +1173,7 @@ impl FirmwareOptions {
         o.synth_fixed_osc_ctrl |= has("--synth-fixed-osc-ctrl");
         o.synth_octave_limit |= has("--synth-octave-limit");
         o.synth_arp_range_law |= has("--synth-arp-range-law");
+        o.synth_arp_accent_law |= has("--synth-arp-accent-law");
         o.synth_unison_weights |= has("--synth-unison-weights");
         o.synth_fw_env_law |= has("--synth-fw-env-law");
         o.synth_fw_lfo_law |= has("--synth-fw-lfo-law");
@@ -1313,6 +1328,7 @@ impl FirmwareOptions {
         o.fx.delay_ping_pong |= has("--fx-delay-ping-pong");
         o.fx.mod1_clock |= has("--fx-mod1-clock");
         o.fx.mod_call_rate |= has("--fx-mod-call-rate");
+        o.fx.delay_fb_chorus |= has("--fx-delay-fb-chorus");
         o.fx.mod1_rate_morph |= has("--fx-mod1-rate-morph");
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
@@ -1811,6 +1827,9 @@ impl FirmwareOptions {
         engine.synth_a.set_arp_range_law(self.synth_arp_range_law);
         engine.synth_b.set_arp_range_law(self.synth_arp_range_law);
         engine.synth_c.set_arp_range_law(self.synth_arp_range_law);
+        engine.synth_a.arp_accent_law = self.synth_arp_accent_law;
+        engine.synth_b.arp_accent_law = self.synth_arp_accent_law;
+        engine.synth_c.arp_accent_law = self.synth_arp_accent_law;
         engine.synth_a.knob_laws = self.synth_knob_laws;
         engine.synth_b.knob_laws = self.synth_knob_laws;
         engine.synth_c.knob_laws = self.synth_knob_laws;
@@ -2010,7 +2029,7 @@ impl FirmwareOptions {
         }
         for (on, name) in [
             (self.control_laws.swell, "swell-law"),
-            (self.control_laws.volume, "volume-law"),
+            (!self.control_laws.volume, "legacy-volume-law"),
             (self.control_laws.bend, "bend-law"),
         ] {
             if on {
@@ -2106,6 +2125,9 @@ impl FirmwareOptions {
         }
         if self.synth_arp_range_law {
             parts.push("arp-range-law".into());
+        }
+        if self.synth_arp_accent_law {
+            parts.push("arp-accent-law".into());
         }
         if self.synth_unison_weights {
             parts.push("unison-weights".into());
@@ -2233,6 +2255,7 @@ impl FirmwareOptions {
             (self.fx.eq_word_laws, "eq-word-laws"),
             (self.fx.mod1_clock, "fx-mod1-clock"),
             (self.fx.mod_call_rate, "fx-mod-call-rate"),
+            (self.fx.delay_fb_chorus, "fx-delay-fb-chorus"),
             (self.fx.mod1_rate_morph, "fx-mod1-rate-morph"),
         ] {
             if on {

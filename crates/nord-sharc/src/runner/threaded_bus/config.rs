@@ -85,7 +85,7 @@ pub struct Config {
     /// section 3, row "Frames per pass"), checked by test `the_default_slot_holds_one_pass_of_every_node_kind`,
     /// which pins `lle_system::FX_FRAMES` to that constant, exact.
     /// VERIFIED (research doc only, no test here): 2 frames per tone pass, `pno-full-pass.md` s1
-    /// (local-image run); the code that depends on it is `lle_system::SY_ISRS` and `tone_tap`.
+    /// (local-image run); the code that depends on it is `sy_rate` and `tone_tap`.
     /// ASSUMED: the default 16, headroom for nodes not yet on the bus; a larger pass is an error
     /// that names this field, so a wrong value cannot corrupt a run.
     pub slot_frames: usize,
@@ -161,15 +161,14 @@ mod tests {
     #[test]
     fn the_default_slot_holds_one_pass_of_every_node_kind() {
         use crate::runner::{
-            fx_run::FRAMES_PER_PASS,
-            lle_system::{FX_FRAMES, SY_ISRS},
+            fx_run::FRAMES_PER_PASS, lle_system::FX_FRAMES, sy_rate::SMP_ISRS_PER_PASS,
         };
         assert_eq!(
             FX_FRAMES, FRAMES_PER_PASS,
             "the bus and the FX core agree on 4 frames"
         );
         let slot = Config::default().slot_frames;
-        assert!(slot >= FRAMES_PER_PASS && slot >= SY_ISRS as usize);
+        assert!(slot >= FRAMES_PER_PASS && slot >= SMP_ISRS_PER_PASS as usize);
     }
 
     #[test]
