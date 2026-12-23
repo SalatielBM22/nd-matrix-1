@@ -39,16 +39,16 @@ The LLE is the oracle for the native core: its default must run the SY at the ha
 ## Progress
 - [x] Step 1, baseline: [sy-pitch-sport3](../docs/research/sy-pitch-sport3.md) section 7. Not measured: release timing, the D205 census (both belong to step 3).
 - [x] Step 2, PR 1: the node taps both frames at one interrupt per pass; layers A, B, C and both channels checked on the oracle.
-- [ ] Step 3, PR 2: the flip.
+- [x] Step 3, PR 2: the flip ([sy-pitch-sport3](../docs/research/sy-pitch-sport3.md) section 8). Pacing: 2 pairs per interrupt, switch at feed 100.
 
 ## Acceptance Criteria
-- [ ] Stream position after N ticks equals the baseline
-- [ ] Default routing output matches the legacy output sample for sample, apart from the packed frame's lost low bit and envelope timing
-- [ ] Envelope and slew times are twice the legacy times and match the oracle's per-interrupt count at 21,701 Hz
-- [ ] Voice census still 10 of 10; boot messages all delivered before the first note; note-on latency not worse
-- [ ] The opt-out reproduces the old digests
-- [ ] `fw_route` runs and default runs write the same table entries
-- [ ] All AGENTS.md checks, and the SY image tests with local images
+- [x] Stream position after N ticks equals the baseline (golden `sy-key`; the all-chip engine starts 2 frames earlier, the stand-in message is gone)
+- [x] Default routing output matches the legacy output sample for sample, apart from the packed frame's lost low bit and envelope timing (programs with a shifted layer octave or several sample layers differ by design: they now get their own pitch entry)
+- [ ] Envelope and slew times are twice the legacy times and match the oracle's per-interrupt count at 21,701 Hz. **Not verified:** legacy and new output are equal through note on and note off of the programs run, so none of them exercises a per-interrupt ramp; the ramp words were not compared with the oracle
+- [x] Voice census still 10 of 10; boot messages all delivered before the first note (the FIFO is ordered and the note is not later); note-on latency not worse
+- [x] The opt-out reproduces the old digests
+- [x] `fw_route` runs and default runs write the same table entries
+- [x] All AGENTS.md checks, and the SY image tests with local images (all `nord-lle` test targets after merging `main` of 2026-12-22, 407 passed)
 
 ## Out of Scope
 - SMP interrupt count. Its tap also skips the second TDM slot of the ring half (D200), so it may render two frames too; that needs its own oracle check.
@@ -56,4 +56,4 @@ The LLE is the oracle for the native core: its default must run the SY at the ha
 - Native engine changes. A search of `nord-core` found no time constant derived from the SY interrupt rate.
 
 ## Summary of Changes
-Baseline and PR 1 done (no default change); the flip is not started.
+Baseline, PR 1 and the flip are done. The SY runs one interrupt per pass and the voice cores' pitch link is on by default; `--legacy-sy-two-isrs` restores the previous run bit for bit. It also turned out that the firmware routing had been dropping every other SY frame, and that the stand-in entry ignored the layer octave and the second and third layer. Open: the envelope criterion.

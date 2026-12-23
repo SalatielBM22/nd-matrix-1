@@ -93,7 +93,8 @@ fn a_sample_chip_preset_makes_an_isr_job_on_the_interpreter_and_the_others_do_no
             "an ISR job never uses a uop engine"
         );
         let isr = j.isr.expect("sy and smp are interrupt driven");
-        assert_eq!(isr.model.isrs_per_pass, 2);
+        let isrs = if preset.smp { 2 } else { 1 };
+        assert_eq!(isr.model.isrs_per_pass, isrs);
         assert!(isr.model.report().starts_with("sy=isrs:0,"));
     }
     let j = job(&org_preset(), Engine::Uop);

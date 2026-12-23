@@ -393,3 +393,15 @@ fn tap_layers_records_words_2_to_5_only_when_enabled() {
     );
     assert!(m.layer_frames(2).is_empty());
 }
+
+#[test]
+fn a_live_model_paces_the_same_per_pass_whatever_its_interrupt_count() {
+    for (isrs, switch_at, pace) in [(1, BOOT_LOG_FEEDS / 2, 2), (2, BOOT_LOG_FEEDS, 1)] {
+        let mut m = SyModel::new(isrs).live_with(false);
+        m.feeds = switch_at - 1;
+        assert_eq!(m.effective_pace(), 0, "isrs={isrs}: still the boot burst");
+        m.feeds = switch_at;
+        assert_eq!(m.effective_pace(), pace, "isrs={isrs}");
+    }
+    assert_eq!(SyModel::new(1).live_with(true).effective_pace(), 0);
+}

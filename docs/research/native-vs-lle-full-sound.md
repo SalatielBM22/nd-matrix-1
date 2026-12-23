@@ -45,6 +45,8 @@ Group rule (triage, **ASSUMED**): an oracle limit first; else `sources` when the
 
 ## 3. Where the oracle is not trustworthy
 
+The runs of this note predate the SY flip of 2026-12-22 ([sy-pitch-sport3](sy-pitch-sport3.md) s8): the SY half of the "Timing of the SY and SMP rings" row and the fixed pitch entry row no longer hold for a new run, and the layer octave now reaches the pitch entry (the stand-in sample data still does not follow it). The tables were not re-measured.
+
 | Limit | Effect on the tables | Evidence |
 |---|---|---|
 | Sample layer with a non-zero octave: the oracle plays another pitch than the program asks | 39 programs, own group, not attributed | Sample-only dry colour median 27.1 dB (negative octave, 4), 11.3 dB (positive, 14), 5.6 dB (zero, 35). `Upright Bass` (octave -1): native 131 Hz, oracle two octaves above with the fixed pitch entry, one above with `--sy-pitch-link`. Synth layers show no split |

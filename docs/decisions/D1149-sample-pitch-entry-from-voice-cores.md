@@ -9,4 +9,4 @@
   3. The fitted value stays as `standin_entry_for_key` for the runs with two interrupts per pass.
 - **Why:** The entry is verified bit for bit against the voice cores. Making one interrupt per pass the default would move every SY digest and golden, which is its own change.
 - **Alternatives:** Make the link the default now (rejected: re-baseline needed, and the pin assignment is EMPIRICAL). Feed the real entry with two interrupts per pass (rejected: a sample would play an octave high).
-- **Impact:** Default output unchanged. Default LLE runs still run the SY interrupt twice per pass, so per-interrupt slewing runs twice as fast as the hardware reading.
+- **Impact:** Default output unchanged. Default LLE runs still run the SY interrupt twice per pass, so per-interrupt slewing runs twice as fast as the hardware reading. Item 2 and this sentence are superseded by [D1213](D1213-sy-once-per-pass-and-pitch-link-by-default.md).

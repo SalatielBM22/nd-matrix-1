@@ -11,7 +11,8 @@
 //! * EMPIRICAL (firmware run, `lle-fx-routing.md` section 5.2): voice `v` of core `c` is at frame
 //!   word `80 c + 2 v`, with `c` = 0, 1, 2 for `pno2`, `org1`, `org2`.
 //! * ASSUMED: the timing. The frame the SY model last wrote is delivered to both ring halves before
-//!   each tone pass, so of the two SY frames of a bus tick only the newer one is heard.
+//!   each tone pass. The SY writes one (two samples) per pass, so none is lost; with
+//!   `--legacy-sy-two-isrs` it writes two and only the newer one is heard.
 
 use super::desc::{Desc, CORE_SPAN};
 use super::levels::{Levels, SY_ROW};
