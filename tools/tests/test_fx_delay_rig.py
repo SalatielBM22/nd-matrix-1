@@ -21,3 +21,13 @@ def test_alone_writes_routine_state_and_link():
         (rig.RECORD + 2, 0xC000),
         (rig.RECORD + 3, rig.END_LINK),
     ]
+
+
+def test_relative_rms():
+    assert rig.relative_rms([1.0, 1.0], [1.0, 1.0]) == 0.0
+    assert abs(rig.relative_rms([1.1], [1.0]) - 0.1) < 1e-9
+
+
+def test_a_silent_reference_never_passes():
+    assert rig.relative_rms([1.0], [0.0]) == float("inf")
+    assert rig.relative_rms([0.0], [0.0]) == float("inf")

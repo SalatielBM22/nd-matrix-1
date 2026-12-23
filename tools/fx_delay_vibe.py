@@ -26,7 +26,16 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from fx_delay_rig import DLY_DRY, alone, as_f32, boot_words, delay_edits, run_oracle, word_f32
+from fx_delay_rig import (
+    DLY_DRY,
+    alone,
+    as_f32,
+    boot_words,
+    delay_edits,
+    relative_rms,
+    run_oracle,
+    word_f32,
+)
 
 ROUTINE = 0x124562  # both units
 STATE = {0: 0xC2368, 4: 0xC23BC}  # state pointer of the effect record
@@ -95,12 +104,6 @@ def model(
             ys.append(x)
         out.append(ys)
     return out
-
-
-def relative_rms(got: list[float], want: list[float]) -> float:
-    energy = sum(w * w for w in want)
-    error = sum((g - w) ** 2 for g, w in zip(got, want))
-    return (error / energy) ** 0.5 if energy else 0.0
 
 
 def words_report(rig, ns) -> int:  # pragma: no cover - needs the booted firmware

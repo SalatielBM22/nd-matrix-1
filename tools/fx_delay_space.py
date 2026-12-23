@@ -27,7 +27,15 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import fx_pe
-from fx_delay_rig import DLY_DRY, alone, as_f32, boot_words, delay_edits, run_oracle
+from fx_delay_rig import (
+    DLY_DRY,
+    alone,
+    as_f32,
+    boot_words,
+    delay_edits,
+    relative_rms,
+    run_oracle,
+)
 
 # All-pass delays per channel (L, R) in synth unit frames, the gain and `(wet, dry)` per type.
 DELAYS = ((456, 1112, 880, 688), (488, 1152, 856, 640))
@@ -73,12 +81,6 @@ def model(signal: list[list[float]], delay_type: int) -> list[list[float]]:
             y = all_pass(y, n)
         out.append([as_f32(a * wet + x * dry) for a, x in zip(y, channel)])
     return out
-
-
-def relative_rms(got: list[float], want: list[float]) -> float:
-    energy = sum(w * w for w in want)
-    error = sum((g - w) ** 2 for g, w in zip(got, want))
-    return (error / energy) ** 0.5 if energy else 0.0
 
 
 def words_report(rig, unit: int) -> int:  # pragma: no cover - needs the booted firmware

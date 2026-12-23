@@ -26,6 +26,14 @@ def word_f32(word: int) -> float:
     return struct.unpack("<f", struct.pack("<I", word & 0xFFFF_FFFF))[0]
 
 
+def relative_rms(got: list[float], reference: list[float]) -> float:
+    """RMS of the difference over RMS of `reference`. A silent reference is a failed run, not a
+    match: the checks drive noise through the routine, so it scores infinity."""
+    energy = sum(w * w for w in reference)
+    error = sum((g - w) ** 2 for g, w in zip(got, reference))
+    return (error / energy) ** 0.5 if energy else float("inf")
+
+
 def boot_words(script: str, state: int, below: int = 0x40) -> dict[int, int]:
     """The boot script words `state - below .. state - 1`, by address."""
     out = {}

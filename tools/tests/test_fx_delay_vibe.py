@@ -34,8 +34,3 @@ def test_only_the_variation_splits_the_channels():
     apart = fv.model(signal, 5, 0, fv.STATIC[4], per_call=2)
     assert same[0] == same[1]
     assert apart[0] != apart[1]
-
-
-def test_relative_rms():
-    assert fv.relative_rms([1.0, 1.0], [1.0, 1.0]) == 0.0
-    assert fv.relative_rms([1.0], [0.0]) == 0.0
