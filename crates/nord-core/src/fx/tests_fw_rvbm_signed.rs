@@ -69,7 +69,7 @@ fn the_skip_of_silent_calls_changes_nothing_under_the_signed_bounds() {
         full.never_skip();
         for k in 0..2_000_usize {
             let mut a = [[0.0f32; 2]; 4];
-            if k >= 1_500 && k < 1_504 {
+            if (1_500..1_504).contains(&k) {
                 a = [[0.25, -0.25]; 4];
             }
             let mut b = a;
