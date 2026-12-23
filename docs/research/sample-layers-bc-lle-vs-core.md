@@ -179,3 +179,23 @@ So neither side adds a level offset for layer B or C: native minus LLE for B and
 
 **Left open:** the part-to-layer routing (s5.4, hardware) and the sample-voice level and waveform gap itself, which is the same on all layers.
 
+## 7. Native A, B and C over the whole factory bank (2026-12-23)
+
+- **Checked:** 2026-12-23, factory backup `RevK v1.66`, native engine only.
+- **Method:** every enabled Sample layer of every factory program, alone, moved with its settings and FX rack to slot A, B and C in the decoded program; its own `.nsmp4`; note 60, velocity 100, 1.25 s held and 0.25 s release at 48 kHz. Test `crates/nord-core/tests/real_bank_sample_layers.rs` (four programs of s5 and s6 by default; `NS4_SAMPLE_LAYERS_ALL=1` for the bank).
+
+```bash
+NS4_SAMPLE_LAYERS_ALL=1 cargo test --release -p nord-core --test real_bank_sample_layers -- --nocapture
+```
+
+| Result | Value | Tag |
+|---|---|---|
+| Sample layers, programs | 213 in 384 | VERIFIED (test output) |
+| Layers bit-identical in slots A, B and C | 213 of 213 | VERIFIED |
+| Of those, audible at this note | 200 (13 are silent in all three slots; cause not traced) | VERIFIED |
+| Bell Strings, the layer C settings in slot A against slot C | bit-identical, no shift | VERIFIED |
+
+So the 38 ms shift of s6 does not come from the engine loading or rendering the decoded layer; it belongs to the variant files of that run, whose generator is not committed (cause not traced). The test moves decoded settings; it does not check that the file bits of layers B and C are decoded like those of layer A.
+
+**Decision on a switch:** none for layers B and C. No measurement shows a layer-dependent difference to correct: the engine treats the slots alike, the LLE gives no own B or C figure (s5.5), and with layer A carrying the same chain it gives no offset (s6). OQ75 keeps the two open points: the keyboard's layer routing, and the sample-voice gap that all layers share.
+
