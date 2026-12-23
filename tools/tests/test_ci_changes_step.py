@@ -25,12 +25,11 @@ def step_script() -> str:
 @pytest.mark.parametrize(
     "event,ref,before",
     [
-        ("push", "refs/tags/v1.0.0", "HEAD"),
         ("workflow_dispatch", "refs/heads/main", ""),
         ("push", "refs/heads/main", "0" * 40),  # no previous tip to diff against
     ],
 )
-def test_tags_manual_runs_and_unknown_bases_run_all_three(tmp_path, event, ref, before):
+def test_manual_runs_and_unknown_bases_run_all_three(tmp_path, event, ref, before):
     output = tmp_path / "output"
     env = {
         **os.environ,
@@ -45,6 +44,6 @@ def test_tags_manual_runs_and_unknown_bases_run_all_three(tmp_path, event, ref, 
         ["bash", "-e", "-o", "pipefail", "-c", step_script()], env=env, cwd=ROOT, check=True
     )
     values = dict(line.split("=", 1) for line in output.read_text().splitlines())
-    assert values["rust"] == "true"
+    assert [values[k] for k in ("rust", "bundle", "python", "licenses", "notices")] == ["true"] * 5
     for key in ("rust_os", "bundle_os"):
         assert json.loads(values[key]) == ["ubuntu-24.04", "windows-latest", "macos-latest"]

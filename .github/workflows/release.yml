@@ -4,8 +4,8 @@
 #   dispatch + tag input -> same, for an existing tag (checked out at that tag)
 #   dispatch, no tag     -> DRY RUN: build, package, verify, upload artifacts only
 #
-# Tests are not repeated here: ci.yml already runs the full suite on every
-# v* tag push, and docs/RELEASING.md requires a green CI on the commit before tagging.
+# Tests are not repeated here: every job of ci.yml passes for the tagged commit,
+# on main or on the v* tag push, and docs/RELEASING.md requires a green CI on the commit before tagging.
 # See docs/RELEASING.md.
 name: Release
 

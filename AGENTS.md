@@ -98,7 +98,7 @@ python tools/check_decisions.py
 python tools/check_beans.py
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same checks. A pull request that changes only Markdown under `docs/` (except the two files Rust tests read) or at the root skips the Rust jobs (`tools/ci_changes.py`, D272). Pull requests run no macOS job, and a push to `main` runs macOS only for paths that can change its build, so a macOS break shows after merge; tags always run everything. If branch protection is enabled, require only the `CI result` check. Measurements: [docs/research/ci-speed.md](docs/research/ci-speed.md).
+CI (`.github/workflows/ci.yml`) runs the same checks. A pull request that changes only Markdown under `docs/` (except the two files Rust tests read) or at the root skips the Rust jobs (`tools/ci_changes.py`, D272). Pull requests run no macOS job, and a push to `main` runs macOS only for paths that can change its build, so a macOS break shows after merge; a `v*` tag skips only the jobs that already passed on `main` for that commit. If branch protection is enabled, require only the `CI result` check. Measurements: [docs/research/ci-speed.md](docs/research/ci-speed.md).
 
 ## Landing the Plane (Session Completion)
 

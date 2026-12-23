@@ -81,7 +81,7 @@ A tag with a hyphen is published as a GitHub pre-release.
 ## Pre-release checklist
 
 - [ ] Version bumped in both files above, `Cargo.lock` updated, merged to `main` through a PR.
-- [ ] CI is green on that exact `main` commit (Linux, Windows, Python job; macOS runs there only when the build can have changed, and always on the tag). The release workflow does not repeat the test suite; CI also runs on `v*` tags, so the tagged commit gets a second full result.
+- [ ] CI is green on that exact `main` commit (Linux, Windows, Python job; macOS runs there only when the build can have changed; the tag CI runs whatever did not pass on `main`). The release workflow does not repeat the test suite; CI also runs on `v*` tags and skips only the jobs that already passed on `main` for that commit.
 - [ ] Checks from `AGENTS.md` pass locally if the bump touched anything besides the version.
 - [ ] `python tools/check_licenses.py` passes (CI job `licenses`): no copyleft crate in the shipped `nord-plugin` tree, so the binaries can be distributed under PolyForm Noncommercial 1.0.0. The VST3 wrapper uses the MIT or Apache-2.0 `vst3` crate; bundling needs no extra tool (`cargo xtask bundle` as before, no libclang or VST3 SDK).
 - [ ] Dry run is green (next section) and the artifacts were downloaded and inspected at least once for this release.

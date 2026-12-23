@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Decide which CI jobs a pull request needs, from the paths it changes (D272).
 
-Usage: python tools/ci_changes.py pr|main BASE HEAD   (writes `key=value` lines for $GITHUB_OUTPUT)
+Usage (writes `key=value` lines for $GITHUB_OUTPUT):
+  python tools/ci_changes.py pr|main BASE HEAD
+  python tools/ci_changes.py tag OWNER/REPO SHA     (needs `gh` and GH_TOKEN)
 
-`pr` is a pull request, `main` a push to `main` (BASE is the previous tip).
+`pr` is a pull request, `main` a push to `main` (BASE is the previous tip), `tag` a `v*` tag push.
 
 Decision D272 in docs/decisions/; measurements in docs/research/ci-speed.md.
 
@@ -22,7 +24,11 @@ Outputs:
   requests that change a path that can change the bundling. macOS: `main` pushes only, on the
   same paths.
 
-`v*` tags and manual runs never call this script: they run everything on all three.
+* `bundle`, `python`, `licenses`, `notices`: `false` to skip that job.
+
+A `v*` tag skips each job that already passed for the same commit in a successful CI run of a
+push to `main`; a job that was skipped there (macOS) or any doubt (run in progress or failed,
+API error) runs it. Manual runs never call this script: they run everything on all three.
 
 The logic works on plain path lists; git is only used to list the diff.
 """
@@ -57,6 +63,16 @@ BUNDLE_FILES = frozenset(
 MACOS_PREFIXES = ("crates/", "vendor/", ".cargo/", ".github/workflows/ci.yml", ".github/actions/")
 
 UBUNTU, WINDOWS, MACOS = "ubuntu-24.04", "windows-latest", "macos-latest"
+ALL_OS = (UBUNTU, WINDOWS, MACOS)
+
+# Job names of ci.yml (a test compares them), used to find what `main` already passed.
+RUST_JOB = "Rust DSP & CBIN Core ({})"
+BUNDLE_JOB = "Bundle CLAP & VST3 ({})"
+SINGLE_JOBS = {
+    "python": "Python Tools & Unit-Test Ratchet",
+    "licenses": "No copyleft crate in the shipped plugin tree",
+    "notices": "Third-party license notices are complete (cargo-about)",
+}
 
 
 def is_rust_irrelevant(path: str) -> bool:
@@ -90,7 +106,6 @@ def classify(paths: list[str], event: str) -> dict[str, str]:
     rust_os = [UBUNTU, WINDOWS]
     if on_main and touches_macos(paths):
         rust_os.append(MACOS)
-    # Never empty: a matrix with no entries is an error even for a job that is skipped.
     bundle_os = [UBUNTU]
     if on_main:
         bundle_os.append(WINDOWS)
@@ -98,11 +113,58 @@ def classify(paths: list[str], event: str) -> dict[str, str]:
             bundle_os.append(MACOS)
     elif rust and touches_bundle(paths):
         bundle_os.append(WINDOWS)
-    return {
-        "rust": "true" if rust else "false",
-        "rust_os": json.dumps(rust_os),
-        "bundle_os": json.dumps(bundle_os),
+    return outputs(rust_os if rust else [], bundle_os if rust else [], set(SINGLE_JOBS))
+
+
+def outputs(rust_os: list[str], bundle_os: list[str], single: set[str]) -> dict[str, str]:
+    """The job outputs for the runners and single jobs that still have to run."""
+    # Never an empty list: a matrix with no entries is an error even for a skipped job.
+    result = {
+        "rust": "true" if rust_os else "false",
+        "rust_os": json.dumps(rust_os or [UBUNTU]),
+        "bundle": "true" if bundle_os else "false",
+        "bundle_os": json.dumps(bundle_os or [UBUNTU]),
     }
+    for key in SINGLE_JOBS:
+        result[key] = "true" if key in single else "false"
+    return result
+
+
+def plan_tag(passed: set[str]) -> dict[str, str]:
+    """Run on a tag only the jobs whose name is not in `passed`."""
+    return outputs(
+        [os for os in ALL_OS if RUST_JOB.format(os) not in passed],
+        [os for os in ALL_OS if BUNDLE_JOB.format(os) not in passed],
+        {key for key, name in SINGLE_JOBS.items() if name not in passed},
+    )
+
+
+def gh_api(path: str) -> dict:
+    out = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout
+    return json.loads(out)
+
+
+def passed_on_main(repo: str, sha: str, api=gh_api) -> set[str]:
+    """Names of the jobs that passed in successful `main` push runs of CI for `sha`.
+
+    Any API or format error returns an empty set, so the tag runs everything.
+    """
+    try:
+        runs = api(
+            f"repos/{repo}/actions/workflows/ci.yml/runs"
+            f"?head_sha={sha}&branch=main&event=push&status=success"
+        )["workflow_runs"]
+        passed = set()
+        for run in runs:
+            same = run["head_sha"] == sha and run["head_branch"] == "main"
+            if not (same and run["event"] == "push" and run["conclusion"] == "success"):
+                continue
+            jobs = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
+            passed |= {job["name"] for job in jobs if job["conclusion"] == "success"}
+        return passed
+    except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError) as error:
+        print(f"cannot read the main runs, running everything: {error}", file=sys.stderr)
+        return set()
 
 
 def changed_paths(base: str, head: str) -> list[str]:
@@ -121,11 +183,14 @@ def changed_paths(base: str, head: str) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 4 or argv[1] not in ("pr", "main"):
+    if len(argv) != 4 or argv[1] not in ("pr", "main", "tag"):
         print(__doc__)
         return 2
-    paths = changed_paths(argv[2], argv[3])
-    for key, value in classify(paths, argv[1]).items():
+    if argv[1] == "tag":
+        result = plan_tag(passed_on_main(argv[2], argv[3]))
+    else:
+        result = classify(changed_paths(argv[2], argv[3]), argv[1])
+    for key, value in result.items():
         print(f"{key}={value}")
     return 0
 
