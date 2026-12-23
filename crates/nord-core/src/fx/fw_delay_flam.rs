@@ -12,14 +12,18 @@
 //! hardware: that the dry note is late too, and that the first channel is the left one. The
 //! firmware names the types 20 and 40 ms; the words give twice that.
 
-use super::{DelayFeedbackFx, LayerFxChain};
+use super::{DelayFeedbackFx, DelayUnit, LayerFxChain};
 use crate::fx::fw_short_float::{fpack, funpack};
 
-/// Frame rate of a synth unit, the rate `FRAMES` counts in.
-const UNIT_RATE: f32 = 86_804.69;
-/// Delay of types 8 and 9 in synth unit frames: `2 (-c[-32] - 1)`. VERIFIED: boot script (type 8)
-/// and ARM (type 9) words; a piano unit gets 1,794 and 3,590 frames at half the rate.
-const FRAMES: [u32; 2] = [3590, 7182];
+/// Delay of types 8 and 9 in frames of the unit that runs the stage: `2 (-c[-32] - 1)`.
+/// VERIFIED: boot script (type 8) and ARM (type 9) words of a synth and a piano unit
+/// (`tools/fx_delay_flam.py words`). The organ unit installs no such stage.
+const fn unit_frames(unit: DelayUnit) -> [u32; 2] {
+    match unit {
+        DelayUnit::Synth => [3590, 7182],
+        DelayUnit::Piano | DelayUnit::Organ => [1794, 3590],
+    }
+}
 
 /// The line of one chain.
 #[derive(Clone, Debug)]
@@ -32,8 +36,9 @@ struct Line {
 }
 
 impl Line {
-    fn new(fs: f32) -> Self {
-        let taps = FRAMES.map(|n| (n as f32 * fs / UNIT_RATE).round().max(1.0) as usize);
+    fn new(unit: DelayUnit, fs: f32) -> Self {
+        let per_frame = f64::from(fs) / unit.frame_rate_hz();
+        let taps = unit_frames(unit).map(|n| (f64::from(n) * per_frame).round().max(1.0) as usize);
         Self {
             words: vec![0; taps[1]],
             at: 0,
@@ -69,9 +74,9 @@ pub(super) struct DelayFlam {
 
 impl DelayFlam {
     /// Allocates the line ahead of the first frame.
-    pub(super) fn reserve(&mut self, fs: f32) {
+    pub(super) fn reserve(&mut self, unit: DelayUnit, fs: f32) {
         if self.line.is_none() {
-            self.line = Some(Box::new(Line::new(fs)));
+            self.line = Some(Box::new(Line::new(unit, fs)));
         }
     }
 
@@ -82,9 +87,11 @@ impl DelayFlam {
 
     /// One frame of the delay output with its first channel late.
     #[inline]
-    fn process(&mut self, variation: bool, fs: f32, frame: [f32; 2]) -> [f32; 2] {
+    fn process(&mut self, unit: DelayUnit, variation: bool, fs: f32, frame: [f32; 2]) -> [f32; 2] {
         let live = std::mem::replace(&mut self.live, true);
-        let line = self.line.get_or_insert_with(|| Box::new(Line::new(fs)));
+        let line = self
+            .line
+            .get_or_insert_with(|| Box::new(Line::new(unit, fs)));
         if !live {
             line.words.fill(0);
         }
@@ -106,7 +113,8 @@ impl LayerFxChain {
             return frame;
         }
         let (variation, fs) = (self.delay_fx_variation, self.sample_rate);
-        self.delay_flam.process(variation, fs, frame)
+        self.delay_flam
+            .process(self.delay_unit, variation, fs, frame)
     }
 }
 
@@ -115,6 +123,7 @@ mod tests {
     use super::*;
 
     const FS: f32 = 43_402.344;
+    const UNIT_RATE: f32 = 86_804.69;
 
     fn stored(x: f32) -> f32 {
         f32::from_bits(funpack(fpack(x.to_bits())))
@@ -157,7 +166,7 @@ mod tests {
             let out: Vec<[f32; 2]> = (0..7_300)
                 .map(|i| {
                     let x = if i == 0 { [0.255, 0.3] } else { [0.0; 2] };
-                    f.process(variation, fs, x)
+                    f.process(DelayUnit::Synth, variation, fs, x)
                 })
                 .collect();
             let heard: Vec<usize> = (0..out.len()).filter(|&i| out[i][0] != 0.0).collect();
@@ -169,13 +178,32 @@ mod tests {
     }
 
     #[test]
+    fn each_unit_plays_the_tap_of_its_own_words() {
+        for (unit, variation, at) in [
+            (DelayUnit::Piano, false, 1794),
+            (DelayUnit::Piano, true, 3590),
+            (DelayUnit::Synth, false, 1795),
+            (DelayUnit::Synth, true, 3591),
+        ] {
+            let mut c = chain(true, DelayFeedbackFx::Flam, variation);
+            c.delay_unit = unit;
+            c.reserve_firmware_stages();
+            let first = (0..3_700)
+                .map(|i| c.process_delay_flam([if i == 0 { 0.5 } else { 0.0 }; 2])[0])
+                .position(|x| x != 0.0);
+            assert_eq!(first, Some(at), "{unit:?} {variation}");
+        }
+    }
+
+    #[test]
     fn a_type_change_moves_the_tap_on_the_same_line() {
         let mut f = DelayFlam::default();
-        f.process(false, FS, [0.5, 0.0]);
+        let unit = DelayUnit::Synth;
+        f.process(unit, false, FS, [0.5, 0.0]);
         for _ in 1..3_591 {
-            f.process(false, FS, [0.0; 2]);
+            f.process(unit, false, FS, [0.0; 2]);
         }
-        assert_eq!(f.process(true, FS, [0.0; 2])[0], 0.5);
+        assert_eq!(f.process(unit, true, FS, [0.0; 2])[0], 0.5);
     }
 
     #[test]
@@ -187,7 +215,7 @@ mod tests {
             let mut stage = DelayFlam::default();
             let want: Vec<[f32; 2]> = plain
                 .iter()
-                .map(|&f| stage.process(variation, FS, f))
+                .map(|&f| stage.process(DelayUnit::Synth, variation, FS, f))
                 .collect();
             assert_eq!(out, want);
             // The dry note: silent on the first channel until the tap, as it was on the second.
@@ -222,7 +250,7 @@ mod tests {
         c.process_delay(0.0, 0.0, 120.0, 1.0 / FS);
         assert!(!c.delay_flam.live);
         let first: Vec<f32> = (0..1_800)
-            .map(|_| c.delay_flam.process(false, FS, [0.0; 2])[0])
+            .map(|_| c.delay_flam.process(c.delay_unit, false, FS, [0.0; 2])[0])
             .collect();
         assert!(first.iter().all(|&x| x == 0.0));
     }

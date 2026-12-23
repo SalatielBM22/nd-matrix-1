@@ -50,7 +50,7 @@ Both records name the delay's buffer, so the stage takes dry plus repeats: the *
 
 ## 5. Port
 
-Opt-in `FirmwareFx::delay_fb_flam` (`--fx-delay-fb-flam`), `fx/fw_delay_flam.rs`: a short float line on the first channel of the delay output, the synth unit delays scaled to the host rate. The engine's own `FLAM` offsets the right channel of the repeats by 20 ms (40 ms), inside the loop (ASSUMED). Factory use: `FLAM` 7 programs, variation 4 ([data/fx-usage-census.csv](data/fx-usage-census.csv)).
+Opt-in `FirmwareFx::delay_fb_flam` (`--fx-delay-fb-flam`), `fx/fw_delay_flam.rs`: a short float line on the first channel of the delay output, the delays of the layer's unit (synth or piano) scaled to the host rate. The engine's own `FLAM` offsets the right channel of the repeats by 20 ms (40 ms), inside the loop (ASSUMED). Factory use: `FLAM` 7 programs, variation 4 ([data/fx-usage-census.csv](data/fx-usage-census.csv)).
 
 Limits: organ layers keep the engine path; the delay's feedback all-pass words are not ported.
 
