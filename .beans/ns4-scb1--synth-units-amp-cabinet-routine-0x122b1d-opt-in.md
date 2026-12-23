@@ -24,4 +24,4 @@ The native core matches the firmware, with the LLE as oracle.
 Making it the default (D22: about 6 dB louder); delay, level, B3 Bass, synth and sample layers; the Leslie ring behaviour.
 
 ## Summary of Changes
-`fx/fw_synth_cab.rs`, `fx/fw_synth_cab_data.rs`, `render_opts_synth_cab.rs`, `FirmwareFx::synth_cab`, `sharc-fx --pre / --fir-accel`, `tools/fx_synth_cabinet.py`, [fx-synth-cabinet](../docs/research/fx-synth-cabinet.md).
+`fx/fw_synth_cab.rs`, `fx/fw_synth_cab_data.rs`, `render_opts_synth_cab.rs`, `FirmwareFx::synth_cab`, `sharc-fx --pre / --fir-accel`, `tools/fx_synth_cabinet.py`, [fx-synth-cabinet](../docs/research/fx-synth-cabinet.md), [D1248](../docs/decisions/D1248-synth-units-amp-cabinet-is-ported-opt-in.md), PR #1248.

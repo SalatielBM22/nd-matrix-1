@@ -364,7 +364,7 @@ stays finite, bounded by the makeup and free of denormals, for amounts 0, 0.3, 1
 
 **Mod 1 call length per unit (D186, opt-in).** A Mod 1 routine loops over a block-count word, 1 block = 2 frames. The ARM sets it to 1 on organ and piano unit rows and 2 on synth unit rows, so a call is 2 frames on chains 0 to 3 and 4 frames on the synth chains 4 to 6 (VERIFIED, [fx-mod1-call-count](../research/fx-mod1-call-count.md)); the pass structure per unit is ASSUMED. `FirmwareFx::mod1_unit_calls` / `--mod1-unit-calls` (off by default) gives RM, A-WAH, WAH and PUMP `LayerFxChain::mod1_unit_frames` (2 or 4) instead of `mod1_rest_frames`; A-PAN and TREM stay at 4 frames. Both flags are outside `PORT_NAMES`, false in `OFF` and `ALL`, and merge with `merge_on`; `fx_compressor_row` and `fx_mod1_unit_calls` are ranking subgroups in `nord_tools::rank_groups`.
 
-### 4.0e Synth units' amp cabinet (opt-in, `--fx-synth-cab`)
+### 4.0e Synth units' amp cabinet (opt-in, `--fx-synth-cab`, [D1248](../decisions/D1248-synth-units-amp-cabinet-is-ported-opt-in.md))
 
 The synth FX units install routine `0x122B1D` in place of the organ and piano cabinet `0x122A1D`, and run at `2F = 86,804.69 Hz`. Per channel, no cross feed, no added latency ([fx-synth-cabinet](../research/fx-synth-cabinet.md)):
 
