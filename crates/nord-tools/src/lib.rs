@@ -20,6 +20,7 @@ pub mod optin_sweep;
 pub mod parity_metrics;
 pub mod parity_variants;
 pub mod piano_pedal_level;
+pub mod piano_stream_census;
 pub mod piano_voice_census;
 pub mod rank_groups;
 pub mod rank_metrics;

@@ -75,7 +75,7 @@ Common: gain `0x7FFFFFFF` unless stated, page 0 of the stroke, history from the 
 | Step 1.3 (skips residuals) | 650 | all | engine differs (expected) | |
 | Synthetic pages (no firmware data in the test): stereo order 1, 6 bit, step 0.6; mono order 3, 5 bit, step 0.8749 | 400, 500 | all | | |
 
-The engine columns compare from `counter >= 6`: before that the DSP history is zero (the descriptor's four initial samples sit in the LPC state, not in the output history) while `SmpKernel::interpolate` repeats the edge sample (ASSUMED engine rule; the real ARM preload is unknown). The two synthetic cases are committed as golden fingerprints (`smp_page` test `test_synthetic_pages_reproduce_the_oracle_bus_capture`, FNV-1a of the bus capture `f073fc2a5525ca67` and `28f2016949294371`), so CI checks the Rust model against the firmware's arithmetic without the firmware.
+The engine columns compare from `counter >= 6`: before that the DSP taps include the descriptor's four initial samples (one ring holds the predictor state and the kernel history) and two older slots, while `SmpKernel::interpolate` repeats the edge sample (the engine can read the initial samples instead, [piano-stream-edges](piano-stream-edges.md)). The two synthetic cases are committed as golden fingerprints (`smp_page` test `test_synthetic_pages_reproduce_the_oracle_bus_capture`, FNV-1a of the bus capture `f073fc2a5525ca67` and `28f2016949294371`), so CI checks the Rust model against the firmware's arithmetic without the firmware.
 
 ## 6. Rust model changes
 
@@ -96,7 +96,7 @@ The engine columns compare from `counter >= 6`: before that the DSP history is z
 | ARM-side refill and record writes | The slew fields `F11..F18, F-2, F-1, F2, F3` and the gains `F0 / F1` are updated by the SMP every second interrupt ([smp-slew](smp-slew.md)); the ARM writers of ten of the inputs are still not run. Also: the ARM code that writes these records (`0xC0503600..` init script, SMP FIFO messages) is not decoded; the pitch (`step`) to MIDI note map is open |
 | `.nsmp4` strokes | layout differs (section 4) |
 | Stage A/B state machine | the SY voice start (prepare/go) has no counterpart in this loop: the voice runs whenever its record is on the list |
-| Edge handling at stream start and end | Answered in [smp-slew](smp-slew.md) s3 (VERIFIED runs): counter at or above `F-8` wraps by `F-7` (history offset rotated), `F+6` / `F+7` rate switch at `F-8 - F-7`, counter at or above `F-9` frees the voice; start history is zero in the DSP, the engine repeats the edge sample (ASSUMED) |
+| Edge handling at stream start and end | Answered in [smp-slew](smp-slew.md) s3 (VERIFIED runs): counter at or above `F-8` wraps by `F-7` (history offset rotated), `F+6` / `F+7` rate switch at `F-8 - F-7`, counter at or above `F-9` frees the voice; start history is the stroke record's four samples; the engine repeats the edge sample by default and reads them with `--piano-stream-edges` ([piano-stream-edges](piano-stream-edges.md)) |
 | Accuracy of `(LW)` in SIMD loop B | not exercised (listing only) |
 
 ## 8. Reproduce
@@ -117,7 +117,7 @@ cargo test -p nord-core piano::smp_ && cargo test -p nord-sharc
 
 ## Implications
 
-- The piano sample path of the hardware is now reproduced end to end: stream words, fixed-LPC decode, 6-tap kernel, rounding, gain and bus add, bit for bit. The engine differs only by the final rounding to 1/8192 (`interpolate_hw` closes it) and by the start-of-stream history.
+- The piano sample path of the hardware is now reproduced end to end: stream words, fixed-LPC decode, 6-tap kernel, rounding, gain and bus add, bit for bit. The engine differs only by the final rounding to 1/8192 (`interpolate_hw` closes it) and by the stream edges (opt-in `--piano-stream-edges`).
 - The re-layout question for `.npno` is closed: none is needed. A faithful piano loader can hand page words to the DSP unchanged.
 - The step limit (one decoded sample per call) constrains the pitch range per multisample; the engine does not model it.
 

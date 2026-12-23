@@ -64,6 +64,9 @@ mod sfz_cc;
 mod slew_voice;
 mod smp_unit;
 mod soft_pedal;
+pub mod stream_edge;
+#[cfg(test)]
+mod stream_edge_tests;
 mod tail_fade;
 mod timbre_gain_tables;
 mod touch_layer;
@@ -140,6 +143,9 @@ pub struct LoadedPianoStroke {
     pub start_frame: usize,
     /// Linear gain of the stroke (SFZ `volume`); `1.0` for every non-SFZ stroke.
     pub gain: f32,
+    /// History samples `h[-4..-1]` of the `.npno` stroke record, left and right, in `pcm` units
+    /// (`stream_edge`); `None` for strokes that have no record (SFZ, WAV, synthetic).
+    pub hw_history: Option<[[f32; stream_edge::HISTORY]; 2]>,
 }
 
 /// Multi-velocity and key-off release zone descriptor for `.npno` and SFZ/WAV multisample instruments.
@@ -211,6 +217,10 @@ impl NpnoSound {
                 integer_pcm: true,
                 start_frame: 0,
                 gain: 1.0,
+                hw_history: Some(
+                    [s.init_left, s.init_right]
+                        .map(|h| h.map(|y| f32::from(y) / q31_kernel::Y_PER_UNIT)),
+                ),
             });
             meta.push((idx, s.root_key, s.stroke_kind, s.vel_low));
         }
@@ -347,6 +357,7 @@ impl NpnoSound {
             integer_pcm: false,
             start_frame: 0,
             gain: 1.0,
+            hw_history: None,
         };
         let strokes = vec![stroke];
         let stroke_by_key = [Some(0); 128];
@@ -440,6 +451,7 @@ impl NpnoSound {
                     loop_end: points.map(|p| p.1),
                     loop_decay: 0,
                     integer_pcm: false,
+                    hw_history: None,
                 });
                 cache.insert(cache_key, idx);
                 idx
@@ -823,6 +835,11 @@ pub struct PianoLayer {
     /// instead of `0.30 * level`, and time constant 0.2426 s instead of 1.15 s. No effect with
     /// `firmware_slew` (that path already plays the record). Default `false` (D22).
     pub firmware_key_up: bool,
+    /// At the edges of a `.npno` stroke the SMP kernel reads the samples the hardware voice has
+    /// there (`stream_edge`): the record's history before the start and the loop start after the
+    /// loop end, instead of repeating the edge sample and reading past the loop. No effect with
+    /// `SampleInterp::Cubic` or on SFZ / WAV strokes. Default `false` (D22).
+    pub firmware_stream_edges: bool,
     /// Unison as the firmware plays it (`piano/unison.rs`), for sounds with a level model. Off:
     /// the ASSUMED 3.5 / 7 / 11.5 cent second read. Default `false` (D22).
     pub firmware_unison: bool,
@@ -944,6 +961,7 @@ impl PianoLayer {
             firmware_slew: false,
             firmware_dyn_comp: false,
             firmware_key_up: false,
+            firmware_stream_edges: false,
             firmware_unison: false,
             firmware_pedal_voices: true,
             firmware_soft_pedal: true,
@@ -1404,22 +1422,33 @@ impl PianoLayer {
         interp: SampleInterp,
         kernel: &SmpKernel,
         fade_tail: bool,
+        edges: bool,
     ) -> Option<(f32, f32)> {
         let p = *pos;
-        let at = |pcm: &[f32]| match interp {
-            SampleInterp::Cubic => Self::sample_pcm_at(pcm, p),
-            SampleInterp::SmpQ31 => kernel.interpolate(pcm, p),
-            SampleInterp::SmpQ31Hw if stroke.integer_pcm => kernel.interpolate_hw(pcm, p),
-            SampleInterp::SmpQ31Hw => kernel.interpolate(pcm, p),
+        let history = stroke.hw_history.filter(|_| edges);
+        let loop_points = stroke.loop_start.zip(stroke.loop_end);
+        let at = |pcm: &[f32], ch: usize| {
+            let integer = interp == SampleInterp::SmpQ31Hw && stroke.integer_pcm;
+            match history {
+                _ if interp == SampleInterp::Cubic => Self::sample_pcm_at(pcm, p),
+                Some(h) if !pcm.is_empty() => stream_edge::HwStream {
+                    pcm,
+                    history: h[ch],
+                    loop_points,
+                }
+                .interpolate(kernel, p, integer),
+                _ if integer => kernel.interpolate_hw(pcm, p),
+                _ => kernel.interpolate(pcm, p),
+            }
         };
         // SFZ `volume` is a property of the stroke played, not of the note's excitation, so a
         // key-up voice gets its own stroke's gain and not the attack's (`1.0` for non-SFZ strokes).
         let sg = stroke.gain;
-        let l = at(&stroke.pcm)? * sg;
+        let l = at(&stroke.pcm, 0)? * sg;
         let r = stroke
             .pcm_right
             .as_deref()
-            .and_then(at)
+            .and_then(|pcm| at(pcm, 1))
             .map_or(l, |r| r * sg);
         *pos = p + step;
         if let (Some(ls), Some(le)) = (stroke.loop_start, stroke.loop_end) {
@@ -1550,6 +1579,7 @@ impl PianoLayer {
                         self.sample_interp,
                         self.kernel,
                         !v.is_release_sample,
+                        self.firmware_stream_edges,
                     ) {
                         if unison_on && !v.is_release_sample && v.firmware_pan.is_none() {
                             let (dl, dr) = Self::sample_stroke_stereo_at(
@@ -1559,6 +1589,7 @@ impl PianoLayer {
                                 self.sample_interp,
                                 self.kernel,
                                 true,
+                                self.firmware_stream_edges,
                             )
                             .unwrap_or((ml, mr));
                             (0.75 * ml + 0.25 * dl, 0.25 * mr + 0.75 * dr)
@@ -2248,9 +2279,21 @@ mod tests {
             raw[rec_off + 12..rec_off + 14].copy_from_slice(&att.to_be_bytes());
             raw[rec_off + 14..rec_off + 18].copy_from_slice(&64u32.to_be_bytes());
             raw[rec_off + 18..rec_off + 20].copy_from_slice(&1u16.to_be_bytes());
+            // Record history: left `100, 101, 102, 103`, right the negatives.
+            for i in 0..4usize {
+                let y = 100 + i as i16;
+                raw[rec_off + 0x14 + i * 2..][..2].copy_from_slice(&y.to_be_bytes());
+                raw[rec_off + 0x1C + i * 2..][..2].copy_from_slice(&(-y).to_be_bytes());
+            }
         }
 
         let sound = Arc::new(NpnoSound::from_npno_bytes(&raw).expect("parse stereo npno"));
+        // What `--piano-stream-edges` reads on a real `.npno`, per channel.
+        let history = [100.0, 101.0, 102.0, 103.0].map(|y: f32| y / q31_kernel::Y_PER_UNIT);
+        assert_eq!(
+            sound.strokes[0].hw_history,
+            Some([history, history.map(|y| -y)])
+        );
         assert_eq!(sound.name, "White Grand");
         assert_eq!(sound.strokes.len(), 2);
         assert!(sound.strokes[0].pcm_right.is_some());

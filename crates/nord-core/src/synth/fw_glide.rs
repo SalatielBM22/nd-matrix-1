@@ -77,6 +77,9 @@ mod tests {
         s.note_on(48, 100);
         s.note_on(72, 100);
         assert!(s.voices.iter().all(|v| v.glide_rate == 0.0));
+        for _ in 0..20_000 {
+            s.render_frame(); // the default glide lands on note 72
+        }
         s.glide_law = true;
         s.note_on(48, 100);
         let v = s.voices.iter().find(|v| v.active).unwrap();
@@ -94,6 +97,33 @@ mod tests {
         let gone = 12.0 * (v.freq_hz / v.target_freq_hz).log2();
         let left = 24.0 - want * 0.05;
         assert!((gone - left).abs() < 0.1, "{gone} {left}");
+    }
+
+    #[test]
+    fn a_new_note_during_a_mono_glide_continues_from_the_sounding_pitch() {
+        for (law, from_sounding) in [(true, true), (false, false)] {
+            let mut s = SynthLayer::new(48_000.0);
+            s.mono = true;
+            s.glide_sec = 0.135;
+            s.glide_law = law;
+            s.note_on(48, 100);
+            s.note_on(72, 100);
+            for _ in 0..1200 {
+                s.render_frame();
+            }
+            let before = s.voices.iter().find(|v| v.active).unwrap().freq_hz;
+            let top = s.voices.iter().find(|v| v.active).unwrap().target_freq_hz;
+            assert!(before < top * 0.9, "still gliding: {before} {top}");
+            s.note_on(48, 100);
+            let v = s.voices.iter().find(|v| v.active).unwrap();
+            let want = if from_sounding { before } else { top };
+            assert!((v.freq_hz - want).abs() < 0.01, "{law}: {}", v.freq_hz);
+            if law {
+                let left = 12.0 * (before / v.target_freq_hz).log2();
+                let rate = rate_semitones_per_sec(33, left).unwrap();
+                assert!((v.glide_rate - rate).abs() / rate < 1e-3);
+            }
+        }
     }
 
     #[test]
