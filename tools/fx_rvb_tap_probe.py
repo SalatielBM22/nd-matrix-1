@@ -76,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     ap.add_argument("--colors", default="0,1,2")
     ap.add_argument("--window", type=int, default=20_000_000)
     ap.add_argument("--no-poke", action="store_true", help="leave both fields at 0 (the harness)")
+    ap.add_argument("--ring-a", type=lambda v: int(v, 0), default=RING_A, help="[obj+0x34]")
+    ap.add_argument("--ring-b", type=lambda v: int(v, 0), default=RING_B, help="[obj+0x38]")
     ap.add_argument("--out", type=Path, required=True)
     ns = ap.parse_args(argv)
     emu, blob = fc.fx_snapshot(ns.image, ns.sram, ns.cache)
@@ -87,8 +89,8 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
 
     def poke(_uc, _address, _size, _user) -> None:  # noqa: ANN001
         obj = emu.reg(0)
-        emu.write32(obj + FIELD_A, RING_A)
-        emu.write32(obj + FIELD_B, RING_B)
+        emu.write32(obj + FIELD_A, ns.ring_a)
+        emu.write32(obj + FIELD_B, ns.ring_b)
 
     if not ns.no_poke:
         emu.uc.hook_add(4, poke, begin=GENERATOR_PC, end=GENERATOR_PC)  # 4 = UC_HOOK_CODE
