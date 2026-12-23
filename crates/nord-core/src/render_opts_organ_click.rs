@@ -12,6 +12,21 @@
 
 use crate::engine::Stage4Engine;
 
+impl Stage4Engine {
+    /// Installs the organ tables that are on by default with a readable OS update file (the wheel
+    /// law, D1152, and the key taper, D1158). A real-time host calls this while it builds the
+    /// engine: the first firmware options then find the tables loaded, so the audio thread reads
+    /// no file and takes no cache lock. Setup-time call. Does nothing without the file.
+    pub fn preload_default_organ_tables(&mut self) {
+        if matches!(crate::organ::b3_wheel_law_status(), Ok(true)) {
+            apply_b3_wheel_law(self, Some(true));
+        }
+        if matches!(crate::organ::b3_key_weights_status(), Ok(true)) {
+            apply_b3_key_weights(self, Some(true));
+        }
+    }
+}
+
 /// Applies `--organ-key-click` to both organ layers (`None` leaves the engine untouched).
 pub fn apply_organ_key_click(engine: &mut Stage4Engine, on: Option<bool>) {
     if let Some(on) = on {
@@ -44,14 +59,28 @@ pub fn apply_b3_wheel_law(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
-/// Applies `--b3-key-weights` to both organ layers, like [`apply_b3_wheel_law`].
+/// Applies `--b3-key-weights` to both organ layers (`None` leaves the engine untouched). A layer
+/// already in the asked state is left alone: the standalone applies its options again on the audio
+/// thread, and the setter reads the environment and locks the table cache.
 pub fn apply_b3_key_weights(engine: &mut Stage4Engine, on: Option<bool>) {
     let Some(on) = on else { return };
     for organ in [&mut engine.organ_a, &mut engine.organ_b] {
-        if on || organ.b3_key_weights_loaded() {
+        if on != organ.b3_key_weights_loaded() {
             organ.set_b3_key_weights(on);
         }
     }
+}
+
+/// The `--b3-key-weights` value when no flag is given (D1158): on when `NS4_WAVE_TABLES` (`env`)
+/// names an OS update file the taper can be read from, unset otherwise. `--legacy-all` keeps the
+/// captured weights. `loadable` reads the file, so it is asked only when the variable is set.
+pub(crate) fn default_b3_key_weights(
+    legacy_all: bool,
+    env: Option<&str>,
+    loadable: impl FnOnce() -> bool,
+) -> Option<bool> {
+    let named = env.is_some_and(|v| !v.trim().is_empty());
+    (!legacy_all && named && loadable()).then_some(true)
 }
 
 /// Applies `--b3-percussion-weights` to both organ layers, like [`apply_b3_wheel_law`].
@@ -207,7 +236,59 @@ mod tests {
     }
 
     #[test]
-    fn the_b3_key_weights_switch_is_off_by_default() {
+    fn the_key_taper_defaults_on_only_with_a_readable_update_file() {
+        assert_eq!(
+            default_b3_key_weights(false, Some("os.zip"), || true),
+            Some(true)
+        );
+        assert_eq!(
+            default_b3_key_weights(false, Some("os.zip"), || false),
+            None
+        );
+        assert_eq!(default_b3_key_weights(true, Some("os.zip"), || true), None);
+        for env in [None, Some(""), Some("  ")] {
+            assert_eq!(
+                default_b3_key_weights(false, env, || panic!("not asked")),
+                None
+            );
+        }
+        // an explicit flag beats the default
+        let off = FirmwareOptions::from_args_with_env(&args(&["--b3-key-weights", "off"]), None);
+        assert_eq!(off.unwrap().b3_key_weights, Some(false));
+    }
+
+    #[test]
+    fn a_readable_update_file_turns_the_key_taper_on_by_default() {
+        // Needs the OS update file, like the other file-gated tests here.
+        let Ok(path) = std::env::var("NS4_WAVE_TABLES") else {
+            return;
+        };
+        let parse = |a: &[&str]| FirmwareOptions::from_args_with_env(&args(a), Some(&path));
+        let on = parse(&[]).unwrap();
+        assert_eq!(on.b3_key_weights, Some(true));
+        assert_eq!(parse(&["--legacy-all"]).unwrap().b3_key_weights, None);
+        let mut e = Stage4Engine::new(48_000.0);
+        on.apply_to(&mut e);
+        assert!(e.organ_a.b3_key_weights_loaded() && e.organ_b.b3_key_weights_loaded());
+    }
+
+    #[test]
+    fn preloading_installs_the_default_tables_exactly_when_the_file_is_readable() {
+        let mut e = Stage4Engine::new(48_000.0);
+        e.preload_default_organ_tables();
+        let taper = matches!(crate::organ::b3_key_weights_status(), Ok(true));
+        let law = matches!(crate::organ::b3_wheel_law_status(), Ok(true));
+        for organ in [&e.organ_a, &e.organ_b] {
+            assert_eq!(organ.b3_key_weights_loaded(), taper);
+            assert_eq!(organ.b3_wheel_law_loaded(), law);
+        }
+        // an opt-out that arrives afterwards still wins
+        apply_b3_key_weights(&mut e, Some(false));
+        assert!(!e.organ_a.b3_key_weights_loaded() && !e.organ_b.b3_key_weights_loaded());
+    }
+
+    #[test]
+    fn the_b3_key_weights_switch_is_unset_without_an_update_file() {
         assert_eq!(FirmwareOptions::default().b3_key_weights, None);
         let o = FirmwareOptions::from_args(&args(&["--b3-key-weights", "off"])).unwrap();
         assert_eq!(o.b3_key_weights, Some(false));

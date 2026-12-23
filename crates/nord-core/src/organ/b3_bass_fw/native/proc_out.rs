@@ -30,6 +30,12 @@ fn biquad(m: &mut Machine, r: &mut R, i2: u32, o: [i32; 7], st: i32) {
 
 /// Output part of a frame: sum of the lattice states, two biquads, limiter, output pair.
 pub(super) fn out(m: &mut Machine, r: &mut R, p: &Ptr) {
+    out_a(m, r, p);
+    out_b(m, r, p);
+}
+
+/// Sum of the lattice states, the two biquads and the limiter (shared with the B3).
+pub(super) fn out_a(m: &mut Machine, r: &mut R, p: &Ptr) {
     let (i2, i3) = (p.i2, p.i3);
     let i1 = 0xC_0202_u32;
     let i6 = 0xB_46E6_u32;
@@ -90,6 +96,11 @@ pub(super) fn out(m: &mut Machine, r: &mut R, p: &Ptr) {
     op2!(r, fmul, 2, 2, 3);
     op2!(r, fmul, 2, 0, 2);
     op2!(r, fsub, 0, 0, 2);
+}
+
+/// Output gain, the tone section, the output pair and the frame counters (shared with the B3).
+pub(super) fn out_b(m: &mut Machine, r: &mut R, p: &Ptr) {
+    let (i1, i3) = (p.i3, p.i3);
     set2!(r, 1, 0x4100_0000);
     op2!(r, fmul, 0, 0, 1);
     ldb(m, r, 3, at(i1, 2));

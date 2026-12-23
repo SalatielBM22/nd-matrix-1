@@ -37,4 +37,5 @@ Synth, organ, sample and piano sources.
 ## Summary of Changes
 - Same-input harness `fx_same_input` and `tools/lle_fx_same_input.py`: 95 of 156 programs within limits before the drive fix.
 - Clean drive input scale 0.5 (D1198), on by default (D1208, owner); 95 of 156 with D1152 also in.
-- Open: `Twin` / `JC` voicings (`ns4-4p0s`), `Time Warp Saw` mod 2.
+- `Time Warp Saw`: no native fault shown; the oracle runs the FX core units at half the firmware call rate (`ns4-fxpr`, `tools/lle_fx_call_rate.py`).
+- Open: `Twin` / `JC` voicings (`ns4-4p0s`).

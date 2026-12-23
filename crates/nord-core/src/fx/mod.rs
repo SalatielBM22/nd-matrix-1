@@ -39,6 +39,7 @@ mod fw_delay_fb;
 pub(crate) use fw_delay_analog::DelayUnit;
 mod fw_call;
 mod fw_delay_line;
+mod fw_delay_space;
 pub mod fw_delay_sync;
 mod fw_delay_table;
 pub mod fw_delay_time;
@@ -551,6 +552,8 @@ pub struct LayerFxChain {
     dfx_idx: usize,
     dfx_ap: Box<[[f32; 512]; 4]>,
     dfx_ap_idx: [usize; 4],
+    /// The firmware `SPACE` stage after the delay (`FirmwareFx::delay_fb_space`).
+    delay_space: fw_delay_space::DelaySpace,
     delay_lp_state: [f32; 2],
     /// Firmware feedback filter of `FirmwareFx::delay_fb_filter`.
     fw_delay_filter: fw_delay_fb::FeedbackFilter,
@@ -716,6 +719,7 @@ impl LayerFxChain {
             dfx_idx: 0,
             dfx_ap: crate::heap_array::zeroed_rows::<4, 512>(),
             dfx_ap_idx: [0; 4],
+            delay_space: Default::default(),
             delay_lp_state: [0.0; 2],
             fw_delay_filter: fw_delay_fb::FeedbackFilter::default(),
             fw_delay_line: fw_delay_line::FwDelayLine::default(),

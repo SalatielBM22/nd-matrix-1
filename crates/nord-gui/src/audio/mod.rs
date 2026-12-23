@@ -37,7 +37,7 @@ pub use handle::AudioHandle;
 #[cfg(feature = "app")]
 pub use io::{handle_midi_bytes, start_audio_and_midi};
 pub use meter::{AudioMeter, MeterSnapshot};
-pub use standalone::standalone_engine;
+pub use standalone::{standalone_engine, standalone_options};
 
 #[cfg(test)]
 mod tests {

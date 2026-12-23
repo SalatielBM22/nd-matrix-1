@@ -21,6 +21,9 @@ impl OrganLayer {
     pub fn set_b3_processor(&mut self, on: bool) {
         if on && self.b3_fw.is_none() {
             self.b3_fw = self.parts.b3_fw.take();
+            if let Some(stage) = self.b3_fw.as_mut() {
+                stage.set_fast(self.b3_fw_fast);
+            }
         }
         let image = if on && self.b3_fw.is_none() && self.parts.may_load() {
             from_env().ok().flatten()
@@ -35,12 +38,28 @@ impl OrganLayer {
         self.b3_fw_processor = on;
         if on {
             if let (None, Some(image)) = (&self.b3_fw, image) {
-                self.b3_fw = Some(Box::new(B3BassStage::new_b3(image)));
+                let mut stage = B3BassStage::new_b3(image);
+                stage.set_fast(self.b3_fw_fast);
+                self.b3_fw = Some(Box::new(stage));
             }
             if self.b3_fw.is_some() {
                 self.set_b3_tail(false);
             }
         }
+    }
+
+    /// Chooses the fast f64 routines of the B3 stage instead of the bit identical ones, which
+    /// stay the default (`--b3-processor-fast on`): about six times less CPU for the stage.
+    pub fn set_b3_processor_fast(&mut self, fast: bool) {
+        self.b3_fw_fast = fast;
+        if let Some(stage) = self.b3_fw.as_mut() {
+            stage.set_fast(fast);
+        }
+    }
+
+    /// Whether the fast B3 routines are chosen (`--b3-processor-fast on`).
+    pub fn b3_processor_fast_on(&self) -> bool {
+        self.b3_fw_fast
     }
 
     /// `true` when the firmware B3 stage exists (the OS update file was read).
@@ -104,6 +123,23 @@ impl OrganLayer {
 mod tests {
     use super::super::b3_bass_fw::synthetic_image;
     use super::*;
+
+    #[test]
+    fn the_fast_choice_is_off_by_default_and_reaches_a_stage_built_later() {
+        let mut o = OrganLayer::new(48_000.0);
+        assert!(!o.b3_processor_fast_on());
+        o.set_b3_processor_fast(true);
+        o.set_b3_processor_with(true, Some(&synthetic_image()));
+        assert!(o.b3_processor_fast_on() && o.b3_firmware_loaded());
+        let mut new = OrganLayer::new(48_000.0);
+        new.swap_engine_owned(&mut o);
+        assert!(
+            new.b3_processor_fast_on(),
+            "the choice stays with the engine"
+        );
+        new.set_b3_processor_fast(false);
+        assert!(!new.b3_processor_fast_on());
+    }
 
     #[test]
     fn without_an_image_the_stage_is_not_built_and_the_switch_is_remembered() {

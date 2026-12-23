@@ -84,13 +84,14 @@ pub(super) struct Machine {
     /// Compiled routines (`compile.rs`): the generator (Bass only) and the processor.
     gen: Program,
     main: Program,
-    /// The generator / processor rows are the ones [`native`] was derived from (the B3 stage
-    /// shares the Bass generator but not its processor).
+    /// The generator, Bass processor and B3 processor rows are the ones [`native`] was derived
+    /// from (the B3 stage shares the Bass generator but not its processor).
     native_gen_fit: bool,
     native_main_fit: bool,
+    native_b3_fit: bool,
     /// Run the generator and processor as native equations (opt-in, bit identical).
     native_on: bool,
-    /// Fast mode of the native generator: not bit identical, see `native::fastops`.
+    /// Fast mode of the native routines: not bit identical, see `native::fastops`.
     native_fast: bool,
 }
 
@@ -116,6 +117,7 @@ impl Machine {
             main: Program::default(),
             native_gen_fit: false,
             native_main_fit: false,
+            native_b3_fit: false,
             native_on: false,
             native_fast: false,
         }
@@ -209,25 +211,28 @@ impl Machine {
         self.main = compile::compile(main);
         self.native_gen_fit = gen.is_some_and(native::fits_gen);
         self.native_main_fit = self.native_gen_fit && native::fits_main(main);
+        self.native_b3_fit = self.native_gen_fit && native::fits_b3(main);
         self.native_on = false;
     }
 
     /// Switches each routine to its native equations when its rows are the ones they were derived
-    /// from (generator alone, or generator and Bass processor); returns whether any is on.
+    /// from (generator alone, or generator and a processor); returns whether any is on.
     pub(super) fn enable_native(&mut self) -> bool {
         self.native_on = self.native_gen_fit;
         self.native_on
     }
 
-    /// Which routines run as native equations: `(generator, processor)` (tests).
+    /// Which routines run as native equations: `(generator, processor)`, the processor being the
+    /// Bass or the B3 one (tests).
     #[cfg(test)]
     pub(in crate::organ) fn native_parts(&self) -> (bool, bool) {
-        (self.native_on, self.native_on && self.native_main_fit)
+        let processor = self.native_main_fit || self.native_b3_fit;
+        (self.native_on, self.native_on && processor)
     }
 
-    /// Fast generator mode (f64 oscillator bank, within one stored ulp of the exact one); needs
-    /// the native equations. Opt-in; the flag that reaches it from the options is a follow-up.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Fast mode (f64 arithmetic, not bit identical); needs the native equations. The Bass stage
+    /// turns it on (`--b3-bass-exact on` keeps exact), the B3 stage only with
+    /// `--b3-processor-fast on`.
     pub(super) fn set_native_fast(&mut self, on: bool) {
         self.native_fast = on && self.native_on;
     }
@@ -254,6 +259,8 @@ impl Machine {
             native::gen(self);
             if self.native_main_fit {
                 native::proc(self);
+            } else if self.native_b3_fit {
+                native::proc_b3(self);
             } else {
                 self.call_main(PROC_PRESET);
             }

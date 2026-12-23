@@ -59,6 +59,8 @@ pub enum Scenario {
     OrganFarfisa,
     /// `typical` with the firmware B3 processor stage on Organ A (TD-15).
     OrganB3,
+    /// [`Self::OrganB3`] with the fast f64 routines (`--b3-processor-fast on`).
+    OrganB3Fast,
 }
 
 impl Scenario {
@@ -75,6 +77,7 @@ impl Scenario {
             Self::OrganBassFast => "organ-bass-fast",
             Self::OrganFarfisa => "organ-farfisa",
             Self::OrganB3 => "organ-b3",
+            Self::OrganB3Fast => "organ-b3-fast",
         }
     }
 
@@ -91,6 +94,7 @@ impl Scenario {
             Self::OrganBassFast,
             Self::OrganFarfisa,
             Self::OrganB3,
+            Self::OrganB3Fast,
         ]
         .into_iter()
         .find(|s| s.name() == name)
@@ -112,7 +116,8 @@ impl Scenario {
             Self::OrganBass => organ_fw_engine(sample_rate, true, true),
             Self::OrganBassFast => organ_fw_engine(sample_rate, true, false),
             Self::OrganFarfisa => organ_fw_engine(sample_rate, false, true),
-            Self::OrganB3 => organ_b3_fw_engine(sample_rate),
+            Self::OrganB3 => organ_b3_fw_engine(sample_rate, false),
+            Self::OrganB3Fast => organ_b3_fw_engine(sample_rate, true),
         }
     }
 }
@@ -386,7 +391,8 @@ pub fn format_report(cfg: BenchConfig, r: &BenchReport) -> String {
         Scenario::OrganBass
         | Scenario::OrganBassFast
         | Scenario::OrganFarfisa
-        | Scenario::OrganB3 => format!(
+        | Scenario::OrganB3
+        | Scenario::OrganB3Fast => format!(
             "Scene I (3 layers), 10 keys held, default FX, firmware {} stage on Organ A",
             if cfg.scenario == Scenario::OrganBassFast {
                 "B3 Bass (fast f64)"
@@ -394,6 +400,8 @@ pub fn format_report(cfg: BenchConfig, r: &BenchReport) -> String {
                 "B3 Bass"
             } else if cfg.scenario == Scenario::OrganB3 {
                 "B3 processor"
+            } else if cfg.scenario == Scenario::OrganB3Fast {
+                "B3 processor (fast f64)"
             } else {
                 "Farfisa"
             }
@@ -551,6 +559,7 @@ mod tests {
             Scenario::OrganBassFast,
             Scenario::OrganFarfisa,
             Scenario::OrganB3,
+            Scenario::OrganB3Fast,
             Scenario::Release,
         ] {
             assert_eq!(Scenario::parse(sc.name()), Some(sc));

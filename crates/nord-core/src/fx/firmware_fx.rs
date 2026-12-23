@@ -165,6 +165,11 @@ pub struct FirmwareFx {
     /// +3.5 dB) and packed 16-bit float storage. Implies the `delay_fb_filter` all-passes. Not in
     /// `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub delay_line: bool,
+    /// Opt-in: the delay feedback effect `SPACE` as the stage the firmware installs after the delay,
+    /// four all-passes per channel on the whole delay output (`fw_delay_space`), in place of the
+    /// engine's effect on the repeats. Not on organ layers. Not in `FX_PORT_NAMES`, not in `ALL`,
+    /// off by default.
+    pub delay_fb_space: bool,
     /// Opt-in: what `kDlyMode` Analog does in the firmware (`fw_delay_analog`), in place of the
     /// engine's `tanh` and 80 ms slew: a soft asymmetric saturation of the line write, a low-pass
     /// on the wet output (cutoff per engine type) and a 75 ms time glide (the organ unit's; ASSUMED
@@ -279,6 +284,7 @@ impl FirmwareFx {
         chorus_ext40: false,
         delay_fb_filter: false,
         delay_line: false,
+        delay_fb_space: false,
         delay_fb_unit_rate: false,
         delay_analog_fw: false,
         delay_ping_pong: false,
@@ -331,6 +337,7 @@ impl FirmwareFx {
         chorus_ext40: false,
         delay_fb_filter: true,
         delay_line: false,
+        delay_fb_space: false,
         delay_fb_unit_rate: false,
         delay_analog_fw: false,
         delay_ping_pong: false,

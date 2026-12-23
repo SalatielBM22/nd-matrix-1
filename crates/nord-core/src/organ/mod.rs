@@ -100,6 +100,7 @@ mod weight_tests;
 
 pub use b3_bass_fw::firmware_status as b3_bass_firmware_status;
 pub use b3_key_taper::firmware_status as b3_key_weights_status;
+pub use b3_key_taper::firmware_status_of as b3_key_weights_status_of;
 pub use b3_keys::{A_CAPTURED_WHEELS as B3_A_CAPTURED_WHEELS, WHEEL_GAIN as B3_WHEEL_GAIN};
 pub use b3_perc_weights::firmware_status as b3_perc_weights_status;
 pub use b3_wheel_law::firmware_status as b3_wheel_law_status;
@@ -270,6 +271,8 @@ pub struct OrganLayer {
     b3_bass: Option<Box<b3_bass_stage::B3BassStage>>,
     /// Opt-in B3 processor stage (`set_b3_processor`, `b3_fw_stage.rs`).
     b3_fw_processor: bool,
+    /// Fast f64 routines in the B3 stage (`set_b3_processor_fast`).
+    b3_fw_fast: bool,
     b3_fw: Option<Box<b3_bass_stage::B3BassStage>>,
     /// Firmware derived tables and stages that wait for their option (`firmware_parts.rs`).
     parts: firmware_parts::FirmwareParts,
@@ -316,6 +319,9 @@ impl OrganLayer {
         std::mem::swap(&mut self.leslie_fw, &mut other.leslie_fw);
         std::mem::swap(&mut self.leslie_gain, &mut other.leslie_gain);
         std::mem::swap(&mut self.leslie_fw_drive, &mut other.leslie_fw_drive);
+        std::mem::swap(&mut self.b3_fw_fast, &mut other.b3_fw_fast);
+        // a stage handed over from the parts has not seen the choice yet
+        self.set_b3_processor_fast(self.b3_fw_fast);
     }
 
     /// Initializes the 91 tonewheel frequencies and pre-allocated state for `sample_rate`.
@@ -392,6 +398,7 @@ impl OrganLayer {
             percussion_fw_gain: false,
             b3_bass: None,
             b3_fw_processor: false,
+            b3_fw_fast: false,
             b3_fw: None,
             parts: Default::default(),
             lane_mixer: LaneMixer::new(sample_rate),

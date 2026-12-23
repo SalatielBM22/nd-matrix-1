@@ -78,3 +78,104 @@ Compare per layer: peak and rms (dB), onset delay, release tail, with the same s
 - Local session: section 4, with the program's own sample (not the stand-in) and piano layers bound. Tracked in OQ75 and bean `ns4-sbc1`.
 - Update 2026-12-21 (D400): the LLE side was run for the 41 `sample_bc` programs with the stand-in sample and a per-program boot log, 41 of 41 compare ([lle-sy-layers-census](lle-sy-layers-census.md)). The rows of s1 and s2 that had no reproducible check (`VERIFIED (code read)`) were retagged ASSUMED, or cite the test or the `grep` that backs them. The own-sample level (s4) is still open.
 - If the offset differs between layers, add a per-layer constant behind an opt-in flag and decide with the owner (new D entry).
+
+## 5. Own-sample run: the LLE does not give B or C their own level (2026-12-22)
+
+- **Checked:** 2026-12-22, OS v1.66 images, factory backup `RevK v1.66`, release `lle_engine_run` with `NS4_LLE_SY_LAYERS=1` and a boot log captured per variant (`tools/arm_bulk_tables.py capture --eeprom`), 60,000 ticks (level law check: 6,000).
+- **Method:** one Sample layer of a factory program (settings and FX rack) moved to slot A, B or C; every other organ, piano and synth layer disabled; the program's own `.nsmp4` passed as `--sample`. The variant generator was a local script and is not committed, so every row here is EMPIRICAL.
+
+| Settings taken from | Host level, B variant minus A variant | Level of the layer left in slot A (A variant, B variant) | `40 log10` of their ratio |
+|---|---|---|---|
+| Acoustic Guitar, layer A | +2.98 dB | 0.843, 1.0 | +2.97 dB |
+| Pillow Fight, layer B | -3.98 dB | 1.0, 0.795 | -3.98 dB |
+| Pillow Fight, layer C | -0.34 dB | 0.811, 0.795 | -0.35 dB |
+| Glass Pad, layer B | -3.03 dB | 0.591, 0.496 | -3.04 dB |
+| Bell Strings, layer C | +5.41 dB | 0.732, 1.0 | +5.42 dB |
+
+| Finding | Evidence | Tag |
+|---|---|---|
+| In a single-layer B or C variant the voice does not use SY frame words 2..5: the host output is the same with the layer routes on and off | Acoustic Guitar B and C variants and Pillow Fight B variant | EMPIRICAL |
+| Its level follows the fader of the disabled layer A, not its own | B minus A variant is one constant gain (residual under -116 dB) equal to the table above; setting only the disabled layer A to level 0.3 changes a B or C variant by -20.96 dB (`(0.3)^2` = -20.92 dB) | EMPIRICAL |
+| The ARM writes each layer's `(v / 127)^2` to that layer's own word | FX core 1 boot log: `DM(0xC28D1/2)` layer A, `DM(0xC28E0/1)` layer B, `DM(0xC28EF/F0)` layer C; disabled layers hold 1.0 or their own level | EMPIRICAL |
+| The harness port offsets agree with the FX1 input stage | listing `0x121394..0x121694` of `FX/core1_sram.bin` (`tools/sharc_visa.py`, byte offsets `0x242728..0x242D28`): offsets `+0x00`, `+0x08`, `+0x10` of the block are summed into `DM(0xC0458)`, `DM(0xC0460)`, `DM(0xC0468)` | EMPIRICAL (read once) |
+| Programs with layers B and C beside an enabled layer A do reach words 2..5 | Pillow Fight unedited: silent with the routes off, -48 dBFS rms with them on | EMPIRICAL |
+| An edited variant with layers A and B both enabled gave no usable voice | Acoustic Guitar, A at level 0.3 plus B or C: silent with the routes off; with them on, -59 to -62 dBFS peak, uncorrelated with the single-layer voice | EMPIRICAL, cause unknown |
+
+Native minus LLE over the held note in the A variants, with each program's own sample: -9.4, -11.1, +3.0, -0.4, 0.0 dB (table order). The waveform correlation of `tools/compare_core_lle.py` is 0.94, 0.44, 0.16, 0.00 and 0.56 (same order), so these are not level parity figures.
+
+**Conclusion.** Section 4's pass criterion (same offset on A, B and C) cannot be tested with single-layer variants: the LLE level of B or C is layer A's. Whether the frame word of a lone B or C voice is a harness effect (the stand-in bind) or what the firmware does is not decided. No native change.
+
+### 5.1 Cause: the SY output word counts enabled layers
+
+`lle_engine_run --dump-msgs` on the variants, message `DM(0x92433)` (the voice record word `rec+0x33`):
+
+| Enabled synth layers (Sample voice) | Word sent | Tag |
+|---|---|---|
+| A only | 0 | EMPIRICAL |
+| B only | 0 | EMPIRICAL |
+| C only | 0 | EMPIRICAL |
+| A (level 0.3) and B | 2 | EMPIRICAL |
+| A (level 0.3) and C | 2 | EMPIRICAL |
+| Pillow Fight unedited (A, B, C) | 2 for the first Sample voice (B) | EMPIRICAL |
+
+So in these one-note cases the word is `2 x` the rank of the layer among the enabled ones, not `2 x` the layer letter ([sample-sy-slots](sample-sy-slots.md) s2 saw only programs where the two agree). ARM `0xC01E1410` forms it as twice a slot number derived from a field (`+0x24`) of a per-layer object, and `0xC01E18A4` stores it (static read with capstone, EMPIRICAL). The layer level words stay by letter (`DM(0xC28D1)`, `0xC28E0`, `0xC28EF`), and no integer word of the FX boot log differs between the A-only and B-only variants, so nothing seen tells FX1 that slot 0 holds layer B.
+
+**Open.** Whether the hardware does the same, or the harness misses a step (who writes the `+0x24` field, or a second FX input map). A hardware check settles it: on a program with only Synth layer B playing a sample, move the fader of layer A (off) and then of layer B and hear which one changes the level.
+
+### 5.2 Validation without hardware
+
+| Check | Result | Tag |
+|---|---|---|
+| Nord Stage 4 User Manual v1.6X, Synth section, "On/Off and Level" | "The morphable faders control the sound output level of each Synth Layer." | VERIFIED (document text) |
+| FX boot log, A-only against B-only variant, all words including floats | 28 words differ, each one mirrored by another (the per-layer blocks swap); no routing word | EMPIRICAL |
+
+The documented design is that fader B controls layer B, so the measured behaviour (lone B follows fader A) is very likely a harness gap rather than firmware behaviour (ASSUMED: inference, not measured on a keyboard). Next step if pursued: trace the writer of the `+0x24` slot field on the ARM.
+
+### 5.3 ARM trace of the slot number
+
+Unicorn run of the v1.66 ARM image (the `tools/arm_dsp_capture.py` rig with code and memory-write hooks in a local script), note 60:
+
+| Step | Address | Observation | Tag |
+|---|---|---|---|
+| Part objects get a fixed index at `+4` | `0xC01ED5EC` (constructor) | written once at boot, never after | EMPIRICAL |
+| The index is copied to a table entry at `0xC0563664` | `0xC01E3AB8` | B only: 0; A and B: 1 for the second part | EMPIRICAL |
+| The entry is copied to the layer object `+0x24` | `0xC01E22E8`, `0xC01E09D8` | then sent as `2 x` value to `DM(0x92433)` | EMPIRICAL |
+
+A lone B or C sample layer uses the first part object. No skipped or uninitialised step was seen on this path, so the rank numbering is the ARM code's own behaviour. This revises s5.2: if the harness differs from the keyboard, the difference is downstream (something that maps part to layer for the FX chip and is absent from the captured messages, for example a path outside the DSP ports), not in the slot number. **ASSUMED** that such a mapping exists, because the manual gives each layer its own fader. No engine or LLE change is made without it.
+
+### 5.4 Search for a part-to-layer mapping on the FX side: none found
+
+A-only (`acou_0`) against B-only (`acou_1`), same stand-in sample.
+
+| Checked | Result | Tag |
+|---|---|---|
+| Readers of the part table `0xC0563664` (literal search, `0xC0100000..0xC0280000`) | `0xC01E09D4`, `0xC01E1424`, `0xC01E22C4`, `0xC01E3A98`, `0xC01ED6C8`: voice assignment, voice update and init; no FX send seen on the paths read | EMPIRICAL (static, partial) |
+| All ARM to DSP messages of a note run (`lle_engine_run --dump-msgs`, last value per address) | SY: identical. SMP and FX core 2: identical. FX core 1: 28 words, all per-layer blocks swapping | EMPIRICAL |
+| ARM stores outside RAM (Unicorn hook, boot to note) | differences in the DSP ports (`0x6200....`, the messages above), EMIFA CS2 `0x60000020/24` and SPI1 `0x01E12038`; the last two are not decoded | EMPIRICAL |
+
+So nothing decoded tells FX1 that slot 0 holds layer B. Left open: the CS2 and SPI1 writes (panel, display and FPGA side, not modelled), or the keyboard really behaving like this. A mirrored swap could also hide a per-block input select, although the FX1 input stage read here uses fixed offsets. A fader test on a keyboard settles it.
+
+### 5.5 Correction: the word is a voice position, not a layer bus
+
+[lle-fx-routing](lle-fx-routing.md) s5 (D1106) shows that the SY frame goes to the three synth cores (PNO core 2, ORG core 1, ORG core 2), with voice `v` at frame word `80 c + 2 v`; a six-note chord used words 0 to 10. Words 2..5 are voices 1 and 2, not layers B and C, so the premise of the `NS4_LLE_SY_LAYERS` ports used in s5 does not hold.
+
+| Effect on s5 to s5.4 | Tag |
+|---|---|
+| "A lone B or C voice follows layer A's fader" describes the `NS4_LLE_SY_LAYERS` harness route, which copies SY words straight into the FX1 layer inputs. It says nothing about the keyboard. | EMPIRICAL (harness) |
+| The `2 x rank` reading of `DM(0x92433)` holds only for the one-note cases measured; with more notes the word follows the voice. | EMPIRICAL |
+| The missing "part-to-layer mapping on the FX side" (s5.3, s5.4) is not needed: the first thing to check is the synth-core path of lle-fx-routing s5, where a voice's layer is applied before the audio reaches FX1. Not traced here. | ASSUMED |
+
+## 6. Per-layer offset with the program's own sample: none (2026-12-22)
+
+Work-around for s5: the disabled layer A gets the level and FX rack of the Sample layer (B or C), so the lone voice in slot 0 goes through the chain it would have had. Same five programs, own samples, 60,000 ticks, note 60.
+
+| Compared with the same patch on layer A | LLE (`NS4_LLE_SY_LAYERS=1`) | Native (`ns4 render-patch`) | Tag |
+|---|---|---|---|
+| B, five programs | bit-identical | bit-identical | EMPIRICAL |
+| C, four programs | bit-identical | bit-identical | EMPIRICAL |
+| C, Bell Strings | equal (residual -112 dB) | same level and near-equal magnitude spectrum (-21 dB), shifted by 1,813 samples (38 ms, peak correlation 0.988); cause not traced | EMPIRICAL |
+
+So neither side adds a level offset for layer B or C: native minus LLE for B and C is the layer A figure of s5 (held rms -9.4, -11.1, +3.0, -0.4, 0.0 dB; waveform correlation low, so this is not parity). The LLE half is by construction (the voice sits in slot 0 with a copy of its own chain); it shows the sample voice does not depend on the layer, not how the keyboard routes it (s5.4).
+
+**Left open:** the part-to-layer routing (s5.4, hardware) and the sample-voice level and waveform gap itself, which is the same on all layers.
+

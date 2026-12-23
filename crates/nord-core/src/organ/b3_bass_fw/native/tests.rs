@@ -109,7 +109,7 @@ fn the_fingerprints_match_the_v166_image() {
     assert_eq!(fingerprint(&image.gen), GEN_FP);
     assert_eq!(fingerprint(&image.proc), PROC_FP);
     assert!(fits_gen(&image.gen) && fits_main(&image.proc));
-    assert!(!fits_main(&image.b3), "the B3 processor is not covered");
+    assert!(!fits_main(&image.b3) && fits_b3(&image.b3) && !fits_b3(&image.proc));
 }
 
 #[test]
@@ -170,7 +170,7 @@ pub(super) fn fill(m: &mut Machine, s: &mut u64, a: u32, n: u32, wild: bool) {
 }
 
 /// Random key windows, tables and rings around the chord state.
-fn randomise(m: &mut Machine, seed: u64, wild: bool) {
+pub(super) fn randomise(m: &mut Machine, seed: u64, wild: bool) {
     let mut s = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
     // weight windows and generator weights, tone and voice tables, rings, lattice states
     for (a, n) in [
@@ -316,87 +316,4 @@ fn fast_mode_output_stays_close_to_the_exact_stage_over_the_chord() {
     let db = 20.0 * (err / peak).log10();
     println!("fast stage: peak {peak:.4}, max error {err:.3e} ({db:.1} dB), rms error {:.1} dB of the signal rms", 10.0 * (rms / sig).log10());
     assert!(10.0 * (rms / sig).log10() < -90.0, "rms");
-}
-
-/// The B3 stage machine on the oracle chord: model 0 install, key-down `60 64 67`, the generator
-/// and the B3 processor `0x121E2B`.
-fn b3_chord_machine(image: &BassImage) -> Machine {
-    let mut m = Machine::new();
-    m.load_image(&image.csv);
-    m.load_image(super::super::B3_INSTALL_DELTA);
-    m.load_image(include_str!(
-        "../../../../../../docs/research/data/b3-fw-chord-delta.csv"
-    ));
-    m.set_programs(Some(&image.gen), &image.b3);
-    m
-}
-
-/// Every register an earlier routine could leave behind; the modifiers and lengths stay (they
-/// are the constants [`ready`] checks).
-fn scramble_registers(m: &mut Machine, s: &mut u64) {
-    for d in m.d.iter_mut() {
-        *d = next(s) >> 24;
-    }
-    for i in m.i.iter_mut() {
-        *i = next(s) as u32;
-    }
-    m.mr = [i128::from(next(s)), i128::from(next(s))];
-    m.an = [next(s) & 1 == 1; 2];
-    m.az = [next(s) & 1 == 1; 2];
-}
-
-/// `interpreter` against the native generator beside the interpreted B3 processor.
-fn b3_step_both(interpreter: &mut Machine, native: &mut Machine, what: &str) {
-    assert!(
-        ready(native),
-        "{what}: the call falls back to the interpreter"
-    );
-    let (a, b) = (interpreter.step(), native.step());
-    assert_eq!(
-        [a[0].to_bits(), a[1].to_bits()],
-        [b[0].to_bits(), b[1].to_bits()],
-        "{what}: output words"
-    );
-    assert_same(interpreter, native, what);
-}
-
-#[test]
-fn the_b3_stage_runs_the_native_generator_bit_identically() {
-    let Some(image) = real_image() else { return };
-    let mut a = b3_chord_machine(&image);
-    let mut b = a.clone();
-    assert!(b.enable_native(), "the B3 stage shares the generator");
-    assert!(!b.native_main_fit, "the B3 processor stays interpreted");
-    let mut s = 0x51_7CC1_B727_220A;
-    for call in 0..600 {
-        if call >= 300 {
-            // nothing may hang on what the generator leaves in the register file
-            scramble_registers(&mut b, &mut s);
-        }
-        b3_step_both(&mut a, &mut b, &format!("call {call}"));
-    }
-}
-
-#[test]
-fn the_b3_stage_agrees_on_random_windows() {
-    let Some(image) = real_image() else { return };
-    for seed in 1..=8u64 {
-        let mut a = b3_chord_machine(&image);
-        for _ in 0..40 {
-            a.step();
-        }
-        let keep: Vec<(u32, u32)> = [0xB_470C, 0xB_470D, 0xB_470E, 0xB_470F]
-            .iter()
-            .map(|&w| (w, a.rd(w)))
-            .collect();
-        randomise(&mut a, seed, seed > 5);
-        for &(w, v) in &keep {
-            a.wr(w, v);
-        }
-        let mut b = a.clone();
-        assert!(b.enable_native());
-        for call in 0..60 {
-            b3_step_both(&mut a, &mut b, &format!("seed {seed} call {call}"));
-        }
-    }
 }
