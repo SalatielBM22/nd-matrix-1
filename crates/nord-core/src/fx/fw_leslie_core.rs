@@ -109,6 +109,28 @@ pub(super) fn dag_next(i: u32, m: u32, l: u32, b: u32) -> u32 {
     }
 }
 
+/// [`dag_next`] as a SHARC+ does it: `B` and `B + L` compared as signed words.
+///
+/// VERIFIED: the ADSP-21571 simulator, 400 of 400 probe cases (D1110, `dag_probe.py`); the same
+/// rule as `nord-sharc` `dag_next_plus`.
+#[inline]
+pub(super) fn dag_next_signed(i: u32, m: u32, l: u32, b: u32) -> u32 {
+    let nxt = i.wrapping_add(m);
+    if l == 0 {
+        nxt
+    } else if (m as i32) >= 0 {
+        if nxt as i32 >= b.wrapping_add(l) as i32 {
+            nxt.wrapping_sub(l)
+        } else {
+            nxt
+        }
+    } else if (nxt as i32) < b as i32 {
+        nxt.wrapping_add(l)
+    } else {
+        nxt
+    }
+}
+
 /// The processor's registers, DAG registers, flags and memory.
 #[derive(Clone, Debug)]
 pub(super) struct Core<F: Fp> {
@@ -117,6 +139,8 @@ pub(super) struct Core<F: Fp> {
     pub(super) m: [u32; 16],
     pub(super) l: [u32; 16],
     pub(super) b: [u32; 16],
+    /// Circular bounds compared as signed words ([`dag_next_signed`]), off by default.
+    pub(super) signed_bounds: bool,
     pub(super) an: [bool; 2],
     pub(super) az: [bool; 2],
     pub(super) tf: [bool; 2],
@@ -162,6 +186,7 @@ impl<F: Fp> Core<F> {
             m: [0; 16],
             l: [0; 16],
             b: [0; 16],
+            signed_bounds: false,
             an: [false; 2],
             az: [false; 2],
             tf: [false; 2],
@@ -252,6 +277,7 @@ impl<F: Fp> Core<F> {
             m: [0; 16],
             l: [0; 16],
             b: [0; 16],
+            signed_bounds: false,
             an: [false; 2],
             az: [false; 2],
             tf: [false; 2],
@@ -474,13 +500,22 @@ impl<F: Fp> Core<F> {
     /// `Ii` after `Ii += Mm` (circular when `Li != 0`).
     #[inline(always)]
     pub(super) fn modi(&self, i: usize, mm: usize) -> u32 {
-        dag_next(self.i[i], self.m[mm], self.l[i], self.b[i])
+        self.stepped(i, self.m[mm])
     }
 
     /// `Ii` after `Ii += imm`.
     #[inline(always)]
     pub(super) fn modimm(&self, i: usize, imm: u32) -> u32 {
-        dag_next(self.i[i], imm, self.l[i], self.b[i])
+        self.stepped(i, imm)
+    }
+
+    #[inline(always)]
+    fn stepped(&self, i: usize, delta: u32) -> u32 {
+        if self.signed_bounds {
+            dag_next_signed(self.i[i], delta, self.l[i], self.b[i])
+        } else {
+            dag_next(self.i[i], delta, self.l[i], self.b[i])
+        }
     }
 
     /// `Ii + Mm` without wrap or write-back (the register pre-modify form).
