@@ -4,7 +4,7 @@
 //! routines, so their cost is about a fixed number of operations per DSP call whatever the keys.
 //! These engines are the `typical` workload (Scene I, 10 keys held, default FX) with Organ A
 //! switched to the model and the stage on: `ns4 bench --scenario organ-bass` / `organ-farfisa` /
-//! `organ-b3` measure the block cost against the 0.8 ms budget of the PRD.
+//! `organ-b3` / `organ-b3-fast` measure the block cost against the 0.8 ms budget of the PRD.
 
 use crate::engine::Stage4Engine;
 use crate::organ::{OrganModel, ToneWheelSource};
@@ -29,12 +29,14 @@ pub fn organ_fw_engine(sample_rate: f32, bass: bool, exact: bool) -> Stage4Engin
     e
 }
 
-/// The typical engine with Organ A on the B3 processor stage (`--b3-processor on`).
-pub fn organ_b3_fw_engine(sample_rate: f32) -> Stage4Engine {
+/// The typical engine with Organ A on the B3 processor stage (`--b3-processor on`); `fast` picks
+/// the f64 routines (`--b3-processor-fast on`).
+pub fn organ_b3_fw_engine(sample_rate: f32, fast: bool) -> Stage4Engine {
     let mut e = Stage4Engine::new(sample_rate);
     let o = &mut e.organ_a;
     o.model = OrganModel::B3;
     o.tonewheel_source = ToneWheelSource::B3Wheels;
+    o.set_b3_processor_fast(fast);
     o.set_b3_processor(true);
     press_chord(&mut e);
     e
@@ -92,10 +94,13 @@ mod tests {
             eprintln!("no OS update file: skipping the B3 processor workload");
             return;
         }
-        let e = organ_b3_fw_engine(48_000.0);
+        let e = organ_b3_fw_engine(48_000.0, false);
         assert!(e.organ_a.b3_processor_on() && e.organ_a.b3_firmware_loaded());
         let r = run_engine(cfg(), e);
         assert!(r.all_finite && r.peak > 0.0);
         assert_ne!(r.hash, run_engine(cfg(), typical_engine(48_000.0)).hash);
+        // the fast routines round differently, so the stage output is not bit identical
+        let fast = run_engine(cfg(), organ_b3_fw_engine(48_000.0, true));
+        assert!(fast.all_finite && fast.peak > 0.0 && fast.hash != r.hash);
     }
 }

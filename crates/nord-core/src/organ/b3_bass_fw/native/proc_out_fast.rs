@@ -29,6 +29,12 @@ fn biquad(m: &mut Machine, r: &mut R, i2: u32, o: [i32; 7], st: i32) {
 
 /// Output part of a frame: sum of the lattice states, two biquads, limiter, output pair.
 pub(super) fn out_fast(m: &mut Machine, r: &mut R, p: &Ptr) {
+    out_a_fast(m, r, p);
+    out_b_fast(m, r, p);
+}
+
+/// [`super::proc_out::out_a`] on `f64`.
+pub(super) fn out_a_fast(m: &mut Machine, r: &mut R, p: &Ptr) {
     let (i2, i3) = (p.i2, p.i3);
     let i1 = 0xC_0202_u32;
     let i6 = 0xB_46E6_u32;
@@ -89,6 +95,11 @@ pub(super) fn out_fast(m: &mut Machine, r: &mut R, p: &Ptr) {
     op2!(r, ffmul, 2, 2, 3);
     op2!(r, ffmul, 2, 0, 2);
     op2!(r, ffsub, 0, 0, 2);
+}
+
+/// [`super::proc_out::out_b`] on `f64`.
+pub(super) fn out_b_fast(m: &mut Machine, r: &mut R, p: &Ptr) {
+    let (i1, i3) = (p.i3, p.i3);
     setf2!(r, 1, 0x4100_0000);
     op2!(r, ffmul, 0, 0, 1);
     ldbf(m, r, 3, at(i1, 2));

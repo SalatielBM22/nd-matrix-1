@@ -154,6 +154,15 @@ pub fn apply_b3_bass_exact(engine: &mut Stage4Engine, exact: Option<bool>) {
     }
 }
 
+/// Chooses the fast B3 routines (`Some(true)`) or the exact default (`Some(false)`) on both organ
+/// layers; `None` leaves the engine untouched.
+pub fn apply_b3_processor_fast(engine: &mut Stage4Engine, fast: Option<bool>) {
+    if let Some(fast) = fast {
+        engine.organ_a.set_b3_processor_fast(fast);
+        engine.organ_b.set_b3_processor_fast(fast);
+    }
+}
+
 /// Switches the B3 firmware processor stage of both organ layers (`None` leaves the engine
 /// untouched).
 pub fn apply_b3_processor(engine: &mut Stage4Engine, on: Option<bool>) {
@@ -397,6 +406,9 @@ pub struct FirmwareOptions {
     /// `0x121E2B` (generator `0x121BBE`, key tables per footage); needs `--tone-source b3wheels`
     /// on a B3 layer. It replaces the B3 tail like `--b3-bass-processor` does for Bass.
     pub b3_processor: Option<bool>,
+    /// `--b3-processor-fast on|off` (`None` = off): the native f64 routines in the B3 stage
+    /// instead of the bit identical ones (not bit identical, about six times less CPU).
+    pub b3_processor_fast: Option<bool>,
     /// The `FirmwareFx` ports of every FX chain (engine default: only `amp`). `--firmware-fx` sets
     /// every port, `--firmware-reverb` the `reverb` port (Spring and, types 2..11, the multi-tap
     /// routines), `--firmware-fx-ports a,b` the listed ones; `amp` is overridden by `amp_path`.
@@ -689,6 +701,7 @@ impl Default for FirmwareOptions {
             b3_percussion_gain: None,
             b3_percussion_envelope: None,
             b3_processor: None,
+            b3_processor_fast: None,
             fx: FirmwareFx::DEFAULT,
             piano_firmware_level: true,
             piano_bus_scale: false,
@@ -849,6 +862,7 @@ impl FirmwareOptions {
             b3_percussion_gain: None,
             b3_percussion_envelope: None,
             b3_processor: None,
+            b3_processor_fast: None,
             fx: FirmwareFx::ALL,
             piano_firmware_level: true,
             piano_bus_scale: false,
@@ -1052,6 +1066,9 @@ impl FirmwareOptions {
         }
         if let Some(v) = value("--b3-bass-exact") {
             o.b3_bass_exact = Some(parse_on_off("--b3-bass-exact", v)?);
+        }
+        if let Some(v) = value("--b3-processor-fast") {
+            o.b3_processor_fast = Some(parse_on_off("--b3-processor-fast", v)?);
         }
         if let Some(v) = value("--b3-processor") {
             o.b3_processor = Some(parse_on_off("--b3-processor", v)?);
@@ -1503,6 +1520,7 @@ impl FirmwareOptions {
         apply_b3_bass_processor(engine, self.b3_bass_processor);
         apply_b3_percussion_gain(engine, self.b3_percussion_gain);
         apply_b3_percussion_envelope(engine, self.b3_percussion_envelope);
+        apply_b3_processor_fast(engine, self.b3_processor_fast);
         apply_b3_processor(engine, self.b3_processor);
         apply_leslie_firmware_ring(
             engine,
@@ -1662,6 +1680,7 @@ impl FirmwareOptions {
             Some(self.vox_key_queue.unwrap_or(false)),
         );
         apply_b3_bass_exact(engine, self.b3_bass_exact);
+        apply_b3_processor_fast(engine, self.b3_processor_fast);
         for organ in [&mut engine.organ_a, &mut engine.organ_b] {
             if organ.b3_bass_processor_on() != bass {
                 organ.set_b3_bass_processor(bass);
@@ -1946,6 +1965,12 @@ impl FirmwareOptions {
                 } else {
                     ""
                 }
+            ));
+        }
+        if let Some(b) = self.b3_processor_fast {
+            parts.push(format!(
+                "b3-processor-fast={}",
+                if b { "on" } else { "off" }
             ));
         }
         if let Some(b) = self.b3_processor {
@@ -3261,6 +3286,7 @@ mod tests {
             b3_percussion_gain: None,
             b3_percussion_envelope: None,
             b3_processor: None,
+            b3_processor_fast: None,
             ..FirmwareOptions::firmware_all()
         };
         on.apply_exact(&mut e);
@@ -3435,6 +3461,7 @@ mod tests {
             b3_percussion_gain: None,
             b3_percussion_envelope: None,
             b3_processor: None,
+            b3_processor_fast: None,
             ..Default::default()
         };
         let mut e = Stage4Engine::new(48_000.0);
@@ -3535,6 +3562,14 @@ mod tests {
         apply_b3_processor(&mut e, Some(false));
         assert!(!e.organ_a.b3_processor_on() && !e.organ_b.b3_processor_on());
         assert!(FirmwareOptions::from_args(&args(&["--b3-processor", "maybe"])).is_err());
+        let o = FirmwareOptions::from_args(&args(&["--b3-processor-fast", "on"])).unwrap();
+        assert_eq!((o.b3_processor_fast, o.b3_processor), (Some(true), None));
+        assert!(o.summary().contains("b3-processor-fast=on"));
+        apply_b3_processor_fast(&mut e, o.b3_processor_fast);
+        assert!(e.organ_a.b3_processor_fast_on() && e.organ_b.b3_processor_fast_on());
+        apply_b3_processor_fast(&mut e, None);
+        assert!(e.organ_a.b3_processor_fast_on(), "None leaves it untouched");
+        assert!(FirmwareOptions::from_args(&args(&["--b3-processor-fast", "maybe"])).is_err());
     }
 
     #[test]
