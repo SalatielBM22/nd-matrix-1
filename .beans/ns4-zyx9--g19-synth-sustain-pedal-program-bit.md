@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-11-28T20:30:00Z
-updated_at: 2026-11-28T20:30:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -31,3 +31,5 @@ Any other gap of the audit; flipping a default without owner approval and a hard
 
 ## Summary of Changes
 None yet: audit entry only. Related: `docs/research/synth-sustped.md`, [issue 678](https://github.com/ymatrix1/nd-matrix-1/issues/678).
+
+2026-12-23: the windowed app and the plugin already apply the program bit (`crates/nord-gui/src/firmware_panel/live.rs`, D97a; `crates/nord-plugin/src/lib.rs` `synth_sustain_program`; issue #678). Remaining: the engine and offline render default (still off, owner decision), the ARM hold trace ([synth-sustped](../docs/research/synth-sustped.md) s4) and a recording of the release timing.

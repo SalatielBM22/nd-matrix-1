@@ -21,3 +21,6 @@ Wire-clock pacing, DAI/SRU routing.
 
 ## Summary of Changes
 `periph/sport.rs`, `Channel::pump_unit`, `Sc57x::sport_clock`, `Core` wrappers, `sharc-org` options, D364.
+
+## 2026-12-23
+The engine now moves audio between chips along the DMA descriptors (`nord_lle::fw_route`, opt-in `--fx-routing firmware`, D482, run on real images), by copying transmit halves at pass granularity. It does not use this SPORT DMA model (D364 follow-up), so the box stays open for that or for a decision that D482 replaces it.

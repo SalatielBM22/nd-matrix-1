@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-21T01:00:00Z
-updated_at: 2026-12-21T03:00:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -20,7 +20,7 @@ Make the native core match the firmware (offline fidelity), with the LLE and the
 - [x] PUMP clock: oracle rate at 60 / 90 / 126 / 150 / 200 BPM equals native `--pump-clock-law` to 0.02 %, 2.1000 Hz at 126 BPM (D366, [pump-clock-oracle](../docs/research/pump-clock-oracle.md)).
 - [ ] PUMP clock: panel tempo edit on the ARM (does `0xC023D7B4` run again, does the ARM write `DM(0xB0164)`): needs the ARM harness, not run in the cloud.
 - [x] Mod 1 laws: 384-program health guard run with the flags on (D367, [mod-fx-laws-guard](../docs/research/mod-fx-laws-guard.md)), flip proposed, not made.
-- [ ] Mod 1 laws: 17-clip `synth_validate.py` mean and ranked program score (need hardware clip media and LLE captures, local session), then the owner's decision.
+- [ ] Mod 1 laws: ranked program score (needs LLE captures). 2026-12-23: the 17-clip mean ran and the owner approved the default (D380, #1025, [mod-fx-laws-default-flip](../docs/research/mod-fx-laws-default-flip.md)); D380 did not wait for this score.
 - [x] Docs (specs, ROADMAP, OPEN-QUESTIONS, research) and tests in the same change.
 
 ## Out of Scope

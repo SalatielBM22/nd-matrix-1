@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: low
 created_at: 2026-12-21T00:00:00Z
-updated_at: 2026-12-21T00:00:00Z
+updated_at: 2026-12-23T00:00:00Z
 ---
 
 ## Context
@@ -22,3 +22,5 @@ A piano setting that the instrument disables is silent in the core too.
 
 ## Out of Scope
 Pedal Noise hardware detection.
+
+2026-12-23: merged, both opt-in: firmware Unison (#1118, `--piano-unison-fw`) and type gating (#1131, `--piano-type-gating`). Remaining: version gating for Dyn Comp (factory files all carry version word `0x464`, `piano/npno_level.rs`) and the EP Soft Release time. Open PR #1226 (no ARM word carries Dyn Comp) is not counted here.

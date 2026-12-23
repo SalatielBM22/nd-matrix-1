@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-12-20T13:35:07Z
-updated_at: 2026-12-20T13:35:07Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-tg1t
 ---
 
@@ -27,3 +27,5 @@ parent: ns4-tg1t
 **2026-12-21 (synth tap in the golden path, D390):** opt-in `NS4_LLE_SYNTH_TAP` in `lle_golden` (`golden/synth_tap.rs`, `World::synth_tap`, fingerprint part only when set, default digests unchanged) and a `tap` config in `tools/lle_program_census.py` (`--tap`, `--tap-only`, lane `pno2`), table by `tools/lle_synth_tap_census.py`. [lle-synth-tap-census](../docs/research/lle-synth-tap-census.md): 181 of the 187 `synth_tap` programs compare, 6 arpeggiator programs stay silent (no Master Clock feed in `lle_golden`). The unity-gain tap is not a level claim: lane minus native held RMS median +14.2 dB (5th to 95th percentile -5.9 to +32.5), Spearman 0.11 against the native level. Still open here: the synth gain path (OQ70), the `lle_golden` Master Clock feed, one program per filter type with the real gain path.
 
 **2026-12-21 (Master Clock in the golden path, D445):** opt-in `NS4_LLE_MASTER_CLOCK` sounds the six arpeggiator programs D390 left silent ([lle-arp-census](../docs/research/lle-arp-census.md)). With the replayed boot log their step runs at 120 BPM (OQ87).
+
+2026-12-23: the full-sound census ([native-vs-lle-full-sound](../docs/research/native-vs-lle-full-sound.md) and its CSV) records level and band gaps for Smooth Lead and Dance Lead (Boxxx only without its piano). Remaining: the breakdown per filter type and oscillator family, the real synth gain path (OQ70), and census note s4 with its JSON.
