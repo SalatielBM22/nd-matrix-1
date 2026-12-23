@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-11-28T20:30:00Z
-updated_at: 2026-11-28T20:30:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -31,3 +31,5 @@ Any other gap of the audit; flipping a default without owner approval and a hard
 
 ## Summary of Changes
 None yet: audit entry only. Related: `docs/research/synth-p-writer.md`, `docs/research/synth-p-fit.md`.
+
+2026-12-23: the ARM word for `kOscCtrl` is `-0.5 + knob / 127` (VERIFIED, [synth-knob-words](../docs/research/synth-knob-words.md)). The link from that word to the stage shape word is still ASSUMED (`synth/p_stage_words.rs`). #1113 (opt-in `--synth-fixed-osc-ctrl`, [synth-osc-ctrl-fixed](../docs/research/synth-osc-ctrl-fixed.md)) makes WAVE and PURE pulse ignore Osc Ctrl.

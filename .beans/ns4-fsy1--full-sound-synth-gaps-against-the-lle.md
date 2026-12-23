@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-12-22T12:00:00Z
-updated_at: 2026-12-22T12:00:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -35,3 +35,5 @@ FX, bus and master level (no fault found there).
 
 ## Summary of Changes
 None yet.
+
+2026-12-23: #1233 found that the oracle runs the FX core units at half the firmware call rate ([fx-same-input](../docs/research/fx-same-input.md) s6), so the bracketed effects-on values are not evidence for EQ, modulation or time effects (Time Warp Saw among them). The effects-off gaps are still unexplained. The app and plugin hold `CC 64` by the program bit (`ns4-zyx9`).

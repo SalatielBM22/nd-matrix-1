@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: high
 created_at: 2026-11-28T08:00:00Z
-updated_at: 2026-11-28T08:00:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -39,3 +39,6 @@ Gates of design section 13 (thresholds are ASSUMED decision thresholds; none has
 - Skeleton (S0, commit 1b06822a): `crates/nord-arm/src/machine/sb/` with the frozen `Uop` IR (16 bytes, 141 allocated kind ids), `Sb`/`Exit`, config and counters, decode registry, bus and backend traits, a correct but unoptimised cache, the tier driver and executor stubs (`GENERIC`, `GENERIC_END`, `EXIT` only), differential test kit, `arm-sb-bench` and `arm-sb-ab` skeletons in `nord-tools`, and the optional Cranelift tier under `native/` behind feature `sb-native` (default off). Everything is off by default and no existing code path calls into it; with every lowerer a stub the stack equals the interpreter by construction.
 - W1-DOC (this bean): `docs/specs/arm0-superblocks.md` (structures, exits, invalidation, exactness contract L0 to L6, gates, ownership) and the `docs/specs/README.md` row. W4-DOC ticks the criteria above and adds the DECISIONS, ROADMAP, LEGAL and TECH_DEBT hunks.
 - Open: lowering and executor families, driver, cache revalidation, idle v2 stages, verification layers and the native tier are separate work packages (spec section 11); no gate has run. S0 allocated no kind id for `MUL`/`MLA`/long multiplies, so they stay `GENERIC` until a design review allocates ids (spec section 12).
+
+## 2026-12-23
+"Every lowerer a stub" is stale: lowering, executors, traces, idle v2 and native emitters exist under `crates/nord-arm/src/machine/sb/`, and `ns4-lle8` wired `run_sb_full` behind `EngineTiers` (opt-in). No gate G0 to G5 has a passing record, so all boxes stay open ([lle-realtime-gates](../docs/research/lle-realtime-gates.md): tiers exact on 3 budgets, G2 not measurable, loaded host).

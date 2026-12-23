@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: high
 created_at: 2026-12-18T22:05:12Z
-updated_at: 2026-12-18T23:30:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-4qrk
 ---
 
@@ -25,3 +25,5 @@ parent: ns4-4qrk
 ## Summary of Changes
 
 `fx/canon_rate.rs` (`CanonRate`), `LayerFxChain::new` / `new_native`, D329, spec `effects-and-routing.md`, [host-rate-census](../docs/research/host-rate-census.md). Unit tests: `fx/tests_canon_rate.rs` (EQ, delay and reverb, tremolo rate at 44.1, 48 and 96 kHz, with a negative control that sees the old defect) and `fx/canon_rate.rs` (flat to 16 kHz within 0.05 dB, per-frame one-pole equal at every host rate, latency).
+
+2026-12-23: #948 (D337) is merged and D363 made the exact Ladder24 pole the default, but no re-run of the rate sweep is recorded in [host-rate-census](../docs/research/host-rate-census.md). Remaining: that re-run and the Danceflr Peak MW follow-up.
