@@ -15,6 +15,9 @@
 //! --call PC --until PC          routine to call and the pc at which it is considered finished
 //!                               (also its return address: `RTS (DB)` ends the call there)
 //! --calls N           number of calls (default 1); registers and pokes are re-applied before each
+//! --pre PC:UNTIL      run `PC` up to `UNTIL` before every call, after its pokes and before `--set`
+//!                     (a pass-level code block the routine depends on, e.g. a ring advance)
+//! --fir-accel         model the SHARC+ FIR0 accelerator (`DM(0x310C3000)`), off by default
 //! --set REG=V         R0-15, S0-15, I0-15, M0-15, L0-15, B0-15 before every call
 //! --poke [N:]ADDR=V   data word before call N (default 0); V may be a float as f0.5
 //! --fill [N:]ADDR=V,V,...   consecutive data words before call N
@@ -105,6 +108,8 @@ struct Options {
     boot: u64,
     max: u64,
     calls: u32,
+    pre: Option<(u32, u32)>,
+    fir_accel: bool,
     call: Option<u32>,
     until: Option<u32>,
     trigger: Option<u32>,
@@ -143,6 +148,12 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
             "--trace" => o.trace = true,
             "--cb-unsigned32" => o.cb_unsigned32 = true,
             "--sharc-plus" => o.sharc_plus = true,
+            "--fir-accel" => o.fir_accel = true,
+            "--pre" => {
+                let s = need()?;
+                let (pc, until) = s.split_once(':').ok_or("--pre needs PC:UNTIL")?;
+                o.pre = Some((num(pc)?, num(until)?));
+            }
             "--dev" => {
                 let s = need()?;
                 let (_, a, v) = split_target(&s)?;
@@ -273,6 +284,9 @@ fn run(args: &[String]) -> Result<String, String> {
     for &(a, v) in &o.devs {
         core.preset_device(a, v);
     }
+    if o.fir_accel {
+        core.enable_fir_accel();
+    }
     let mut out = String::new();
     if let Some(f) = core.run(o.boot) {
         return Err(format!("boot faulted: {}", fault_text(&f)));
@@ -292,6 +306,10 @@ fn run(args: &[String]) -> Result<String, String> {
             let _ = n;
             core.dm_write(a, v)
                 .map_err(|a| format!("poke address 0x{a:x}"))?;
+        }
+        if let Some((pc, until)) = o.pre {
+            core.pc = pc;
+            run_to(&mut core, until, o.max)?;
         }
         for &(r, v) in &o.sets {
             apply(&mut core, r, v);
@@ -445,6 +463,39 @@ mod tests {
         ]))
         .unwrap_err();
         assert!(err.contains("step limit"), "{err}");
+    }
+
+    #[test]
+    fn a_pre_block_runs_before_each_call() {
+        let img = tiny_image();
+        let args = |pre: &str| {
+            strings(&[
+                &img,
+                "--entry",
+                "0x120000",
+                "--boot",
+                "1",
+                "--call",
+                "0x120000",
+                "--until",
+                "0x120004",
+                "--calls",
+                "2",
+                "--max",
+                "8",
+                "--fir-accel",
+                "--pre",
+                pre,
+            ])
+        };
+        let text = run(&args("0x120000:0x120003")).unwrap();
+        assert!(text.contains("call 1: 4 steps, pc 0x120004"), "{text}");
+        // a pre block that never reaches its stop address fails like a call does
+        let err = run(&args("0x120000:0x120100")).unwrap_err();
+        assert!(err.contains("step limit"), "{err}");
+        let o = parse_args(&args("0x10:0x20")).unwrap();
+        assert_eq!((o.pre, o.fir_accel), (Some((0x10, 0x20)), true));
+        assert!(parse_args(&strings(&["img", "--pre", "0x10"])).is_err());
     }
 
     #[test]

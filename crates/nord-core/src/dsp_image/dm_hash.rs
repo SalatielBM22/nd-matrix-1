@@ -73,7 +73,7 @@ pub fn find_ranges_by_hash(code: &[u8], targets: &[(usize, u64)]) -> Result<Vec<
 /// [`KNOWN_SHIFTS`] of it when the content there has the hash, else the first match anywhere.
 /// The search costs a pass over `bank0_CODE` per distinct length (most of the 190 ms the Bass
 /// image took), and a v1.66 or v1.68 file needs none. Any match holds the same words.
-pub(super) fn resolve_hashed(
+pub(crate) fn resolve_hashed(
     code: &[u8],
     ranges: &[(u32, usize, u64)],
 ) -> Result<Vec<usize>, String> {

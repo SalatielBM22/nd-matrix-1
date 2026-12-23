@@ -10,10 +10,11 @@
 //!
 //! VERIFIED: the taps are oracle words; `tests_cabinet_golden.rs` (drive stage then cabinet on a
 //! broadband seeded signal) bounds the truncation error. The structure of the routine (which
-//! sections are IIR) is not transliterated. The second routine `0x122B1D` (a variant with an extra
-//! mix path) is the Leslie cabinet row `0x1237F8` of the organ unit, byte for byte
-//! (`tools/fx_cabinet_copies.py`), and is ported there (`super::fw_leslie_callee`). The response was measured with the organ unit's context (PNO image,
-//! `I1 = 0xE376A`); the same cabinet in the piano and synth units is ASSUMED.
+//! sections are IIR) is not transliterated. The response was measured with the organ unit's context
+//! (PNO image, `I1 = 0xE376A`); the same cabinet in the piano units is ASSUMED. The synth units
+//! install the other routine, `0x122B1D`, with words of their own: [`super::fw_synth_cab`]
+//! (opt-in). The same code is the organ unit's Leslie cabinet row `0x1237F8`
+//! (`tools/fx_cabinet_copies.py`, `super::fw_leslie_callee`).
 
 use super::fw_cabinet_taps::{TAPS_1, TAPS_3, TAPS_5};
 
@@ -81,14 +82,25 @@ pub(super) struct FwCabinet {
 
 impl FwCabinet {
     /// Cabinet of amp type `kind`, or `None` for a type without one.
+    #[cfg(test)]
     pub(super) fn new(kind: u8) -> Option<Self> {
-        Some(Self {
-            taps: taps_for(kind)?,
+        Some(Self::with_taps(taps_for(kind)?))
+    }
+
+    /// A cabinet with the response `taps` (the synth units' own, [`super::fw_synth_cab`]).
+    pub(super) fn with_taps(taps: &'static [f32; LEN]) -> Self {
+        Self {
+            taps,
             hist: [[0.0; BUF]; 2],
             w: LEN - 1,
             pos: 0,
             wide: super::fw_cabinet_simd::wide_available(),
-        })
+        }
+    }
+
+    /// Whether this cabinet runs `taps` (the same table, not an equal one).
+    pub(super) fn uses(&self, taps: &'static [f32; LEN]) -> bool {
+        std::ptr::eq(self.taps, taps)
     }
 
     /// Stores `frame` as the newest sample and moves the ring slot down by one.

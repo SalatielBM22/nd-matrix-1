@@ -42,6 +42,8 @@ The FX core 2 boot rows after each tone stack row are drive then cabinet:
 
 The install words are VERIFIED (boot script). The unit kind of each FX row follows from its tone stack row ([fx-eq-words](fx-eq-words.md) s8), by row order. The native engine runs routine A's response on synth layers: ASSUMED. Routine B is A's front end plus a mix of a second buffer before the biquad bank ([fx-type-map](fx-type-map.md) s10); what feeds that buffer in a synth unit is not traced.
 
+**Update 2026-12-23:** traced and ported opt-in. The buffer is the same channel's input, delayed; routine B is not routine A's front end plus a mix, it has its own words and runs at `2F` ([fx-synth-cabinet](fx-synth-cabinet.md)).
+
 ## Implications
 
 - The organ Amp drive and cabinet need no separate port: same code, same output in the oracle.
@@ -50,5 +52,5 @@ The install words are VERIFIED (boot script). The unit kind of each FX row follo
 
 ## Follow-ups
 
-1. Trace the second input buffer of cabinet B in a synth unit and measure B with that unit's context.
+1. Done 2026-12-23: cabinet B of the synth units ([fx-synth-cabinet](fx-synth-cabinet.md)).
 2. A recording of an amp other than Twin (no clip has one).
