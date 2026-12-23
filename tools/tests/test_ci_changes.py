@@ -165,6 +165,16 @@ def test_main_runs_macos_for_paths_that_change_the_rust_build():
         assert cc.MACOS in json.loads(cc.classify([path], "main")["rust_os"]), path
 
 
+def test_main_runs_macos_for_files_that_rust_tests_read():
+    for path in [
+        "docs/research/data/table.csv",
+        "docs/research/sharc-loops/words.txt",
+        "tools/oracle_scenarios/two_frames.scn",
+        "docs/gui-testing.md",
+    ]:
+        assert cc.MACOS in json.loads(cc.classify([path], "main")["rust_os"]), path
+
+
 def test_main_skips_macos_but_nothing_else_for_other_paths():
     out = cc.classify(["docs/PRD.md", "tools/check_tests.py", ".beans/ns4-a--b.md"], "main")
     assert out["rust"] == "true"

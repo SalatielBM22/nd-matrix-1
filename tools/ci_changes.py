@@ -59,8 +59,19 @@ BUNDLE_FILES = frozenset(
     {"Cargo.toml", "Cargo.lock", "bundler.toml", "rust-toolchain.toml", "rust-toolchain"}
 )
 
-# Prefixes (plus BUNDLE_FILES) whose changes can alter the Rust build or tests on macOS.
-MACOS_PREFIXES = ("crates/", "vendor/", ".cargo/", ".github/workflows/ci.yml", ".github/actions/")
+# Prefixes (plus BUNDLE_FILES and READ_BY_TESTS) whose changes can alter the Rust build or tests
+# on macOS. `.beans/` is left out on purpose: almost every PR touches it, and the one test that
+# reads it (bean ids in `nord-panel`) does not depend on the OS.
+MACOS_PREFIXES = (
+    "crates/",
+    "vendor/",
+    ".cargo/",
+    ".github/workflows/ci.yml",
+    ".github/actions/",
+    "docs/research/data/",
+    "docs/research/sharc-",
+    "tools/oracle_scenarios/",
+)
 
 UBUNTU, WINDOWS, MACOS = "ubuntu-24.04", "windows-latest", "macos-latest"
 ALL_OS = (UBUNTU, WINDOWS, MACOS)
@@ -96,7 +107,8 @@ def touches_bundle(paths: list[str]) -> bool:
 
 def touches_macos(paths: list[str]) -> bool:
     """True when a changed path can affect the Rust build or tests on macOS."""
-    return any(p in BUNDLE_FILES or p.startswith(MACOS_PREFIXES) for p in paths)
+    files = BUNDLE_FILES | READ_BY_TESTS
+    return any(p in files or p.startswith(MACOS_PREFIXES) for p in paths)
 
 
 def classify(paths: list[str], event: str) -> dict[str, str]:

@@ -1,7 +1,7 @@
 ---
 # ns4-m5qc
 title: 'macOS CI only on main (affected paths) and tags'
-status: completed
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T03:00:00Z
@@ -17,7 +17,7 @@ Shorter time from tag push to published release.
 ## Acceptance Criteria
 - [x] Pull requests run no macOS job
 - [x] `main` pushes run macOS only for paths that can change its build
-- [x] Tags and manual runs run all three
+- [x] Manual runs run all three; tags run whatever did not pass on `main`
 - [ ] Seen on a real pull request and `main` run
 
 ## Out of Scope

@@ -1,7 +1,7 @@
 ---
 # ns4-r8vq
 title: 'Faster releases: pinned cargo-about binary'
-status: completed
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-12-23T02:20:00Z
