@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-20T13:35:07Z
-updated_at: 2026-12-20T13:35:07Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-tg1t
 ---
 
@@ -22,3 +22,5 @@ parent: ns4-tg1t
 **Out of Scope**: The LLE synth lane; default changes.
 
 **Summary of Changes**: (fill when completed)
+
+(2026-12-23: sample layers in progress in a parallel session; text not re-audited.)

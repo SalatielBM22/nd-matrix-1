@@ -11,10 +11,10 @@ No default, engine path or `render_hash` changed.
 | # | Finding | Tag |
 |---|---|---|
 | 1 | **The 25 dB is not the current figure.** It was read on D49's chains, which lacked the organ word 1.3, the piano hold gain, the FX1 SMP words and the muting of the second voice | VERIFIED stages (s2) |
-| 2 | Those four move the D49 reading from 25.85 dB to **13.5 dB** | derived (arithmetic on the D49 clips) |
+| 2 | With those stages the D49 clips read **18.9 dB** apart, down from 25.85 | organ: arithmetic on D49; piano: s7 render plus the FX1 words |
 | 3 | With today's build over three videos, the firmware organ and piano pair reads the organ **0.1 to 6.7 dB** under the hardware balance (mean over clips) | EMPIRICAL (organ-fx1-bus s5.2) |
 | 4 | The spread depends on the clip: about 14 dB on `B3 Chords n Solo`, about 6.5 dB on `Vintage Vox J3`, -6.7 dB as the Part A mean | EMPIRICAL, derived (s3) |
-| 5 | No further FX1, fader, master or DAC factor is left to find on the two paths. What remains is per clip, so a single level word cannot close it | reading of 2 to 4 |
+| 5 | This note finds no further FX1, fader, master or DAC factor on the two paths. What remains differs by clip | reading of 2 to 4 |
 
 ## 2. The D49 reading, stage by stage
 
@@ -23,20 +23,21 @@ D49 read, emulator minus hardware: organ chain B3 -15.4, Vox -14.0; piano chain 
 | Stage found since | Organ | Piano | Source | Tag |
 |---|---|---|---|---|
 | Second organ chain word 1.3 | +2.28 dB | | D189 | VERIFIED |
-| Hold gain 0.21875 on the level word | | -13.20 dB | [smp-slew](smp-slew.md) s6 | VERIFIED |
-| Second voice muted by the SMP (words 0.4506, 0.4454) | | -5.97 dB | [smp-slew](smp-slew.md) s6 | VERIFIED rule, C4 words |
+| Hold gain, muted second voice and hold decay, as rendered on this clip (chain + `--piano-slew-fw`): -14.5 (velocity 100), -13.0 (88) | | -13.75 dB | [piano-receiver-scale](piano-receiver-scale.md) s7 | EMPIRICAL (render) |
 | FX1 SMP bus `1.14 x 2.5` | | +9.10 dB | D475 | VERIFIED |
-| **Total** | **+2.28 dB** | **-10.07 dB** | | |
+| **Total** | **+2.28 dB** | **-4.65 dB** | | |
 
-Spread left on the same clips: `25.85 - 2.28 - 10.07` = **13.50 dB**.
+Spread left on the same clips: `25.85 - 2.28 - 4.65` = **18.92 dB**.
 
 The SMP receive side and the master scale are inside this table: the SMP words reach FX core 1 at unity transport ([lle-fx-routing](lle-fx-routing.md) s6), the bus gain is the row above, and the master word 0.1866 and the DAC doubling were already in both D49 chains.
 
-Check of the piano row against renders: the current chain reads 16.4 dB under the default piano on `Velvet Grand` C4 ([organ-fx1-bus](organ-fx1-bus.md) s4) where D49's chain sat 2.65 dB above it (`0.7464 / 0.55`), a move of -19.1 dB, or -9.95 dB with the FX1 words.
+**Do not use the single-note ratio here.** At the onset of one `Velvet Grand` C4 the hold gain and the muted voice are -13.2 and -6.0 dB ([organ-fx1-bus](organ-fx1-bus.md) s4). Applied to the clip RMS they give 13.5 dB, which the s7 render contradicts by 5.4 dB.
+
+The s7 render has the slew on. Today's `--firmware-piano-chain` without it has the hold gain and the muted voice but no hold decay, and was not re-run on this clip.
 
 ## 3. The same clips today
 
-Part A organ rows are the `chain` candidate of the D334 guard data. The Part A piano mean is not stored; it follows from the pair figure of organ-fx1-bus s5.2 (-6.7) and the organ mean (-6.2): **+0.5 dB** (derived).
+This section uses today's opt-in chain without the slew, over all five Part A piano clips, so it is not comparable with s2. Part A organ rows are the `chain` candidate of the D334 guard data. The Part A piano mean is not stored; it follows from the pair figure of organ-fx1-bus s5.2 (-6.7) and the organ mean (-6.2): **+0.5 dB** (derived).
 
 | Organ clip | `chain` minus hardware | Minus piano (+0.5) |
 |---|---|---|

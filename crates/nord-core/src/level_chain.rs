@@ -188,20 +188,16 @@ mod tests {
     #[test]
     fn doc_check_the_d49_spread_budget() {
         use crate::organ::output_level::ORGAN_SECOND_GAIN_WORD;
-        // `Velvet Grand` C4 velocity 100 level words (`piano-downstream-level.md`): kept, muted.
-        const VOICES: (f32, f32) = (0.4506, 0.4454);
         // D49 clips, emulator minus hardware: organ B3, Vox; piano velocity 100, 88.
         let spread = (12.3 + 10.0) / 2.0 - (-15.4 - 14.0) / 2.0;
         let organ = db(ORGAN_SECOND_GAIN_WORD);
-        // hold gain of `piano/slew_voice.rs`
-        let hold = db(0.218_75);
-        let muted = -db((VOICES.0 + VOICES.1) / VOICES.0);
-        let fx1 = db(SMP_BUS_ROWS.0 * SMP_BUS_ROWS.1);
-        let piano = hold + muted + fx1;
+        // The same clips rendered with chain + slew (`piano-receiver-scale.md` s7).
+        let rendered = ((-2.2 - 12.3) + (-3.0 - 10.0)) / 2.0;
+        let piano = rendered + db(SMP_BUS_ROWS.0 * SMP_BUS_ROWS.1);
         assert!((spread - 25.85f32).abs() < 1e-3, "{spread}");
         assert!((organ - 2.28).abs() < 0.01, "{organ}");
-        assert!((piano + 10.07).abs() < 0.01, "{piano}");
-        assert!((spread - organ + piano - 13.50).abs() < 0.01);
+        assert!((piano + 4.65).abs() < 0.01, "{piano}");
+        assert!((spread - organ + piano - 18.92).abs() < 0.01);
     }
 
     #[test]

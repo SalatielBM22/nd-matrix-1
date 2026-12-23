@@ -4,7 +4,7 @@ title: 'Research: synth voice control (oscillator, filter, envelope placement)'
 status: in-progress
 type: task
 created_at: 2026-11-13T14:30:39Z
-updated_at: 2026-11-13T14:30:39Z
+updated_at: 2026-12-23T00:00:00Z
 ---
 
 ## Context
@@ -32,3 +32,5 @@ Edits to `crates/nord-core` or `crates/nord-sharc/src/core`.
 ## Summary of Changes
 
 Open: see the note, sections 7 and 9.
+
+2026-12-23: the key press and release messages to ORG core 2 and PNO core 2 are captured ([arm-dsp-live-link-synth](../docs/research/arm-dsp-live-link-synth.md) s1, s3: two words to PNO core 2 per phase, none to ORG core 2). The SY series is not (s4, live SY chip not built), so that criterion stays open.

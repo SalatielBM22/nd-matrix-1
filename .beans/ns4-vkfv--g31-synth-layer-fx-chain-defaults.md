@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-11-28T20:30:00Z
-updated_at: 2026-11-28T20:30:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -31,3 +31,5 @@ Any other gap of the audit; flipping a default without owner approval and a hard
 
 ## Summary of Changes
 None yet: audit entry only. Related: `docs/research/fx-vs-oracle.md`, `docs/research/fx-reverb-colors.md`.
+
+2026-12-23: the "Now" paragraph is stale. The firmware reverb is the default (D410), and so are LP24 / HP24 (D325), the Mod 2 ports including ENS (`FirmwareFx::ALL`) and the Mod laws (D380). The reverb half of the first criterion is decided. Remaining: Mod 2 on synth chains still uses the piano unit's words ([effects-and-routing](../docs/specs/effects-and-routing.md), ASSUMED), the synth unit's Amp EQ words are not wired, and there is no recording for reverb types 3 and 4. Delay modes: in progress in a parallel session.

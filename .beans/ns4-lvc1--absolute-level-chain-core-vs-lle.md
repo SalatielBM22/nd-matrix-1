@@ -26,4 +26,4 @@ Make the native core match the firmware and hardware absolute levels, with the L
 Default audio changes (D22 / D136 guard and owner approval).
 
 ## Summary of Changes
-New `crates/nord-core/src/level_chain.rs` (10 tests), `engine/tests_level_chain.rs` (2 tests), research note, D369, OQ24 and ROADMAP lines. No render change. 2026-12-23: the D49 25 dB piano / organ spread is budgeted stage by stage (`docs/research/level-spread-budget.md`): 13.5 dB on the same clips, per clip.
+New `crates/nord-core/src/level_chain.rs` (10 tests), `engine/tests_level_chain.rs` (2 tests), research note, D369, OQ24 and ROADMAP lines. No render change. 2026-12-23: the D49 25 dB piano / organ spread is budgeted stage by stage (`docs/research/level-spread-budget.md`): 18.9 dB on the same clips, per clip.
