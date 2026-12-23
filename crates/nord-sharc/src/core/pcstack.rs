@@ -330,6 +330,37 @@ mod tests {
     }
 
     #[test]
+    fn sharc_plus_loop_does_not_count_down_while_bit_24_of_its_entry_is_set() {
+        // PCSTK high byte written into a `lcntr=2` loop, then the loop end is reached 5 times
+        for (high, loops_left) in [
+            (0x00, 0),
+            (0x02, 0),
+            (0x40, 0),
+            (0x80, 0),
+            (0x01, 1),
+            (0xFF, 1),
+        ] {
+            let mut c = core_at_zero(&[0x0001]);
+            c.sharc_plus = true;
+            c.push_loop(LoopFrame {
+                start: 0x40,
+                end: 0x44,
+                remaining: 2,
+                ..LoopFrame::default()
+            });
+            c.write_ureg(0x64, high << 24 | 0x40);
+            let mut passes = 0;
+            while !c.loops.is_empty() && passes < 5 {
+                let next = c.finish_step(0x44, crate::visa::Kind::T1a, 0x45);
+                assert_eq!(next, if c.loops.is_empty() { 0x45 } else { 0x40 });
+                passes += 1;
+            }
+            assert_eq!(c.loops.len(), loops_left, "high byte {high:#x}");
+            assert_eq!(passes, if loops_left == 0 { 2 } else { 5 });
+        }
+    }
+
+    #[test]
     fn push_and_pop_sts_use_the_status_stack() {
         let mut c = core_at_zero(&[0x0001]);
         c.mode1 = 0x1000 | 1 << 21;
