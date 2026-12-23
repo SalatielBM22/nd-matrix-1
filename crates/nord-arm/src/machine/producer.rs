@@ -362,6 +362,18 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn tick_delay_holds_every_tick_back() {
+        let mut c = cfg(4, 5);
+        c.tick_delay = Duration::from_millis(3);
+        let t0 = Instant::now();
+        let p = Producer::spawn(machine(), c);
+        assert_eq!(collect_blocking(&p).ticks.len(), 5);
+        // a lower bound only (sleep never returns early): the last tick follows 4 delays
+        assert!(t0.elapsed() >= Duration::from_millis(12));
+        p.finish().unwrap();
+    }
+
+    #[test]
     fn live_input_is_applied_at_a_tick_start_and_recorded_for_replay() {
         let p = Producer::spawn(machine(), cfg(2, 20));
         p.input(vec![0x90, 64, 90]);
