@@ -18,7 +18,7 @@ Run a routine of the FX, PNO, ORG, SY1SY2 or SMP image on test vectors and compa
 ## 3. State to model
 
 - Register file: `R0..R15` / `F0..F15` (PEx) and `S0..S15` (PEy, SIMD), 40-bit data with the float extension, `MRF/MRB/MSF/MSB` multiplier accumulators.
-- Data address generators: `I0..I15`, `M0..M15`, `L0..L15`, `B0..B15` (circular buffers, bit-reverse), pre-modify and post-modify addressing.
+- Data address generators: `I0..I15`, `M0..M15`, `L0..L15`, `B0..B15` (circular buffers, bit-reverse), pre-modify and post-modify addressing. `Core::cb_unsigned32` (off; `sharc-fx --cb-unsigned32`) selects the pre-D1110 unsigned bounds that the multi-tap reverb fingerprints use ([fx-rvbmulti-bounds](../research/fx-rvbmulti-bounds.md)).
 - Sequencer: `PC`, PC stack, loop stack (`LCNTR`, `CURLCNTR`, `DO ... UNTIL LCE`), delayed branches, status stack, `MODE1`, `MODE2`, `ASTAT`, `STKY`, `USTAT1..4`, `IMASK`, `MMASK`, `IRPTL`.
   - Arithmetic loops (`DO ... UNTIL cond`): a `JUMP` to the next instruction as the first or second to last body instruction ends the loop early when `cond` holds (VERIFIED on the simulator, rule in `core/arith_jump.rs`, [sharc-loops](../research/sharc-loops.md)). All engines run these loops through the interpreter's loop step. The ADSP-21571 differs (one more pass for a jump late in the body); not modelled, the images have no such loop on a SHARC+ core ([sharc-assumed-forms](../research/sharc-assumed-forms.md), OQ37).
   - `FPACK` rounds ties up and `RECIPS` of a finite input above `2^126` sets STKY `AUS` (VERIFIED on the ADSP-21489 and 21571 simulators, [sharc-assumed-forms](../research/sharc-assumed-forms.md)).

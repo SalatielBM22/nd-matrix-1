@@ -26,9 +26,3 @@ def test_the_model_starts_with_the_gain_of_four_all_passes():
     first = fs.model([[1.0], [1.0]], 11)
     assert [round(c[0], 5) for c in first] == [round(g**4, 5)] * 2
     assert round(fs.model([[1.0], [0.0]], 10)[0][0], 5) == round(0.707 * (g**4 + 1), 5)
-
-
-def test_relative_rms():
-    assert fs.relative_rms([1.0, 1.0], [1.0, 1.0]) == 0.0
-    assert fs.relative_rms([1.1], [1.0]) - 0.1 < 1e-9
-    assert fs.relative_rms([1.0], [0.0]) == 0.0

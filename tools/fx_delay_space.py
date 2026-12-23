@@ -20,15 +20,22 @@ from __future__ import annotations
 
 import argparse
 import struct
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import fx_pe
+from fx_delay_rig import (
+    DLY_DRY,
+    alone,
+    as_f32,
+    boot_words,
+    delay_edits,
+    relative_rms,
+    run_oracle,
+)
 
 # All-pass delays per channel (L, R) in synth unit frames, the gain and `(wet, dry)` per type.
 DELAYS = ((456, 1112, 880, 688), (488, 1152, 856, 640))
@@ -37,9 +44,6 @@ MIX = {10: (0.707, 0.707), 11: (1.0, 0.0)}
 ROUTINE = 0x123C0F  # the synth unit routine
 STATE = {0: 0xC2660, 4: 0xC26A8}  # state pointer of the effect record
 FRAMES_PER_WORD = 2  # both units pack two frames of one channel into a line word
-RECORD = 0xB63EE  # first stage record of the synth unit 0: routine, input, state, link
-END_LINK = 0xB62EE  # the link of the effect record
-DLY_DRY = 0xC1D0A + 4  # delay context `c[4]` of the synth unit 0: the dry gain
 # A region the harness leaves alone: the boot state of the line is shared with other stages there.
 LINE = 0xB9000
 
@@ -48,10 +52,6 @@ def delays(offsets: list[int]) -> list[int]:
     """Delays in unit frames of one channel's four all-passes from its read offsets."""
     words = [0, *offsets]
     return [(a - b) * FRAMES_PER_WORD for a, b in zip(words, words[1:])]
-
-
-def as_f32(x: float) -> float:
-    return struct.unpack("<f", struct.pack("<f", x))[0]
 
 
 def stored(x: float) -> float:
@@ -83,32 +83,10 @@ def model(signal: list[list[float]], delay_type: int) -> list[list[float]]:
     return out
 
 
-def relative_rms(got: list[float], want: list[float]) -> float:
-    energy = sum(w * w for w in want)
-    error = sum((g - w) ** 2 for g, w in zip(got, want))
-    return (error / energy) ** 0.5 if energy else 0.0
-
-
-class Edits:  # pragma: no cover - needs the booted firmware
-    """A delay unit with the effect on, keeping every written word."""
-
-    def __init__(self, rig, unit: int, delay_type: int):
-        self.rig = rig
-        self.address, _ = rig.reset(unit, True)
-        self.words: dict[int, int] = {}
-        self.set("kDlyFbFxType", delay_type)
-        self.set("kDlyEnable", 1)
-
-    def set(self, name: str, value: int) -> None:
-        window = 40_000_000 if name.endswith("Enable") else 8_000_000
-        for m in self.rig.set(self.address, "Edt_Effects_" + name, value, window):
-            self.words[m.dm_word] = m.word2
-
-
 def words_report(rig, unit: int) -> int:  # pragma: no cover - needs the booted firmware
     state, failed = STATE[unit], 0
     for delay_type in MIX:
-        e = Edits(rig, unit, delay_type)
+        e = delay_edits(rig, unit, delay_type)
 
         def context() -> dict[int, int]:
             return {a - state: w for a, w in e.words.items() if -0x20 <= a - state < -0xC}
@@ -139,45 +117,29 @@ def compare(rig, ns) -> int:  # pragma: no cover - needs the booted firmware and
     import numpy as np
 
     state = STATE[0]
-    boot = {}
-    for line in ns.boot_words.read_text().split("\n"):
-        p = line.split()
-        if len(p) >= 3 and state - 0x40 <= int(p[-2], 16) < state:
-            boot[int(p[-2], 16)] = int(p[-1], 16)
+    boot = boot_words(ns.boot_words.read_text(), state)
     lead, noise, total = 12_000, 6_000, 30_000
     rng = np.random.default_rng(3)
     sig = np.zeros((lead + total, 2), np.float32)
     sig[lead : lead + noise] = rng.uniform(-0.5, 0.5, (noise, 2))
     out = {}
-    with tempfile.TemporaryDirectory() as tmp:
-        live.write_wav(Path(tmp) / "in.wav", sig)
-        cases = ("through", 10), (10, 10), (11, 11), ("chained", 11), ("chained, no dry", 11)
-        for name, delay_type in cases:
-            e = Edits(rig, 0, delay_type)
-            e.set("kDlyMix", 64)
-            words = live.null_chain() + [(live.MASTER, live.F_ONE), *sorted(boot.items())]
-            words += sorted(e.words.items())
-            words += [(state - 24, LINE), (state - 23, LINE)]
-            if str(name).startswith("chained"):  # the delay record, then the effect
-                words += [(DLY_DRY, live.f32(0.0))] if name.endswith("no dry") else []
-            else:  # the effect in the first record, and nothing after it
-                words += [(RECORD, ROUTINE), (RECORD + 2, state), (RECORD + 3, END_LINK)]
-            if name == "through":  # wet 0, dry 1: the gain of the harness path
-                words += [
-                    (state + o, live.f32(v))
-                    for o, v in ((-18, 1.0), (-17, 1.0), (-16, 0.0), (-15, 0.0))
-                ]
-            script = Path(tmp) / "words.script"
-            script.write_text("".join(f"0 0x{a:x} 0x{w:x}\n" for a, w in words))
-            wav = Path(tmp) / "out.wav"
-            subprocess.run(
-                [str(ns.sharc), str(ns.image), "--core", "1", "--passes", str(len(sig) // 4)]
-                + ["--script", str(script), "--in-wav", str(Path(tmp) / "in.wav")]
-                + ["--wav", str(wav)],
-                check=True,
-                capture_output=True,
-            )
-            out[name] = live.read_wav(wav)[lead : lead + total].astype(np.float32)
+    cases = ("through", 10), (10, 10), (11, 11), ("chained", 11), ("chained, no dry", 11)
+    for name, delay_type in cases:
+        e = delay_edits(rig, 0, delay_type)
+        e.set("kDlyMix", 64)
+        words = live.null_chain() + [(live.MASTER, live.F_ONE), *sorted(boot.items())]
+        words += sorted(e.words.items())
+        words += [(state - 24, LINE), (state - 23, LINE)]
+        if str(name).startswith("chained"):  # the delay record, then the effect
+            words += [(DLY_DRY, live.f32(0.0))] if name.endswith("no dry") else []
+        else:  # the effect in the first record, and nothing after it
+            words += alone(ROUTINE, state)
+        if name == "through":  # wet 0, dry 1: the gain of the harness path
+            words += [
+                (state + o, live.f32(v))
+                for o, v in ((-18, 1.0), (-17, 1.0), (-16, 0.0), (-15, 0.0))
+            ]
+        out[name] = run_oracle(ns, words, sig)[lead : lead + total]
     peaks = [float(np.abs(out[n]).max()) for n in ("chained", "chained, no dry")]
     print(
         f"behind the delay record: peak {peaks[0]:.5f}, with the delay's dry gain 0 {peaks[1]:.5f}"

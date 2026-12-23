@@ -24,6 +24,14 @@ pub(crate) fn scale_from_dpi(dpi: u32) -> f32 {
     }
 }
 
+/// How much Windows stretches the editor: the monitor DPI over the DPI of the host's window, or
+/// `None` when nothing is stretched (or a query failed, `0`). A DPI-unaware window reads 96, so
+/// Windows draws its bitmap enlarged and blurry, and no child window in it can opt out (issue #994).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn host_stretch(window_dpi: u32, monitor_dpi: u32) -> Option<f32> {
+    (window_dpi != 0 && monitor_dpi > window_dpi).then(|| monitor_dpi as f32 / window_dpi as f32)
+}
+
 /// The scales in effect: `(window, report)`. `window` is what the window renders at, `report` what
 /// `Editor::size()` multiplies the logical size by. The plugin wrapper multiplies `size()` by the
 /// factor the host set, or by 1.0 if it set none, in which case the editor applies `system` itself.
@@ -91,6 +99,17 @@ mod tests {
         assert_eq!(scale_from_dpi(144), 1.5);
         assert_eq!(scale_from_dpi(288), 3.0);
         assert_eq!(scale_from_dpi(0), 1.0);
+    }
+
+    /// Issue #994, still blurry: Ableton Live with auto-scale on, 300 % display.
+    #[test]
+    fn a_window_below_the_monitor_dpi_is_stretched() {
+        assert_eq!(host_stretch(96, 288), Some(3.0));
+        assert_eq!(host_stretch(144, 288), Some(2.0));
+        assert_eq!(host_stretch(288, 288), None);
+        assert_eq!(host_stretch(192, 96), None);
+        assert_eq!(host_stretch(0, 288), None);
+        assert_eq!(host_stretch(96, 0), None);
     }
 
     /// Issue #994, small UI: a 300 % display and a host that never sets the factor.

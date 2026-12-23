@@ -32,8 +32,14 @@ const RINGS: [[(u32, u32, u32); 2]; 2] = [
     [(0x9_355A, 1, 32), (0x9_3582, 0, 8)],
     [(TABLE, 1, 16), (0x9_3583, 0, 24)],
 ];
+/// EMPIRICAL (module note): the words kept of each voice core, one per voice.
+const KEPT: u32 = 16;
 /// `(node, first table slot, words kept)`. EMPIRICAL (module note).
-pub const SOURCES: [(&str, u32, u32); 3] = [("pno2", 0, 16), ("org1", 16, 16), ("org2", 32, 16)];
+pub const SOURCES: [(&str, u32, u32); 3] = [
+    ("pno2", 0, KEPT),
+    ("org1", KEPT, KEPT),
+    ("org2", 2 * KEPT, KEPT),
+];
 
 /// Checks that the SY's port 3 rings are the ones this link stands for.
 pub fn check_rx(sy: &mut Core) -> Result<(), String> {
@@ -66,7 +72,7 @@ struct PitchFeed {
 
 impl PitchFeed {
     /// Copies the voice cores' pitch words into the SY table. A core that has not set up its
-    /// buffer pointer yet sends nothing.
+    /// buffer pointer yet sends nothing. No heap allocation: this runs before every SY pass.
     fn deliver(&self, nodes: &mut [Box<dyn BusNode>]) {
         for &(node, first, count) in &self.sources {
             let Some(c) = nodes[node].core_mut() else {
@@ -76,10 +82,12 @@ impl PitchFeed {
             if !TX_BUFFERS.contains(&base) {
                 continue;
             }
-            let words: Vec<u32> = (0..count)
-                .map(|k| c.dm_read(base + k).unwrap_or(0))
-                .collect();
-            nodes[self.sy].write_dm(TABLE + first, &words);
+            let mut words = [0u32; KEPT as usize];
+            let words = &mut words[..count as usize];
+            for (at, word) in (base..).zip(words.iter_mut()) {
+                *word = c.dm_read(at).unwrap_or(0);
+            }
+            nodes[self.sy].write_dm(TABLE + first, words);
         }
     }
 }
@@ -130,7 +138,7 @@ pub fn links(chips: &mut [ChipNode]) -> bool {
 
 /// Installs the link on `bus` (nodes named `names`); `true` when it is on. An SY image whose
 /// rings differ keeps it off with a warning, as its table would be somewhere else.
-pub(crate) fn install(bus: &mut AudioBus, names: &[String]) -> bool {
+pub fn install(bus: &mut AudioBus, names: &[String]) -> bool {
     match link(names, |i| bus.nodes_mut()[i].as_mut()) {
         None => false,
         Some(Err(e)) => {

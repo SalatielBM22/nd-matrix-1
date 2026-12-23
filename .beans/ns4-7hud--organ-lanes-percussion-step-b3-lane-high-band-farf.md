@@ -15,7 +15,7 @@ parent: ns4-tg1t
 
 **Acceptance Criteria**
 - [ ] Percussion: explain the native +12 dB against the lane's none (stage that sounds the block) and port the -2.0 dB shared-word step as a tested opt-in; VERIFIED tag with a test.
-- [x] Explain the B3 lane high band (core adds key click, vibrato sidebands, drive?) with percussion, vibrato and FX off on both. (2026-12-23: [organ-hf-gap](../docs/research/organ-hf-gap.md) s2, D345: key click, FX rack, percussion and crosstalk; the bare native source is within 0.2 dB of the lane. The constant lane gain over the opt-in sources noted in Context is not covered.)
+- [x] Explain the B3 lane high band (core adds key click, vibrato sidebands, drive?) with percussion, vibrato and FX off on both. (2026-12-23: [organ-hf-gap](../docs/research/organ-hf-gap.md) s2, D345: key click, FX rack, percussion and crosstalk; the bare native source is within 0.2 dB (2 to 8 kHz) of the lane. The constant lane gain over the opt-in sources noted in Context is not covered.)
 - [ ] Farfisa: trace why the level law does not reach the default bus; compare on more than two programs.
 - [ ] Census rows re-run; per-engine lane gap recorded.
 

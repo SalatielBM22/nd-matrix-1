@@ -55,6 +55,9 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--synth-arp-accent-law") {
         o.synth_arp_accent_law = true;
     }
+    if has("--synth-lfo-unipolar") {
+        o.synth_lfo_unipolar = true;
+    }
     if has("--synth-glide-law") {
         o.synth_glide_law = true;
     }
@@ -411,6 +414,15 @@ mod tests {
         assert!(!o.synth_stage_unison);
         apply_legacy_flags(&mut o, &["--synth-stage-unison".to_string()]);
         assert!(o.synth_stage_unison);
+    }
+
+    #[test]
+    fn the_unipolar_lfo_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_lfo_unipolar);
+        apply_legacy_flags(&mut o, &["--synth-lfo-unipolar".to_string()]);
+        assert!(o.synth_lfo_unipolar);
     }
 
     #[test]
