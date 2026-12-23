@@ -153,8 +153,13 @@ impl Core {
             next = self.arith_loop_step(pc, kind, next);
         } else if let Some(frame) = self.loops.last_mut() {
             if pc == frame.end && kind != Kind::T12a {
-                if frame.remaining > 1 {
-                    frame.remaining -= 1;
+                // VERIFIED (ADSP-21571 simulator, `pcstk_step_probe.py` groups `loop-*`): with
+                // bit 24 (`ISCALL`) set in the top-of-loop entry the loop goes back and
+                // `CURLCNTR` does not count down, so it never ends; bits 25..31 change nothing.
+                // Only a `PCSTK` write can set it, on a SHARC+ (`set_pcstk`).
+                let held = frame.top_high & 1 != 0;
+                if held || frame.remaining > 1 {
+                    frame.remaining -= u32::from(!held);
                     next = frame.start;
                 } else {
                     self.loops.pop();
