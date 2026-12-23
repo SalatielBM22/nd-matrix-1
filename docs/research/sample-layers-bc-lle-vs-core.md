@@ -118,7 +118,7 @@ Native minus LLE over the held note in the A variants, with each program's own s
 | A (level 0.3) and C | 2 | EMPIRICAL |
 | Pillow Fight unedited (A, B, C) | 2 for the first Sample voice (B) | EMPIRICAL |
 
-So the word is `2 x` the rank of the layer among the enabled ones, not `2 x` the layer letter ([sample-sy-slots](sample-sy-slots.md) s2 saw only programs where the two agree). ARM `0xC01E1410` forms it as twice a slot number derived from a field (`+0x24`) of a per-layer object, and `0xC01E18A4` stores it (static read with capstone, EMPIRICAL). The layer level words stay by letter (`DM(0xC28D1)`, `0xC28E0`, `0xC28EF`), and no integer word of the FX boot log differs between the A-only and B-only variants, so nothing seen tells FX1 that slot 0 holds layer B.
+So in these one-note cases the word is `2 x` the rank of the layer among the enabled ones, not `2 x` the layer letter ([sample-sy-slots](sample-sy-slots.md) s2 saw only programs where the two agree). ARM `0xC01E1410` forms it as twice a slot number derived from a field (`+0x24`) of a per-layer object, and `0xC01E18A4` stores it (static read with capstone, EMPIRICAL). The layer level words stay by letter (`DM(0xC28D1)`, `0xC28E0`, `0xC28EF`), and no integer word of the FX boot log differs between the A-only and B-only variants, so nothing seen tells FX1 that slot 0 holds layer B.
 
 **Open.** Whether the hardware does the same, or the harness misses a step (who writes the `+0x24` field, or a second FX input map). A hardware check settles it: on a program with only Synth layer B playing a sample, move the fader of layer A (off) and then of layer B and hear which one changes the level.
 
@@ -154,6 +154,16 @@ A-only (`acou_0`) against B-only (`acou_1`), same stand-in sample.
 | ARM stores outside RAM (Unicorn hook, boot to note) | differences in the DSP ports (`0x6200....`, the messages above), EMIFA CS2 `0x60000020/24` and SPI1 `0x01E12038`; the last two are not decoded | EMPIRICAL |
 
 So nothing decoded tells FX1 that slot 0 holds layer B. Left open: the CS2 and SPI1 writes (panel, display and FPGA side, not modelled), or the keyboard really behaving like this. A mirrored swap could also hide a per-block input select, although the FX1 input stage read here uses fixed offsets. A fader test on a keyboard settles it.
+
+### 5.5 Correction: the word is a voice position, not a layer bus
+
+[lle-fx-routing](lle-fx-routing.md) s5 (D1106) shows that the SY frame goes to the three synth cores (PNO core 2, ORG core 1, ORG core 2), with voice `v` at frame word `80 c + 2 v`; a six-note chord used words 0 to 10. Words 2..5 are voices 1 and 2, not layers B and C, so the premise of the `NS4_LLE_SY_LAYERS` ports used in s5 does not hold.
+
+| Effect on s5 to s5.4 | Tag |
+|---|---|
+| "A lone B or C voice follows layer A's fader" describes the `NS4_LLE_SY_LAYERS` harness route, which copies SY words straight into the FX1 layer inputs. It says nothing about the keyboard. | EMPIRICAL (harness) |
+| The `2 x rank` reading of `DM(0x92433)` holds only for the one-note cases measured; with more notes the word follows the voice. | EMPIRICAL |
+| The missing "part-to-layer mapping on the FX side" (s5.3, s5.4) is not needed: the first thing to check is the synth-core path of lle-fx-routing s5, where a voice's layer is applied before the audio reaches FX1. Not traced here. | ASSUMED |
 
 ## 6. Per-layer offset with the program's own sample: none (2026-12-22)
 
