@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-11-12T03:26:33Z
-updated_at: 2026-11-12T03:38:51Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-trkb
 ---
 
@@ -26,3 +26,5 @@ Exact SHARC algorithms (not in the firmware image).
 
 ## Progress 2026-11-18
 Progress (D163, `docs/research/program-ranking-fx.md`): the delay ports (`delay_laws`, `delay_time`) stay opt-in; they are in `FirmwareFx::PARITY` and carry the gap of 2 of the worst 20 programs together with other groups. The delay has no oracle chain and no hardware clip (D136), so it is not flipped.
+
+(2026-12-23: delay effects in progress in a parallel session; text not re-audited.)

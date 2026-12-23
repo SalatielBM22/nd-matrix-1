@@ -190,7 +190,7 @@ Stream edges (VERIFIED runs): a counter at or above `F-8` wraps by `F-7` and rot
 
 | `i` | Sample | Tag |
 |---|---|---|
-| `-4..-1` | stroke record history (`+0x14` left, `+0x1C` right) | VERIFIED against the voice model; ARM preload EMPIRICAL |
+| `-4..-1` | stroke record history (`+0x14` left, `+0x1C` right) | VERIFIED against the voice model; ARM preload EMPIRICAL (D205) |
 | `0..loop_end` (or the whole stroke) | decoded PCM | VERIFIED |
 | `>= loop_end`, looped stroke | `pcm[loop_start + (i - loop_end) mod (loop_end - loop_start)]` | VERIFIED against the voice model with the wrap |
 | `>= frames`, no loop | last sample (engine rule, under the D243 fade) | ASSUMED |

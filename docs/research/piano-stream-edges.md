@@ -28,13 +28,13 @@ The voice decodes one sample per DSP frame (43,402.34 Hz), a factory stroke hold
 | Keys over the limit, pitch stick up 2 semitones (manual p.18, p.23) | 0 |
 | Keys over the limit, stick up and master tune +50 cents | 2 (both Wurlitzer 2) |
 
-Tag: VERIFIED (files; `piano_stream_census`, s5). The sound's own key map keeps the step below 1. **No step limit is added to the engine.** For the 2 keys that could exceed it the ARM behaviour is not observed (the cents table only covers `cents <= 0`, piano-dsp-path), so a clamp would be a guess.
+Tag: VERIFIED (files; `piano_stream_census`, s5). The sound's own key map keeps the step below 1. **No step limit is added to the engine.** The ARM writer only produces `cents <= 0` ([piano-dsp-path](piano-dsp-path.md), EMPIRICAL). What it does with the 2 keys that could exceed 1 is not observed, so a clamp would be a guess.
 
 ## 3. Stream edges
 
 | Edge | Hardware | Tag | Engine before |
 |---|---|---|---|
-| Positions 0 and 1 of a stroke | the kernel reads `h[-2], h[-1]` of the stroke record (`+0x14`, `+0x1C`): one history ring serves the predictor and the kernel | VERIFIED against the voice model (`stream_edge` test `taps_match_the_bit_exact_voice_model_from_the_first_position`); EMPIRICAL that the ARM preloads it (page 0 does not decode otherwise) | repeated sample 0 |
+| Positions 0 and 1 of a stroke | the kernel reads `h[-2], h[-1]` of the stroke record (`+0x14`, `+0x1C`): one history ring serves the predictor and the kernel | VERIFIED against the voice model (`stream_edge` test `taps_match_the_bit_exact_voice_model_from_the_first_position`); the ARM writes this history per voice after the start request ([smp-voice-pitch](smp-voice-pitch.md), D205, ARM messages replayed in the LLE) | repeated sample 0 |
 | Last 3 positions before the loop end | the sample after `loop_end - 1` is the one at `loop_start` | VERIFIED against the voice model with the smp-slew s3 wrap (`taps_match_the_voice_model_across_the_loop_wrap`) | read the file past the loop end |
 | First positions after a wrap | the older taps are from before the loop end; they equal the four samples before the loop start | VERIFIED (census below) | same values |
 | End of a stroke without loop | voice freed at `counter >= F-9`, 4 positions early | VERIFIED (smp-slew s3) | not modelled: the D243 fade is silent there |
@@ -76,5 +76,5 @@ cargo test -p nord-core --lib stream_edge
 
 ## Follow-ups
 
-1. ARM run: the initial counter and history ring of a note-on record.
-2. Owner: whether to make the switch the default (criteria of D22: algorithm VERIFIED, ARM preload still EMPIRICAL).
+1. ARM run: the initial counter of a note-on record.
+2. Owner: whether to make the switch the default (criteria of D22: algorithm and ARM history write observed in runs, initial counter not).

@@ -8,9 +8,9 @@
 //! * **Start.** `y_-4 .. y_-1` are the four history samples of the stroke record (`+0x14`,
 //!   `+0x1C`). The voice keeps one 8-word history ring for both the predictor and the kernel, so
 //!   the samples that make the first page decode are also the taps in front of the stroke
-//!   (VERIFIED against the voice model, test below; EMPIRICAL that the ARM preloads them: the
-//!   first page does not decode without them). The engine's positions `0` and `1` read them;
-//!   nothing older is reachable from a position `>= 0`.
+//!   (VERIFIED against the voice model, test below; EMPIRICAL that the ARM preloads them: it
+//!   writes a start history per voice, `smp-voice-pitch.md`, D205). The engine's positions `0`
+//!   and `1` read them; nothing older is reachable from a position `>= 0`.
 //! * **Loop seam.** The counter wraps by the loop length once it reaches the loop end
 //!   (`F-8`, `F-7`, VERIFIED, `smp-slew.md` s3), and the ring keeps the samples decoded before
 //!   the wrap. So the sample after `loop_end - 1` is the one decoded at `loop_start`. That

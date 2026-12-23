@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-11-12T03:38:51Z
-updated_at: 2026-11-12T03:44:10Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-trkb
 ---
 
@@ -25,3 +25,5 @@ Manual p.52: the reverb Dry/Wet control provides a fully wet signal at its maxim
 
 ## Progress 2026-11-18
 Progress (D163, `docs/research/program-ranking-fx.md`): the reverb ports (`reverb_mix`, `reverb`) are left out of `FirmwareFx::PARITY` because the owner hears the firmware reverb worse by ear; Sine Rain Pad (16.6) is the reverb case left above 5 after PARITY. Opt-in, not flipped.
+
+2026-12-23: the firmware reverb is the default since D410, so "Opt-in, not flipped" above is stale. Its `kRvbAmt` send and dry words are VERIFIED (`fx/fw_map.rs` `reverb_send`, `reverb_dry`). Remaining: the wet level against a hardware clip, and provenance tags on the legacy FDN constants (`FDN_DELAYS` in `fx/mod.rs`, decay and damping in `fx/reverb.rs`, used under `--legacy-reverb`).

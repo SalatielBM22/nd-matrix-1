@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: low
 created_at: 2026-12-18T22:05:15Z
-updated_at: 2026-12-18T22:05:31Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-4qrk
 ---
 
@@ -26,3 +26,5 @@ parent: ns4-4qrk
 - `--fx-defaults-firmware` skips chains that loaded a program; `--fx-defaults-reset-firmware` and `--fx-defaults-reset7-firmware` keep the old overwrite as ablations (D347).
 - Sweep of 384 programs: flag now moves 0; reset 380 changed / 56 over the criterion; reset7 307 / 53, so the reverb word adds 3. Census of saved words: `fx-defaults-census.csv`. Note: [fx-defaults-reset-split](../docs/research/fx-defaults-reset-split.md).
 - Still open: init-patch hardware clip (OQ34) and the owner decision on `reverb_mix` 0.299 as the bare-layer default (stays opt-in, no flip proposed).
+
+2026-12-23: D410 (#1027) made `reverb_mix` 38/127 the bare-layer default, so all eight constructor defaults are adopted and the open `reverb_mix` decision in the Summary is settled. Remaining: the init-patch clip or LLE comparison (OQ34) and the Vox A:84 cause.
