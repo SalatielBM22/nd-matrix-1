@@ -1,0 +1,9 @@
+### D1249. Faster releases: pinned cargo-about binary, less macOS CI, lighter tag CI
+
+- **Status:** accepted 2026-12-23
+- **Decided by:** the repo owner (macOS scope and tag skip, requested in session); agent (pinned binary)
+- **Context:** Tag push to last job took 14 to 60 minutes. Each release build job compiled `cargo-about` because its cache never hit, the macOS job queued up to 20 minutes behind CI (5 concurrent macOS jobs on the plan), and a tag push ran all of CI again for a commit `main` had run. Measurements: [research/ci-speed.md](../research/ci-speed.md).
+- **Decision:** (1) `release.yml` downloads the upstream `cargo-about` 0.8.4 binary and checks a pinned sha256 per target. (2) Pull requests run no macOS job. A push to `main` runs the macOS tests only when crates, vendor, manifests, cargo or CI configuration changed, and the macOS bundle only on the bundling paths. (3) A `v*` tag skips each CI job that passed in a successful `main` push run of the same commit; a run in progress or failed, a job that did not run there, or an API error runs it. Manual runs run everything.
+- **Why:** macOS slots are the scarce resource, and a result already obtained for the same commit adds nothing.
+- **Alternatives:** caching `cargo-about` from `main` (rejected: a lookup job would use a macOS slot, and caches get evicted); cancelling superseded `main` runs (not adopted: commits would lose all results); a self-hosted Mac (rejected: unsafe on a public repository); Blacksmith (rejected: not available to personal accounts).
+- **Impact:** `.github/workflows/ci.yml` (job `changes` reads Actions runs with `actions: read`), `release.yml`, `tools/ci_changes.py` and tests, `docs/RELEASING.md`, `AGENTS.md`. Replaces part of [D272](D272-ci-runs-dependencies-at-opt-level-2-with-line-tables-only.md). A macOS break now shows after merge. The tag skip helps only when the tag is pushed after the `main` run finished.
