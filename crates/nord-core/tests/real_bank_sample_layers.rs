@@ -9,6 +9,7 @@
 use nord_core::cbin::{CbinFile, Ns4BackupArchive, ProgramDecoded};
 use nord_core::engine::Stage4Engine;
 use nord_core::midi::MidiEvent;
+use nord_core::synth::SynthOscMode;
 use std::io::BufReader;
 use std::path::PathBuf;
 
@@ -110,14 +111,17 @@ fn a_factory_sample_layer_sounds_the_same_on_a_b_and_c() {
         let refs = archive.resolve_program_sounds(&prog);
         let s = &prog.synth;
         let sources = [
-            (s.layer_a.enabled, &refs.synth_a),
-            (s.layer_b.enabled, &refs.synth_b),
-            (s.layer_c.enabled, &refs.synth_c),
+            (&s.layer_a, &refs.synth_a),
+            (&s.layer_b, &refs.synth_b),
+            (&s.layer_c, &refs.synth_c),
         ];
-        for (from, (enabled, entry)) in sources.into_iter().enumerate() {
-            let Some(entry) = entry.as_ref().filter(|_| enabled) else {
+        for (from, (layer, entry)) in sources.into_iter().enumerate() {
+            if !layer.enabled || layer.osc_mode != SynthOscMode::Sample {
                 continue;
-            };
+            }
+            let entry = entry
+                .as_ref()
+                .unwrap_or_else(|| panic!("{name}: layer {from} has no sample in the backup"));
             let sample = archive.read_entry(&mut file, entry).expect("sample entry");
             let on_a = render(&placed(&prog, from, 0), 0, &sample);
             for to in 1..3 {
