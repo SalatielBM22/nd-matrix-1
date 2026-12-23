@@ -37,6 +37,7 @@ pub mod fw_filter_law;
 mod fw_filter_table_d;
 mod fw_filter_tables;
 mod fw_fm;
+mod fw_glide;
 mod fw_knob_laws;
 mod fw_knob_words;
 mod fw_ladder;
@@ -525,6 +526,8 @@ pub struct SynthLayer {
     /// ASSUMED: linear-in-semitones slew; the seconds-per-octave scale is not measured.
     /// Confirm by recording a one-octave glide at several Glide knob values.
     pub glide_sec: f32,
+    /// Opt-in `--synth-glide-law`: the firmware's speed for `glide_sec`'s knob (`fw_glide.rs`).
+    pub glide_law: bool,
     pub note_priority: NotePriority,
     /// Fine + coarse tuning in cents.
     pub pitch_cents: f32,
@@ -742,6 +745,7 @@ impl SynthLayer {
             mono: false,
             legato: false,
             glide_sec: 0.0,
+            glide_law: false,
             note_priority: NotePriority::Off,
             pitch_cents: 0.0,
             amp_velocity: 1.0,

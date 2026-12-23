@@ -25,6 +25,8 @@ pub struct SynthVoice {
     pub mod_env: f32,
     /// Target pitch for glide; `freq_hz` slews toward it.
     pub target_freq_hz: f32,
+    /// Latched glide speed in semitones per second (`SynthLayer::glide_law`); 0 uses `glide_sec`.
+    pub(super) glide_rate: f32,
     /// Dedicated filter envelope level (`0..1`).
     pub fenv: f32,
     pub fenv_attack_done: bool,
@@ -81,6 +83,7 @@ impl Default for SynthVoice {
             fm_uni: Default::default(),
             mod_env: 0.0,
             target_freq_hz: 440.0,
+            glide_rate: 0.0,
             fenv: 0.0,
             fenv_attack_done: false,
             oenv: 0.0,
