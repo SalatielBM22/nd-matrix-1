@@ -42,6 +42,8 @@ class Routine:
     scenario: Callable
     #: addresses filled once in call 0 and shared by all scenarios (tables); not dumped
     static: dict[int, int] = field(default_factory=dict)
+    #: extra `sharc-fx` options
+    flags: tuple[str, ...] = ()
 
 
 def runs(mem: dict[int, int]) -> list[tuple[int, list[int]]]:
@@ -58,7 +60,7 @@ def runs(mem: dict[int, int]) -> list[tuple[int, list[int]]]:
 def oracle_args(image: str, rt: Routine, cases: list[dict[int, int]], dumps: set[int],
                 trace: bool = False) -> list[str]:  # fmt: skip
     args = [image, *PASS_ARGS, "--call", hex(rt.pc), "--until", hex(rt.end),
-            "--calls", str(len(cases))]  # fmt: skip
+            "--calls", str(len(cases)), *rt.flags]  # fmt: skip
     for reg, v in rt.sets.items():
         args += ["--set", f"{reg}={v:#x}"]
     for a, words in runs(rt.static):

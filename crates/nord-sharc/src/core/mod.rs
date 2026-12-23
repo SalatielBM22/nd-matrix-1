@@ -190,6 +190,10 @@ pub struct Core {
     /// SHARC+ core (ADSP-2157x): the system-register write masks differ from the ADSP-2148x
     /// (`sysregs.rs`). Set by `enable_sc57x` and by a `plus` line in census cases.
     pub sharc_plus: bool,
+    /// Circular-buffer bounds as unsigned 32-bit words (`B + L` wraps), the rule of the model
+    /// before D1110 and D1160. No simulator follows it; only the interpreter does. It reproduces
+    /// the multi-tap reverb fingerprints the native port is pinned to (`sharc-fx --cb-unsigned32`).
+    pub cb_unsigned32: bool,
     /// Opt-in extra cycles for taken branches and dual-bus accesses (`cycle_costs.rs`); interpreter only.
     pub cycle_costs: bool,
     /// Number of skipped unmodelled compute operations and the pc of the first one.
