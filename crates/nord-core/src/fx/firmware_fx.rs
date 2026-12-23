@@ -219,6 +219,10 @@ pub struct FirmwareFx {
     /// smoothers then run twice as fast, and the stage latency is 2 frames. Not in
     /// `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub mod_call_rate: bool,
+    /// Delay feedback effect `CHOR` as installed by the firmware: the Mod 2 chorus on the whole
+    /// delay output (dry included) instead of the engine's effect on the repeats
+    /// (`fx/fw_delay_chorus.rs`). Off by default and in `ALL`: no hardware recording yet.
+    pub delay_fb_chorus: bool,
 }
 
 impl Default for FirmwareFx {
@@ -286,6 +290,7 @@ impl FirmwareFx {
         mod1_rate_morph: false,
         mod1_clock: false,
         mod_call_rate: false,
+        delay_fb_chorus: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -337,6 +342,7 @@ impl FirmwareFx {
         mod1_rate_morph: false,
         mod1_clock: false,
         mod_call_rate: false,
+        delay_fb_chorus: false,
     };
 }
 
