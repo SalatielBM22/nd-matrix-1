@@ -1,20 +1,40 @@
-//! Pedal and pitch stick laws read from the ARM firmware (D495), all opt-in.
+//! Pedal and pitch stick laws read from the ARM firmware (D495).
 //!
 //! Research: `docs/research/arm-control-laws.md`. Spec: `docs/specs/midi-and-control.md`.
-//! Every switch of [`ControlLaws`] is off by default, so default renders keep the earlier laws.
+//! The MIDI Volume law is the default (owner OK 2026-12-22); swell and bend stay opt-in.
 
 use super::*;
 use crate::organ::{swell_word, OrganModel};
 
 /// Which firmware control laws replace the engine's own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ControlLaws {
     /// `--firmware-swell-law`: Organ Swell (`CC4`) follows [`organ_swell_gain`].
     pub swell: bool,
-    /// `--firmware-volume-law`: MIDI Volume (`CC7`) follows [`volume_taper`].
+    /// MIDI Volume (`CC7`) follows [`volume_taper`]; `--legacy-volume-law` restores linear.
     pub volume: bool,
     /// `--firmware-bend-law`: pitch bend is cut to whole cents ([`bend_cents`]).
     pub bend: bool,
+}
+
+impl ControlLaws {
+    /// The earlier engine laws (`--legacy-all`).
+    pub const OFF: Self = Self {
+        swell: false,
+        volume: false,
+        bend: false,
+    };
+}
+
+impl Default for ControlLaws {
+    /// `VERIFIED`: `volume` (`tools/arm_control_laws.py volume`). `swell` and `bend` have
+    /// unverified parts (`docs/research/arm-control-laws.md` s2, s5) and stay off.
+    fn default() -> Self {
+        Self {
+            volume: true,
+            ..Self::OFF
+        }
+    }
 }
 
 /// MIDI positions of the knots of [`volume_taper`].
@@ -188,12 +208,13 @@ mod tests {
     }
 
     #[test]
-    fn every_law_is_off_by_default() {
+    fn only_the_volume_law_is_on_by_default() {
         let mut e = Stage4Engine::new(48_000.0);
-        assert_eq!(e.control_laws, ControlLaws::default());
+        let l = e.control_laws;
+        assert_eq!((l.swell, l.volume, l.bend), (false, true, false));
         e.pedals.swell = 0.5;
         e.pedals.volume = 0.5;
-        assert_eq!(e.master_volume_gain(), 0.5);
+        assert_eq!(e.master_volume_gain(), volume_taper(64));
         let legacy = e.pedals.organ_swell_gain(e.organ_a.model);
         assert_eq!(e.organ_swell_gains(), [legacy; 2]);
         e.set_pitch_bend(PedalSource::Global, 8193);
@@ -205,6 +226,8 @@ mod tests {
         let mut e = Stage4Engine::new(48_000.0);
         e.pedals.swell = 0.5;
         e.pedals.volume = 0.5;
+        e.control_laws = ControlLaws::OFF;
+        assert_eq!(e.master_volume_gain(), 0.5);
         e.control_laws.volume = true;
         assert_eq!(e.master_volume_gain(), volume_taper(64));
         assert_eq!(
@@ -237,23 +260,27 @@ mod tests {
     }
 
     #[test]
-    fn control_law_flags_are_opt_in_one_by_one() {
+    fn control_law_flags_switch_one_law_each() {
         let mut engine = Stage4Engine::new(48_000.0);
-        for o in [
-            FirmwareOptions::default(),
-            FirmwareOptions::firmware_all(),
-            FirmwareOptions::legacy_all(),
+        for (o, want) in [
+            (FirmwareOptions::default(), ControlLaws::default()),
+            (FirmwareOptions::firmware_all(), ControlLaws::default()),
+            (FirmwareOptions::legacy_all(), ControlLaws::OFF),
         ] {
             o.apply_to(&mut engine);
-            assert_eq!(engine.control_laws, ControlLaws::default());
-            for name in ["swell-law", "volume-law", "bend-law"] {
+            assert_eq!(engine.control_laws, want);
+            for name in ["swell-law", "bend-law"] {
                 assert!(!o.summary().contains(name), "{name}");
             }
         }
         for (flag, name, want) in [
-            ("--firmware-swell-law", "swell-law", (true, false, false)),
-            ("--firmware-volume-law", "volume-law", (false, true, false)),
-            ("--firmware-bend-law", "bend-law", (false, false, true)),
+            ("--firmware-swell-law", "swell-law", (true, true, false)),
+            (
+                "--legacy-volume-law",
+                "legacy-volume-law",
+                (false, false, false),
+            ),
+            ("--firmware-bend-law", "bend-law", (false, true, true)),
         ] {
             let o = FirmwareOptions::from_args(&[flag.to_string()]).unwrap();
             let l = o.control_laws;

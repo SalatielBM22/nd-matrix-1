@@ -84,7 +84,9 @@ impl LayerFxChain {
                 *slot = Some(st);
             }
         }
+        let short = self.firmware_fx.mod_call_rate;
         self.fw_mod1.as_mut().map(|st| {
+            st.set_short_calls(short);
             st.set_clock(pump_period, exact, word);
             st.process_frame([l, r])
         })
@@ -275,6 +277,7 @@ impl LayerFxChain {
         let amount = (self.mod2_amount.clamp(0.0, 1.0) * 127.0).round() as u32;
         let rate = u32::from(rate);
         let fs = self.sample_rate;
+        let short = self.firmware_fx.mod_call_rate;
         // A box that is not the live one is re-initialised in place: the stage constructors build
         // on the stack, so a type change makes no heap allocation and frees nothing (TD-18).
         if (6..=7).contains(&ty) {
@@ -285,7 +288,10 @@ impl LayerFxChain {
                 slot => *slot = Some(Box::new(fw_vibe_stage::FwVibeStage::new(rate, amount, fs))),
             }
             self.fw_mod2_live = Mod2Live::Vibe;
-            return self.fw_vibe.as_mut().map(|st| st.process_frame([l, r]));
+            return self.fw_vibe.as_mut().map(|st| {
+                st.set_short_calls(short);
+                st.process_frame([l, r])
+            });
         }
         if !(4..=5).contains(&ty) {
             let live = self.fw_mod2_live == Mod2Live::Law;
@@ -307,7 +313,10 @@ impl LayerFxChain {
                 },
             }
             self.fw_mod2_live = Mod2Live::Law;
-            return self.fw_law.as_mut().map(|st| st.process_frame([l, r]));
+            return self.fw_law.as_mut().map(|st| {
+                st.set_short_calls(short);
+                st.process_frame([l, r])
+            });
         }
         let variation = ty == 5;
         let live = self.fw_mod2_live == Mod2Live::Chorus;
@@ -326,6 +335,7 @@ impl LayerFxChain {
             if st.ext40() != ext40 {
                 st.set_ext40(ext40); // only when the option changed, not every frame
             }
+            st.set_short_calls(short);
             st.process_frame([l, r])
         })
     }
@@ -352,6 +362,7 @@ impl LayerFxChain {
             self.fw_mod1_rest = fw_mod1_rest::FwMod1Rest::new(4, 0, 0, fs).map(Box::new);
             self.retire_fw_mod1_rest();
         }
+        self.delay_chorus.reserve(fs);
         self.reserve_firmware_reverbs();
     }
 

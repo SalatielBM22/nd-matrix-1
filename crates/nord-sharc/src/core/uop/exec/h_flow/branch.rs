@@ -59,6 +59,7 @@ pub(super) fn ret(core: &mut Core, ctx: &mut UopCtx, u: &Uop) -> Exit {
     let Some(target) = core.call_stack.pop() else {
         return Exit::Fault;
     };
+    let target = target & crate::core::pcstack::RTNADDR;
     if b.rti() {
         materialize(core, ctx, u.pc);
         core.return_from_interrupt();

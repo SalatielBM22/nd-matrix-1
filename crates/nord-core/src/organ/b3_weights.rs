@@ -49,7 +49,7 @@ pub(super) struct B3Weights {
     /// Firmware wheel law (`b3_wheel_law.rs`, needs an OS update file) and the Sound-menu options it follows.
     wheel_law: Option<Arc<B3WheelLaw>>,
     wheel_options: (TonewheelMode, bool),
-    /// Opt-in firmware key taper (`b3_key_taper.rs`).
+    /// Firmware key taper (`b3_key_taper.rs`), on by default with an OS update file (D1158).
     key_taper: Option<Arc<B3KeyTaper>>,
     /// Opt-in firmware percussion key weights (`b3_perc_weights.rs`).
     perc_weights: Option<Arc<B3PercWeights>>,

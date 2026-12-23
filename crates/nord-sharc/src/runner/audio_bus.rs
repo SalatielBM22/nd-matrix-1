@@ -113,10 +113,16 @@ pub trait BusNode {
     fn set_unit_port(&mut self, _on: bool) -> bool {
         false
     }
-    /// Sets how many audio interrupts an SY or SMP node serves per pass; `false` when the node is
-    /// neither.
-    fn set_isrs_per_pass(&mut self, _isrs: u32) -> bool {
-        false
+    /// Writes `words` into the node's `DM` from word `at` on, as a serial receive DMA of another
+    /// chip would ([`AudioBus::set_link_hook`]); `false` when the node has no core.
+    fn write_dm(&mut self, at: u32, words: &[u32]) -> bool {
+        let Some(core) = self.core_mut() else {
+            return false;
+        };
+        for (addr, &word) in (at..).zip(words) {
+            let _ = core.dm_write(addr, word);
+        }
+        true
     }
     /// Opts an SY node in or out of recording per-layer output ports (words 2..3 and 4..5).
     fn set_layer_ports(&mut self, _on: bool) -> bool {
@@ -175,6 +181,8 @@ pub struct AudioBus {
     nodes: Vec<Box<dyn BusNode>>,
     /// Pass observer, `None` = off ([`AudioBus::set_pass_hook`]).
     hook: Option<Box<dyn PassHook>>,
+    /// Standing chip to chip link, `None` = none ([`AudioBus::set_link_hook`]).
+    link: Option<Box<dyn PassHook>>,
     routes: Vec<Route>,
     port_routes: Vec<PortRoute>,
     fifos: Vec<VecDeque<Frame>>,
@@ -260,6 +268,7 @@ impl AudioBus {
         }
         Ok(Self {
             hook: None,
+            link: None,
             fifos: vec![VecDeque::new(); n],
             port_fifos,
             underruns: vec![0; n],
@@ -322,7 +331,10 @@ impl AudioBus {
             {
                 continue;
             }
-            if let Some(h) = self.hook.as_mut() {
+            for h in [self.link.as_mut(), self.hook.as_mut()]
+                .into_iter()
+                .flatten()
+            {
                 h.before(i, &mut self.nodes);
             }
             let node = &mut self.nodes[i];
@@ -411,6 +423,12 @@ impl AudioBus {
     /// Runs `ticks` ticks.
     pub fn run(&mut self, ticks: u32) -> Result<(), String> {
         (0..ticks).try_for_each(|_| self.run_tick())
+    }
+
+    /// Installs (or removes) the standing chip to chip link. It runs before the observer and
+    /// replacing the observer leaves it in place.
+    pub fn set_link_hook(&mut self, link: Option<Box<dyn PassHook>>) {
+        self.link = link;
     }
 
     /// Installs (or removes) the pass observer.

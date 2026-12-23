@@ -56,10 +56,11 @@ impl Core {
     /// Executes a multiplier fixed-point op. Returns false (and changes nothing) for the codes
     /// that are no multiplier operation (the SAT/RND forms that do not exist).
     ///
-    /// ASSUMED: the integer rounding formats `SSIR`/`SUIR`/`USIR`/`UUIR` (ADI's assembler and
+    /// VERIFIED (ADSP-21571 simulator, `assumed_probe.py --group mulint`, 20 cases; unreached by
+    /// the five images): the integer rounding formats `SSIR`/`SUIR`/`USIR`/`UUIR` (ADI's assembler and
     /// `elfdump` accept all four, `docs/research/sharc-type2c.md`) use the same rounding stage
     /// as the fractional `R` formats (round half to even at bit 32), so `Rn` (MR0) reads zero.
-    /// Not measured on the simulator; no firmware image uses them (`sharc-run --skips`).
+    /// See `docs/research/sharc-assumed-forms.md`.
     ///
     /// VERIFIED (ADSP-21489 and ADSP-21571 simulators, `corefacts_measured.rs` rows `srcu.*`,
     /// `docs/research/sharc-core-facts-probes.md`): with `MODE1.SRCU` set the names `MRF` and
@@ -71,8 +72,9 @@ impl Core {
         let cls = op >> 6;
         if cls == 0 {
             return match op {
-                // ASSUMED for the plain forms, VERIFIED in the dual-memory form (census diff, 12
-                // cases): clearing an MR register clears MN, MV, MU, MI (a zero result)
+                // VERIFIED in the dual-memory form (census diff, 12 cases) and the plain forms
+                // (ADSP-21571, `assumed_probe.py --group mrclear`; unreached by the five images):
+                // clearing an MR register clears MN, MV, MU, MI (a zero result)
                 0x14 => {
                     self.mr[0] = 0;
                     self.set_mult_flags(false, false, false, 0);

@@ -71,6 +71,9 @@ impl Core {
     /// is kept so execution stays well defined).
     pub(super) fn push_loop(&mut self, mut frame: LoopFrame) {
         frame.cs_depth = self.call_stack.len();
+        // VERIFIED: the entry a `DO` pushes on a SHARC+ reads with bit 31 set (ADSP-21571
+        // simulator, `pcstk_step_probe.py`, group `loop-read`).
+        frame.top_high = if self.sharc_plus { 0x80 } else { 0 };
         self.loops.push(frame);
         if self.loops.len() > LOOP_STACK_DEPTH {
             self.sys.stky[0] |= LSOV;

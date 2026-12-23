@@ -6,6 +6,7 @@ use super::{run_ticks_with, Engine, IsrDrive, PassFn, PassJob, SchedReport};
 use crate::core::support::core_with;
 use crate::core::Core;
 use crate::runner::pass::PassConfig;
+use crate::runner::sy_slots::PACKED_SLICE;
 use crate::runner::uop_pass::support::mark_wrong_engine;
 use std::time::Duration;
 
@@ -64,6 +65,10 @@ pub fn isr_job(name: &str, frame: [f32; 2], stuck: bool) -> PassJob {
     job.core.dm_write(0x9_3590, 0x9_4000).unwrap(); // FRAME_POINTER
     job.core.dm_write(0x9_4000, frame[0].to_bits()).unwrap();
     job.core.dm_write(0x9_4001, frame[1].to_bits()).unwrap();
+    // the second frame of an SY interrupt: the packed slice (`sy_slots::PACKED_SLICE`)
+    for (w, v) in (0x9_4000 + PACKED_SLICE..).zip(frame) {
+        job.core.dm_write(w, v.to_bits() >> 1).unwrap();
+    }
     job.isr = Some(IsrDrive::new(false));
     job
 }

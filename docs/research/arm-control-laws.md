@@ -10,7 +10,7 @@
 |---|---|---|---|
 | Organ Swell, `CC4` | `engine/pedals.rs` `organ_swell_gain` | Yes, except which word the B3 reads at runtime | s2, opt-in `--firmware-swell-law` |
 | B3 swell floor 0.1 | `engine/pedals.rs:17` `B3_SWELL_FLOOR` | Partly: the floor is in the DSP, not the ARM | s4, same switch |
-| MIDI Volume, `CC7` | `engine/midi_dispatch.rs:141` | Yes | s3, opt-in `--firmware-volume-law` |
+| MIDI Volume, `CC7` | `engine/midi_dispatch.rs:141` | Yes | s3, default since 2026-12-22 (`--legacy-volume-law` opts out) |
 | Pitch bend law and direction | `engine/pedals.rs:405` `apply_bend`, `engine/pstick.rs:24` | Yes for piano, range 2 | s5, opt-in `--firmware-bend-law` |
 | `CC11` consumer (Wah PED) | `engine/pedals.rs:194` | Not yet: the ARM stores `v / 128` in FX2 and PNO1 words, the reader is not proven | stays `ASSUMED` |
 | Half pedal band 20 % | `engine/pedals.rs:14` `HALF_PEDAL_MIN` | No: it is the analog pedal jack, not modelled by the harness. The MIDI path is already firmware exact (D279) | stays `ASSUMED` |

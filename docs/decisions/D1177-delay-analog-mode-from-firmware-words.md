@@ -8,4 +8,5 @@
 - **Why:** the words are captured per engine type and the law matches the table to 1.7e-6, so no firmware data enters the repository (D128).
 - **Alternatives:** load the table at runtime from the update file (rejected: the law is exact to -115 dB and needs no file); remove the engine's `tanh` only (rejected: the firmware does saturate); flip the default (rejected: the FX bus scale is ASSUMED).
 - **Correction (2026-12-22):** the low-pass state is cleared while Digital mode runs, as the identity damping words leave it. It was kept, and came back as a short transient.
+- **Update (2026-12-22):** the unit rates used above are half the true ones: synth units run at 86,805 Hz, piano and organ units at 43,402 Hz ([fx-unit-rates](../research/fx-unit-rates.md)). The stage now converts with the true rates.
 - **Impact:** `crates/nord-core/src/fx/{fw_delay_analog,fw_delay_line,delay,firmware_fx,firmware_fx_ports,mod}.rs`, `engine/mod.rs`, `render_opts.rs`, `tools/fx_delay_analog.py`, [effects-and-routing](../specs/effects-and-routing.md), [fx-delay-analog](../research/fx-delay-analog.md).

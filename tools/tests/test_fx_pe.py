@@ -84,6 +84,8 @@ def test_field_extract_and_deposit():
 
 def test_short_float_packing():
     assert pe.fpack(F(1.0)) == 0x3800  # programming reference example
+    # ties round up, also on even values (`assumed_probe.py --group fpack`)
+    assert [pe.fpack(x) for x in (0x3F800800, 0x43000800, 0xC3000800)] == [0x3801, 0x7001, 0xF001]
     assert pe.funpack(0x3800) == F(1.0)
     assert pe.fpack(F(1.0e10)) == 0x7FFF
     assert pe.fpack(F(-1.0e10)) == 0xFFFF

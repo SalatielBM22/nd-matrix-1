@@ -4,7 +4,9 @@
 //!
 //! The pins were taken from the implementation before the speed work of
 //! `docs/research/fw-reverb-speed.md` (the `E40` fast paths, the paired memory access), which
-//! changes the cost, not one output bit. They are not oracle data; the oracle checks are
+//! changes the cost, not one output bit.
+//! Re-taken for D1232 (`FPACK` rounds ties up).
+//! They are not oracle data; the oracle checks are
 //! `tests_fw_rvb_golden.rs` and `tests_fw_rvbm_golden.rs`. A change that moves a pin changes the
 //! output of the reverb and needs the oracle null tests and a decision (`docs/DECISIONS.md`).
 
@@ -68,31 +70,31 @@ const PINS: [(usize, usize, u64); 32] = [
     (2, 0, 0x1319b36650754114),
     (2, 1, 0x873b225f3e851e11),
     (2, 2, 0xd68f4a6a540c7289),
-    (3, 0, 0x2f5800834f1c5f78),
+    (3, 0, 0x918c1226a84163fa),
     (3, 1, 0x455e9a2e5697490d),
-    (3, 2, 0x979c87cb06ff9eab),
-    (4, 0, 0xbb908d8e6d3976a3),
+    (3, 2, 0x1e0e8f5b5eb2c54d),
+    (4, 0, 0x96aaed0399df290b),
     (4, 1, 0x32eec6210170ba15),
-    (4, 2, 0x764a82efc7190d4a),
-    (5, 0, 0x1307558a7360781c),
+    (4, 2, 0xf84eb7ee15c90606),
+    (5, 0, 0x3663eb3deea355c9),
     (5, 1, 0x6ce955d825a61410),
     (5, 2, 0x7b5f271d51045042),
     (6, 0, 0x3c33ea9e813048eb),
-    (6, 1, 0xab1f20552d5969b6),
-    (6, 2, 0xad6c87d1d53881b1),
-    (7, 0, 0x48abe0aab882fa3e),
-    (7, 1, 0x6eefab95126ff4e0),
-    (7, 2, 0x952eed88ffa760b5),
-    (8, 0, 0x7932c8a196b51ad2),
-    (8, 1, 0x2688ec93bbd1ab0d),
-    (8, 2, 0xb0ab6b3c52a69d85),
-    (9, 0, 0x358454dd169f25f3),
+    (6, 1, 0xd8e84cd99f134350),
+    (6, 2, 0x12a524e15ed8bacf),
+    (7, 0, 0x13569f81632334a6),
+    (7, 1, 0x6f3b783d158e433e),
+    (7, 2, 0xa056bfa1f5d757bb),
+    (8, 0, 0x42171262a2786333),
+    (8, 1, 0x44b3aed66dab2934),
+    (8, 2, 0x9bd3b45f1dff3514),
+    (9, 0, 0xe9cf012dfef85272),
     (9, 1, 0x3cfb350a1fbd4f45),
-    (9, 2, 0xd45dc3d722aab401),
-    (10, 0, 0x2a2272c8a335b297),
+    (9, 2, 0x3a5eafcd79b31dbc),
+    (10, 0, 0x639aad94bd5aec9a),
     (10, 1, 0xdd3702167a3611a8),
-    (10, 2, 0xcb042bafea44746b),
-    (11, 0, 0xc8f71d4e0594b1d2),
+    (10, 2, 0xede693fc2bd5898f),
+    (11, 0, 0x9cbc340e4fe16300),
     (11, 1, 0x98347b0dc25c7173),
     (11, 2, 0xe44f34047b7ded74),
 ];

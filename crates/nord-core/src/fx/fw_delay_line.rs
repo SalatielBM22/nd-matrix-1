@@ -25,9 +25,13 @@ const RATIO_LO: f32 = 0.25;
 const RATIO_HI: f32 = 1.5;
 /// VERIFIED: lower clamp of both level estimates, an immediate of the routine.
 const FLOOR: f32 = 0.01;
-/// VERIFIED: stereo frames per call of `0x1206B0`, at the frame rate of its unit. ASSUMED: every
-/// unit makes this call (synth units run `0x1208AF`, two blocks per call).
-const FRAMES_PER_CALL: f64 = 2.0;
+/// VERIFIED (disassembly of `0x1208AF`): the peak meters update once per block of this many
+/// stereo frames, at the sample rate of the unit: piano `0x1206B0` runs one block a call, synth
+/// `0x1208AF` two. ASSUMED: organ `0x1208D9` likewise.
+const FRAMES_PER_BLOCK: f64 = 2.0;
+/// VERIFIED: the ratio smoother runs once a call and every unit makes one call a DSP pass,
+/// 21,701 a second (`docs/research/fx-unit-rates.md`).
+const CALLS_PER_SECOND: f64 = crate::organ::FIRMWARE_FRAME_RATE_HZ / 2.0;
 
 /// The packed storage round trip of one sample.
 #[inline]
@@ -61,15 +65,15 @@ impl Default for FwDelayLine {
 }
 
 impl FwDelayLine {
-    /// Spreads the per-call coefficients over host frames at `sample_rate`, at the frame rate of
-    /// `unit`: the three units hold the same words, and piano and organ units make half as many
-    /// calls a second.
+    /// Spreads the coefficients over host frames at `sample_rate`. The three units hold the same
+    /// words: the meters decay per block, so twice as fast on a synth unit, and the ratio is
+    /// smoothed per call, at the same speed on all.
     pub(super) fn set_rate(&mut self, sample_rate: f32, unit: DelayUnit) {
         if (sample_rate, unit) != self.made_for {
-            let per_frame =
-                unit.frame_rate_hz() / (FRAMES_PER_CALL * f64::from(sample_rate.max(1.0)));
-            self.decay = f64::from(METER_DECAY).powf(per_frame) as f32;
-            self.k = f64::from(RATIO_K).powf(per_frame) as f32;
+            let fs = f64::from(sample_rate.max(1.0));
+            let blocks = unit.frame_rate_hz() / (FRAMES_PER_BLOCK * fs);
+            self.decay = f64::from(METER_DECAY).powf(blocks) as f32;
+            self.k = f64::from(RATIO_K).powf(CALLS_PER_SECOND / fs) as f32;
             self.made_for = (sample_rate, unit);
         }
     }
@@ -234,10 +238,10 @@ mod tests {
     }
 
     #[test]
-    fn the_meters_decay_per_call_at_the_rate_of_the_unit() {
+    fn the_meters_decay_per_block_and_the_ratio_is_smoothed_per_call() {
         use DelayUnit::{Organ, Piano, Synth};
         let f = crate::organ::FIRMWARE_FRAME_RATE_HZ;
-        for (unit, calls_per_second) in [(Synth, f / 2.0), (Piano, f / 4.0), (Organ, f / 4.0)] {
+        for (unit, blocks_per_second) in [(Synth, f), (Piano, f / 2.0), (Organ, f / 2.0)] {
             let mut st = FwDelayLine::default();
             // a change of unit alone must redesign the coefficients
             st.set_rate(48_000.0, Synth);
@@ -246,9 +250,16 @@ mod tests {
             for _ in 0..4800 {
                 st.process([0.0; 2], [0.0; 2], false);
             }
-            let want = 0.5 * f64::from(METER_DECAY).powf(calls_per_second * 0.1);
+            let want = 0.5 * f64::from(METER_DECAY).powf(blocks_per_second * 0.1);
             let got = f64::from(st.sends_meter[0]);
             assert!((got - want).abs() < 2e-3, "{unit:?}: {got} against {want}");
+            // 21,701 calls a second on every unit
+            let per_second = f64::from(st.k).powf(48_000.0);
+            let want = f64::from(RATIO_K).powf(f / 2.0);
+            assert!(
+                (per_second / want - 1.0).abs() < 0.02,
+                "{unit:?}: {per_second}"
+            );
         }
     }
 

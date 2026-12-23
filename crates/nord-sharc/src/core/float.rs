@@ -8,8 +8,9 @@
 //! arithmetic with a single rounding at the end, so results are deterministic on every platform.
 //!
 //! Provenance: the rounding, FIX/TRUNC and extension behaviours are VERIFIED against the CCES
-//! ADSP-21489 simulator by `float_measured.rs` (912 rows) and special values, flags and STKY by `float_flags.rs` (13 956 rows), 0 mismatches; the rest is ASSUMED, see
-//! `docs/research/sharc-float.md`.
+//! ADSP-21489 simulator by `float_measured.rs` (912 rows) and special values, flags and STKY by `float_flags.rs` (13 956 rows), 0 mismatches; Edge cases on the ADSP-21571
+//! (`assumed_probe.py`: RECIPS, RSQRTS, MANT, LOGB, SCALB, the dual forms) are VERIFIED,
+//! `docs/research/sharc-assumed-forms.md`. The rest is ASSUMED, see `docs/research/sharc-float.md`.
 
 /// MODE1 bit 13: ALU saturation.
 pub const MODE1_ALUSAT: u32 = 1 << 13;

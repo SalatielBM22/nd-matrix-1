@@ -1,10 +1,10 @@
 //! Bench workloads with a firmware organ stage running (TD-15, bean `ns4-4wzo`).
 //!
-//! The B3 Bass (D71) and Farfisa (D74) stages are opt-in and bit exact against the firmware, so
-//! their cost is a fixed number of SHARC instructions per DSP call whatever the keys. These
-//! engines are the `typical` workload (Scene I, 10 keys held, default FX) with Organ A switched to
-//! the model and the stage on: `ns4 bench --scenario organ-bass` / `organ-farfisa` measure the
-//! block cost against the 0.8 ms budget of the PRD.
+//! The B3 Bass (D71), Farfisa (D74) and B3 processor stages are opt-in and run the firmware
+//! routines, so their cost is about a fixed number of operations per DSP call whatever the keys.
+//! These engines are the `typical` workload (Scene I, 10 keys held, default FX) with Organ A
+//! switched to the model and the stage on: `ns4 bench --scenario organ-bass` / `organ-farfisa` /
+//! `organ-b3` measure the block cost against the 0.8 ms budget of the PRD.
 
 use crate::engine::Stage4Engine;
 use crate::organ::{OrganModel, ToneWheelSource};
@@ -25,7 +25,23 @@ pub fn organ_fw_engine(sample_rate: f32, bass: bool, exact: bool) -> Stage4Engin
         o.tonewheel_source = ToneWheelSource::FarfisaWheels;
         o.set_farfisa_processor(true);
     }
-    // the same 10 note chord as `typical_engine`
+    press_chord(&mut e);
+    e
+}
+
+/// The typical engine with Organ A on the B3 processor stage (`--b3-processor on`).
+pub fn organ_b3_fw_engine(sample_rate: f32) -> Stage4Engine {
+    let mut e = Stage4Engine::new(sample_rate);
+    let o = &mut e.organ_a;
+    o.model = OrganModel::B3;
+    o.tonewheel_source = ToneWheelSource::B3Wheels;
+    o.set_b3_processor(true);
+    press_chord(&mut e);
+    e
+}
+
+/// The same 10 note chord as `typical_engine`.
+fn press_chord(e: &mut Stage4Engine) {
     for note in 55..65 {
         e.handle_midi(crate::midi::MidiEvent::NoteOn {
             channel: 0,
@@ -33,7 +49,6 @@ pub fn organ_fw_engine(sample_rate: f32, bass: bool, exact: bool) -> Stage4Engin
             velocity: 100,
         });
     }
-    e
 }
 
 #[cfg(test)]
@@ -69,5 +84,18 @@ mod tests {
             assert!(r.all_finite && r.peak > 0.0);
             assert_ne!(r.hash, typical.hash, "bass {bass}");
         }
+    }
+
+    #[test]
+    fn the_b3_processor_workload_runs_its_stage() {
+        if !matches!(crate::organ::b3_bass_firmware_status(), Ok(true)) {
+            eprintln!("no OS update file: skipping the B3 processor workload");
+            return;
+        }
+        let e = organ_b3_fw_engine(48_000.0);
+        assert!(e.organ_a.b3_processor_on() && e.organ_a.b3_firmware_loaded());
+        let r = run_engine(cfg(), e);
+        assert!(r.all_finite && r.peak > 0.0);
+        assert_ne!(r.hash, run_engine(cfg(), typical_engine(48_000.0)).hash);
     }
 }

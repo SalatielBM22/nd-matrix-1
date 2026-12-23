@@ -1,7 +1,7 @@
 //! Delay stage (tempo sync, filters, feedback FX, ping-pong) of the per-layer FX chain.
 
 use super::fw_delay_analog;
-use super::fw_delay_fb::SendMatrix;
+use super::fw_delay_fb::{design_rate, SendMatrix};
 use super::*;
 use crate::phase_wrap::wrap_pos;
 
@@ -44,7 +44,8 @@ impl LayerFxChain {
     /// Structure VERIFIED by the vendor manual (see [`DelayFeedbackFx`]); every rate, depth, delay time
     /// and mix below is ASSUMED (no firmware or recording source yet).
     pub(super) fn process_delay_fx(&mut self, l: f32, r: f32, inv_fs: f32) -> [f32; 2] {
-        if self.delay_fx == DelayFeedbackFx::Off {
+        // The firmware chorus replaces the effect on the repeats (`fw_delay_chorus`).
+        if self.delay_fx == DelayFeedbackFx::Off || self.delay_chorus_active() {
             return [l, r];
         }
         let fs = self.sample_rate;
@@ -145,6 +146,7 @@ impl LayerFxChain {
 
     pub(super) fn process_delay(&mut self, l: f32, r: f32, bpm: f32, inv_fs: f32) -> [f32; 2] {
         if !self.delay_enabled {
+            self.delay_chorus.park();
             return [l, r];
         }
         let target_samples = self.target_delay_samples(bpm);
@@ -230,9 +232,10 @@ impl LayerFxChain {
         // filtered too; it runs with the filter Off as well.
         let sends = write;
         if fw_filter {
+            let rate = design_rate(self.sample_rate, self.firmware_fx.delay_fb_unit_rate);
             write = self
                 .fw_delay_filter
-                .process(self.delay_filter, fb, self.sample_rate, write);
+                .process(self.delay_filter, fb, rate, write);
         }
         if self.firmware_fx.delay_line {
             self.fw_delay_line
@@ -251,7 +254,7 @@ impl LayerFxChain {
             self.fw_delay_analog.clear();
             [dl, dr]
         };
-        [l * dry + dl * wet, r * dry + dr * wet]
+        self.process_delay_chorus([l * dry + dl * wet, r * dry + dr * wet])
     }
 }
 

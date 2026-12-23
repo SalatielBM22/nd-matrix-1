@@ -108,6 +108,8 @@ impl OrganLayer {
         if self.parts.reserved {
             return;
         }
+        // Each loader below reads the same file: unpack it once, and drop it at the end (D22).
+        let _one_read = crate::dsp_image::share_reads();
         // The tail free wheel tables are built once per process; a stage selects them.
         let _ = B3Wheels::without_tail();
         self.parts.law = b3_wheel_law::from_env().ok().flatten();

@@ -93,13 +93,16 @@ impl VectorMap {
         }
     }
 
-    /// Vectors whose entry pushes the status stack in hardware. 214xx: VERIFIED. 2157x: ASSUMED
-    /// to be the two core-timer vectors (the IRQ pins are gone); the vendor table has no
-    /// `INT_IRQ` form to compare with.
+    /// Vectors whose entry pushes the status stack in hardware. 214xx: VERIFIED. 2157x, measured
+    /// with `irq_status_probe.py` on the ADSP-21571 simulator
+    /// (`docs/research/sharc-assumed-forms.md`): VERIFIED for `TMZHI`, `TMZLI`, `SFT0I` and
+    /// `SFT3I`; EMPIRICAL for `SECI` (`seci_push_probe.py`, ADSP-21573 functional simulator, a
+    /// sibling chip, with `SFT0I` as control); ASSUMED for `SFT1I`/`SFT2I` (same family, they do
+    /// not latch there) and for every other vector not pushing (they do not latch from software).
     pub(super) fn pushes_status(self, v: u8) -> bool {
         match self {
             VectorMap::Sharc214 => super::interrupts::PUSHES_STATUS.contains(&v),
-            VectorMap::Sharc215 => [11, 22].contains(&v),
+            VectorMap::Sharc215 => [11, 15, 22, 28, 29, 30, 31].contains(&v),
         }
     }
 
@@ -179,5 +182,10 @@ mod tests {
         assert_eq!(VectorMap::Sharc214.event(Event::Sovfi), 3);
         assert_eq!(VectorMap::Sharc214.event(Event::Fltii), 36);
         assert!(m.pushes_status(11) && !m.pushes_status(4));
+        // timer vectors, SFT0I..SFT3I (`irq_status_probe.py`, ADSP-21571) and SECI (`seci_push_probe.py`)
+        assert!([11, 15, 22, 28, 29, 30, 31]
+            .iter()
+            .all(|&v| m.pushes_status(v)));
+        assert!(!m.pushes_status(5), "CB7I is not measured");
     }
 }

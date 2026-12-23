@@ -1,5 +1,6 @@
-//! Opt-in firmware key weights of the B3 drawbar path: the per-key, per-footage taper of the ARM
-//! key-down (`--b3-key-weights`). Spec: `docs/specs/organ-engine.md` section 3.1.6. Research:
+//! Firmware key weights of the B3 drawbar path: the per-key, per-footage taper of the ARM
+//! key-down (`--b3-key-weights`; on by default wherever `NS4_WAVE_TABLES` names an OS update
+//! file, D1158). Spec: `docs/specs/organ-engine.md` section 3.1.6. Research:
 //! `docs/research/organ-key-taper.md`.
 //!
 //! The image holds 128 keys x 9 footages of `u32` values (only the low byte is used). The weight
@@ -105,8 +106,15 @@ pub fn firmware_status() -> Result<bool, String> {
     from_env().map(|t| t.is_some())
 }
 
+/// [`firmware_status`] for the file `path` names (the `NS4_WAVE_TABLES` text the caller was
+/// given), whatever the process environment holds.
+pub fn firmware_status_of(path: Option<&str>) -> Result<bool, String> {
+    CACHE.get(path, B3KeyTaper::from_file).map(|t| t.is_some())
+}
+
 impl OrganLayer {
-    /// Switches the firmware key taper on the B3 weight path (`--b3-key-weights`, default off).
+    /// Switches the firmware key taper on the B3 weight path (`--b3-key-weights`; a new layer has
+    /// it off, the shared firmware options turn it on when `NS4_WAVE_TABLES` is readable, D1158).
     /// Without an OS update file the layer keeps its default weights (D22). Setup-time call
     /// (reads the file).
     pub fn set_b3_key_weights(&mut self, on: bool) {
@@ -164,6 +172,32 @@ mod tests {
         let flat = B3KeyTaper::new(&[200; KEYS * FOOTAGES]);
         assert_ne!(b3_render(Some(flat)), plain);
         assert_eq!(b3_render(None), plain);
+    }
+
+    #[test]
+    fn the_status_of_a_path_ignores_the_process_environment() {
+        assert_eq!(firmware_status_of(None), Ok(false));
+        assert_eq!(firmware_status_of(Some("  ")), Ok(false));
+        assert!(firmware_status_of(Some("no-such-os-update-file")).is_err());
+    }
+
+    #[test]
+    fn applying_the_options_again_keeps_the_installed_table() {
+        let mut e = crate::engine::Stage4Engine::new(48_000.0);
+        let table = Arc::new(B3KeyTaper::new(&[200; KEYS * FOOTAGES]));
+        for o in [&mut e.organ_a, &mut e.organ_b] {
+            o.b3_weights.set_taper(Some(table.clone()));
+        }
+        // a second `on` must not go back to the environment and the cache (audio thread)
+        crate::render_opts_organ_click::apply_b3_key_weights(&mut e, Some(true));
+        for o in [&e.organ_a, &e.organ_b] {
+            assert!(o
+                .b3_weights
+                .taper()
+                .is_some_and(|t| Arc::ptr_eq(&t, &table)));
+        }
+        crate::render_opts_organ_click::apply_b3_key_weights(&mut e, Some(false));
+        assert!(!e.organ_a.b3_key_weights_loaded() && !e.organ_b.b3_key_weights_loaded());
     }
 
     /// Runs only where the unpacked image is present (local, never committed).

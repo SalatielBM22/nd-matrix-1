@@ -3,10 +3,14 @@
 //! ([`super::FwAllpass`], routine `0x122C39`, types 2 and 3) with the instance words of the FX
 //! image and the words `kFx1Amt` / `kFx1RateClkDiv` write (opt-in, `FirmwareFx::mod1`).
 //!
-//! The routines run once per pass on 2 blocks of two stereo frames, so the stage collects 4
+//! The routines process whole blocks of two stereo frames; by default the stage collects 4
 //! frames, processes them and releases them one block later: **latency 4 frames (83 us at
 //! 48 kHz)**, the first 4 output frames are silence. The phase increment word is scaled by
 //! `FIRMWARE_FRAME_RATE_HZ / sample_rate` so the LFO frequency in Hz is the firmware's.
+//!
+//! The firmware makes one call per pass on 2 frames of 43,402.34 Hz, so the 4 frame default runs
+//! the LFO and the per call smoothers at half speed; `FirmwareFx::mod_call_rate` makes one call
+//! per 2 frames ([`super::fw_call`], `docs/research/fx-mod-call-rate.md`).
 //!
 //! Provenance of the words (`docs/research/fx-mod-types.md` s3): the static words are the initial
 //! DM of the FX image (`c[-0xB..-9]` polynomial, `-31` shift, `k = 0.99078`, ...), VERIFIED by a
@@ -16,6 +20,7 @@
 
 use super::fw_allpass::{ctx as ap, FwAllpass};
 use super::fw_autopan::{ctx as pan, FwAutoPan};
+use super::fw_call::CallFrames;
 use super::fw_chorus::CTX_I1;
 use super::fw_map;
 use super::mod1_clock::StageClock;
@@ -44,9 +49,7 @@ pub(super) struct FwMod1Stage {
     scale: f64,
     /// Fraction of a step above the rate value (a Morph, `fx::mod1_rate_morph`).
     rate_frac: f32,
-    input: [[f32; 2]; 4],
-    output: [[f32; 2]; 4],
-    pos: usize,
+    calls: CallFrames,
     /// Master Clock source of the LFO position (`FirmwareFx::mod1_clock`); free by default.
     clock: StageClock,
 }
@@ -80,9 +83,7 @@ impl FwMod1Stage {
             hard,
             scale,
             rate_frac: 0.0,
-            input: [[0.0; 2]; 4],
-            output: [[0.0; 2]; 4],
-            pos: 0,
+            calls: CallFrames::default(),
             clock: StageClock::default(),
         };
         st.set_params(rate, amount);
@@ -235,30 +236,30 @@ impl FwMod1Stage {
         }
     }
 
-    /// Pushes one frame and returns the frame of the previous block at the same position.
+    /// Selects the firmware call rate (`FirmwareFx::mod_call_rate`): one call per 2 frames.
+    pub(super) fn set_short_calls(&mut self, short: bool) {
+        self.calls.set_short(short);
+    }
+
+    /// Pushes one frame and returns the frame of the previous call at the same position.
     #[inline]
     pub(super) fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
-        let out = self.output[self.pos];
-        self.input[self.pos] = frame;
-        self.pos += 1;
-        if self.pos == 4 {
-            self.pos = 0;
-            let mut block: [f32; 8] = std::array::from_fn(|i| self.input[i / 2][i % 2]);
-            let position = self.clock.next(4);
-            match &mut self.core {
-                Core::Pan(c) => c.process_at(position, &mut block),
+        let frames = self.calls.len() as u32;
+        let (core, clock) = (&mut self.core, &mut self.clock);
+        self.calls.push(frame, |block| {
+            let position = clock.next(frames);
+            match core {
+                Core::Pan(c) => c.process_at(position, block),
                 Core::Trem(c) => {
                     // The pass pointer addresses the phase pair itself and the routine reads it
                     // after adding the rate.
                     let own = c.words()[(ap::PHASE + 0x20) as usize]
                         .wrapping_add(c.words()[(ap::RATE + 0x20) as usize]);
                     let t = position.unwrap_or(own);
-                    c.process([t, t], &mut block);
+                    c.process([t, t], block);
                 }
             }
-            self.output = std::array::from_fn(|k| [block[2 * k], block[2 * k + 1]]);
-        }
-        out
+        })
     }
 }
 

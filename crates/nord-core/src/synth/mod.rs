@@ -580,6 +580,9 @@ pub struct SynthLayer {
     /// `docs/research/arp-fw-vs-native.md`). On by default since D166; `SynthLayer::legacy` and
     /// `--legacy-arp` turn it off.
     pub arp_firmware_walk: bool,
+    /// Opt-in `--synth-arp-accent-law`: an accented step adds `ACCENT_KEY_G` to the key byte as
+    /// the ARM does (`perf.rs`), in place of the `ASSUMED` velocity boost.
+    pub arp_accent_law: bool,
     /// The firmware walk builds its pool with the ARM's RANGE law (`arp_pool::counted_pool`)
     /// instead of the interpolated span. Off by default.
     pub arp_range_law: bool,
@@ -645,6 +648,7 @@ impl SynthLayer {
             firmware_velocity: false,
             arp_firmware_walk: false,
             arp_range_law: false,
+            arp_accent_law: false,
             arp_firmware_gate: false,
             ..Self::new(sample_rate)
         }
@@ -772,6 +776,7 @@ impl SynthLayer {
             arp_octave_range: 1,
             arp_firmware_walk: true,
             arp_range_law: false,
+            arp_accent_law: false,
             arp_range_raw: 0,
             arp_range_morphed: None,
             arp_firmware_gate: true,

@@ -10,8 +10,10 @@
 //! Nothing here is stored: callers read the user's file at setup time and drop the bytes (D22).
 
 pub mod cache;
+mod dm_hash;
 pub mod dm_text;
 pub mod ldr;
+pub mod shared;
 pub mod support;
 #[cfg(test)]
 pub(crate) mod test_matrix;
@@ -135,8 +137,19 @@ pub fn image_of(code: &[u8], index: usize) -> Result<&[u8], String> {
     Ok(&code[off..off + len])
 }
 
+static READS: shared::ReadShare = shared::ReadShare::new();
+
+/// Makes the loaders called while the value lives unpack the file once.
+pub fn share_reads() -> shared::Hold<'static> {
+    READS.hold()
+}
+
 /// `bank0_CODE` and container OS version (`+0x21`) of the user's OS update file.
 pub fn bank0_code_and_version(path: &Path) -> Result<(Vec<u8>, Option<u32>), String> {
+    READS.get(path, || unpack(path))
+}
+
+fn unpack(path: &Path) -> Result<(Vec<u8>, Option<u32>), String> {
     let raw = crate::os_update::read_capped(path)?;
     let container = crate::os_update::extract_firmware_container(&raw)
         .map_err(|why| format!("{}: {why}", path.display()))?;

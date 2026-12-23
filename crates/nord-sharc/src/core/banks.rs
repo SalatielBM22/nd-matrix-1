@@ -35,6 +35,10 @@ fn swap_range(live: &mut [u32; 16], hidden: &mut [u32; 16], lo: usize, hi: usize
     live[lo..hi].swap_with_slice(&mut hidden[lo..hi]);
 }
 
+/// MODE1 bits a SHARC+ write keeps; 8, 9, 19, 20, 25 and 26 read back 0. VERIFIED: ADSP-21571
+/// simulator, `mode_pcstk_probe.py` (each single bit and all ones).
+const MODE1_WRITABLE_PLUS: u32 = 0xF9E7_FCFF;
+
 impl Core {
     /// Exchanges the register sets whose select bit differs between `old` and `new` MODE1.
     pub(super) fn apply_mode1_banks(&mut self, old: u32, new: u32) {
@@ -65,6 +69,11 @@ impl Core {
     /// Writes MODE1, switching register sets and re-evaluating interrupts (`IRPTEN`, `NESTM`).
     pub(super) fn set_mode1(&mut self, v: u32) {
         let old = self.mode1;
+        let v = if self.sharc_plus {
+            v & MODE1_WRITABLE_PLUS
+        } else {
+            v
+        };
         self.mode1 = v;
         self.apply_mode1_banks(old, v);
         self.poke_irq();

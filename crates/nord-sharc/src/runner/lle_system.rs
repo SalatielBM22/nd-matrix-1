@@ -7,7 +7,7 @@
 //! | Preset | Node | Frames per pass | Runs |
 //! |---|---|---|---|
 //! | `org`, `pno` | [`CoreNode`], output pointer set 2 pair 0 (`OutTap::Lane`, VERIFIED `pno-full-pass.md` s1) | 2 out | every tick |
-//! | `sy`, `smp` | [`SyNode`] (2 audio interrupts per pass) | 2 out | every tick |
+//! | `sy`, `smp` | [`SyNode`] (audio interrupts per pass: `sy_rate`) | 2 out | every tick |
 //! | `fx1`, `fx2` | [`CoreNode`], input at `FxCore::input_base`, master words out | 4 in, 4 out | every 2nd tick |
 //!
 //! The tick is the 2-frame period of the tone chips and the FX pass takes 4 frames, so an FX core
@@ -22,16 +22,12 @@ use super::live_sy::SyModel;
 use super::msg::{parse_msg_text, Msg};
 use super::pass_sched::{Engine, PassJob};
 use super::periph_run::PeriphOpts;
-use crate::audio_clock::FRAMES_PER_PASS;
+use super::sy_rate::{sy_isrs, SMP_ISRS_PER_PASS};
 use crate::core::Core;
 
 /// Frames per FX pass and ticks per FX pass.
 pub const FX_FRAMES: usize = 4;
 pub const FX_EVERY: u32 = 2;
-/// Audio interrupts of a sample chip per pass: one interrupt is one frame (VERIFIED,
-/// `sy-smp-audio.md` s3), a pass is [`FRAMES_PER_PASS`] frames (`audio_clock`, VERIFIED for PNO
-/// core 1, `audio-clock.md`; ASSUMED that SY1SY2 and SMP are run for the same pass period).
-pub const SY_ISRS: u32 = FRAMES_PER_PASS;
 
 /// `NAME=IMAGE,PRESET[,MSGFILE]`.
 #[derive(Clone, Debug, PartialEq)]
@@ -101,9 +97,9 @@ pub fn build_node(
 /// need one interrupt, so it bursts; the live engine bursts the boot, then paces (D283).
 pub fn node_model(smp: bool, replay: bool) -> SyModel {
     let m = if smp {
-        SyModel::smp(SY_ISRS)
+        SyModel::smp(SMP_ISRS_PER_PASS)
     } else {
-        SyModel::new(SY_ISRS)
+        SyModel::new(sy_isrs())
     };
     if replay {
         m.unpaced()
@@ -229,8 +225,13 @@ mod tests {
             assert_eq!(r.effective_pace(), 0);
             let mut l = node_model(smp, false);
             assert_eq!(l.effective_pace(), 0);
-            l.feeds = crate::runner::live_sy::BOOT_LOG_FEEDS;
-            assert_eq!(l.effective_pace(), crate::runner::live_sy::DEFAULT_PACE);
+            // the SY takes a pass's pairs in one interrupt, the SMP in two (`sy_rate`)
+            let per_isr = if smp { 1 } else { 2 };
+            l.feeds = crate::runner::live_sy::BOOT_LOG_FEEDS / per_isr as u64;
+            assert_eq!(
+                l.effective_pace(),
+                per_isr * crate::runner::live_sy::DEFAULT_PACE
+            );
         }
     }
 

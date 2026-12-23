@@ -1,5 +1,7 @@
 # FX Mod 2 types: the CHOR routines `0x122E24` and `0x122F77` decoded and ported
 
+> **Update 2026-12-22 ([fx-mod-call-rate](fx-mod-call-rate.md)):** the routines are called once per pass, 21,701 times a second, on 2 frames of 43,402.34 Hz, so the LFO frequency is `RATE x 21,701 / 2^32`, twice the figures of s2.
+
 - **Checked:** 2026-11-14
 - **Sources (local, never committed):** `target/fw_unpacked/bank0_CODE.bin` (OS v1.66), the FX DSP image (`tools/ns4_dsp_images.py`, `tools/ns4_dsp_ldr.py --sram`), the `tools/adi_dis.py` listing of core 2 SRAM, the `sharc-fx` oracle. Derived data: [data/fx-type-words.csv](data/fx-type-words.csv), [data/fx-param-fits.csv](data/fx-param-fits.csv), [data/fx-type-modules.csv](data/fx-type-modules.csv). Builds on [fx-mod-types](fx-mod-types.md) (method), [fx-contexts](fx-contexts.md) s4 (module map), [program-coverage](program-coverage.md) s6.
 - **Question:** which SHARC routines implement the Mod 2 types (`kFx2Type` 0..11, odd = variation), can the most used ones (CHOR: 93 factory programs) be reproduced instruction by instruction against the oracle, and can they run behind `FirmwareFx`?
