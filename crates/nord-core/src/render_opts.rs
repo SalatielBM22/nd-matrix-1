@@ -1358,6 +1358,7 @@ impl FirmwareOptions {
         o.fx.delay_line |= has("--fx-delay-line");
         o.fx.delay_fb_space |= has("--fx-delay-fb-space");
         o.fx.delay_fb_vibe |= has("--fx-delay-fb-vibe");
+        o.fx.delay_fb_flam |= has("--fx-delay-fb-flam");
         o.fx.delay_fb_unit_rate |= has("--fx-delay-fb-rate");
         o.fx.delay_analog_fw |= has("--fx-delay-analog");
         o.fx.delay_swing |= has("--fx-delay-swing");
@@ -2313,6 +2314,7 @@ impl FirmwareOptions {
             (self.fx.delay_line, "fx-delay-line"),
             (self.fx.delay_fb_space, "fx-delay-fb-space"),
             (self.fx.delay_fb_vibe, "fx-delay-fb-vibe"),
+            (self.fx.delay_fb_flam, "fx-delay-fb-flam"),
             (self.fx.delay_fb_unit_rate, "fx-delay-fb-rate"),
             (self.fx.delay_analog_fw, "fx-delay-analog"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),

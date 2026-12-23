@@ -26,7 +26,6 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import fx_pe
 from fx_delay_rig import (
     DLY_DRY,
     alone,
@@ -35,6 +34,7 @@ from fx_delay_rig import (
     delay_edits,
     relative_rms,
     run_oracle,
+    stored,
 )
 
 # All-pass delays per channel (L, R) in synth unit frames, the gain and `(wet, dry)` per type.
@@ -52,12 +52,6 @@ def delays(offsets: list[int]) -> list[int]:
     """Delays in unit frames of one channel's four all-passes from its read offsets."""
     words = [0, *offsets]
     return [(a - b) * FRAMES_PER_WORD for a, b in zip(words, words[1:])]
-
-
-def stored(x: float) -> float:
-    """`x` after one trip through the 16-bit line."""
-    bits = struct.unpack("<I", struct.pack("<f", x))[0]
-    return struct.unpack("<f", struct.pack("<I", fx_pe.funpack(fx_pe.fpack(bits))))[0]
 
 
 def all_pass(signal: list[float], frames: int) -> list[float]:

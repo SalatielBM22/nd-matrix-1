@@ -1,13 +1,16 @@
 //! The feedback effect stages the firmware installs after the delay (all opt-in), as one hook for
-//! `process_delay`: `fw_delay_chorus`, `fw_delay_space`, `fw_delay_vibe`. The effect types are
-//! exclusive, so at most one stage acts.
+//! `process_delay`: `fw_delay_chorus`, `fw_delay_space`, `fw_delay_vibe`, `fw_delay_flam`. The
+//! effect types are exclusive, so at most one stage acts.
 
 use super::LayerFxChain;
 
 impl LayerFxChain {
     /// Whether a firmware stage stands in for the engine's effect on the repeats.
     pub(super) fn delay_stage_active(&self) -> bool {
-        self.delay_chorus_active() || self.delay_space_active() || self.delay_vibe_active()
+        self.delay_chorus_active()
+            || self.delay_space_active()
+            || self.delay_vibe_active()
+            || self.delay_flam_active()
     }
 
     /// The delay is off: every stage starts clean next time.
@@ -15,6 +18,7 @@ impl LayerFxChain {
         self.delay_chorus.park();
         self.delay_space.park();
         self.delay_vibe.park();
+        self.delay_flam.park();
     }
 
     /// The delay output through the stage of the selected effect, unchanged without one.
@@ -22,7 +26,8 @@ impl LayerFxChain {
     pub(super) fn process_delay_stages(&mut self, frame: [f32; 2]) -> [f32; 2] {
         let frame = self.process_delay_chorus(frame);
         let frame = self.process_delay_space(frame);
-        self.process_delay_vibe(frame)
+        let frame = self.process_delay_vibe(frame);
+        self.process_delay_flam(frame)
     }
 
     /// `kDlyFbkAmt` as set: the loop's `delay_feedback` stops at 0.95, the knob does not.
@@ -47,6 +52,7 @@ mod tests {
             DelayFeedbackFx::Chorus,
             DelayFeedbackFx::Vibe,
             DelayFeedbackFx::Space,
+            DelayFeedbackFx::Flam,
         ] {
             let mut c = LayerFxChain::new_native(48_000.0);
             c.delay_fx = fx;

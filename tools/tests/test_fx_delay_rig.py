@@ -31,3 +31,9 @@ def test_relative_rms():
 def test_a_silent_reference_never_passes():
     assert rig.relative_rms([1.0], [0.0]) == float("inf")
     assert rig.relative_rms([0.0], [0.0]) == float("inf")
+
+
+def test_the_line_keeps_eleven_fraction_bits():
+    assert rig.stored(0.5) == 0.5
+    assert rig.stored(0.255) != 0.255
+    assert abs(rig.stored(0.255) - 0.255) < 0.255 * 2**-12
