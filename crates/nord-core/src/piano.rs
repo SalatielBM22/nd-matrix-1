@@ -722,6 +722,8 @@ struct PianoVoice {
     firmware_pan: Option<[f32; 2]>,
     /// Firmware gain slew of the voice (`piano/slew_voice.rs`); inactive unless `firmware_slew`.
     slew: slew_voice::SlewVoice,
+    /// Start order of the voice in its layer: the older one is stolen first on a tie.
+    serial: u64,
 }
 
 /// 2-pole modal harmonic string resonator for Advanced String Resonance.
@@ -875,6 +877,7 @@ pub struct PianoLayer {
     pub sample_interp: SampleInterp,
     kernel: &'static SmpKernel,
     voices: [PianoVoice; MAX_PIANO_VOICES],
+    voice_serial: u64,
     resonators: [ModalResonator; NUM_SYMPATHETIC_STRINGS],
     undamped_keys: [bool; 128],
     pedal_noise_env: f32,
@@ -954,6 +957,7 @@ impl PianoLayer {
             sample_interp: SampleInterp::default(),
             kernel: SmpKernel::shared(),
             voices: [PianoVoice::default(); MAX_PIANO_VOICES],
+            voice_serial: 0,
             resonators,
             undamped_keys: [false; 128],
             pedal_noise_env: 0.0,
@@ -1001,6 +1005,7 @@ impl PianoLayer {
         }
         let mut best = 0;
         let mut min_score = f32::MAX;
+        let mut best_serial = u64::MAX;
         for (i, v) in self.voices.iter().enumerate() {
             let base = if v.slew.is_active() {
                 v.env * v.slew.steal_level()
@@ -1011,12 +1016,20 @@ impl PianoLayer {
             if v.is_release_sample {
                 score *= 0.05;
             }
-            if score < min_score {
+            // Held sampled voices all sit at `env = 1.0`: without the age tie-break every new
+            // note would take the same slot and cut the one just played (#1217).
+            if score < min_score || (score == min_score && v.serial < best_serial) {
                 min_score = score;
+                best_serial = v.serial;
                 best = i;
             }
         }
         best
+    }
+
+    fn take_serial(&mut self) -> u64 {
+        self.voice_serial += 1;
+        self.voice_serial
     }
 
     pub fn note_on_with_gain(&mut self, note: u8, velocity: u8, gain: f32) {
@@ -1126,6 +1139,7 @@ impl PianoLayer {
             env: 1.0,
             gain: gain.clamp(0.0, 1.0),
             stroke_idx,
+            serial: self.take_serial(),
             sample_pos: start_frame,
             sample_pos_detune: start_frame,
             sample_step,
@@ -1217,6 +1231,7 @@ impl PianoLayer {
             env: 1.0,
             gain,
             stroke_idx: Some(rel_idx),
+            serial: self.take_serial(),
             sample_pos: rel_start,
             sample_pos_detune: rel_start,
             sample_step: step,
@@ -1694,11 +1709,10 @@ impl PianoLayer {
             };
             self.dyn_comp_env += coeff * (peak - self.dyn_comp_env);
             let amt = f32::from(self.dyn_comp.min(3)) / 3.0;
-            let comp_gain = if self.dyn_comp_env > 0.12 {
-                1.0 / (1.0 + amt * 2.8 * (self.dyn_comp_env - 0.12))
-            } else {
-                1.0 + 0.35 * amt
-            };
+            // Make-up gain on both sides of the threshold: a step there switches the level
+            // at audio rate and crackles (#1204).
+            let over = (self.dyn_comp_env - 0.12).max(0.0);
+            let comp_gain = (1.0 + 0.35 * amt) / (1.0 + amt * 2.8 * over);
             shaped_l *= comp_gain;
             shaped_r *= comp_gain;
         }
@@ -1746,6 +1760,43 @@ impl PianoLayer {
             shaped_l + res_l * self.string_res_gain,
             shaped_r + res_r * self.string_res_gain,
         ]
+    }
+}
+
+#[cfg(test)]
+mod dyn_comp_tests {
+    use super::*;
+    use std::sync::Arc;
+
+    /// Issue #1204: the compressor gain must move smoothly, or a signal around its threshold
+    /// is amplitude-switched at audio rate (crackle).
+    #[test]
+    fn dyn_comp_gain_has_no_steps() {
+        let pcm: Vec<f32> = (0..48_000)
+            .map(|i| (std::f32::consts::TAU * 220.0 * i as f32 / 48_000.0).sin() * 0.8)
+            .collect();
+        let sound = Arc::new(NpnoSound::new_synthetic("sine", 57, &pcm, 48_000.0));
+        for dyn_comp in 1..=3 {
+            let render = |dc: u8| -> Vec<f32> {
+                let mut piano = PianoLayer::new(48_000.0);
+                piano.set_sound(Some(sound.clone()));
+                piano.string_resonance_enabled = false;
+                piano.dyn_comp = dc;
+                piano.note_on(57, 127);
+                (0..24_000).map(|_| piano.render_frame()[0]).collect()
+            };
+            let ratios: Vec<f32> = render(0)
+                .iter()
+                .zip(render(dyn_comp))
+                .filter(|(dry, _)| dry.abs() > 0.02)
+                .map(|(dry, wet)| wet / dry)
+                .collect();
+            let step = ratios
+                .windows(2)
+                .map(|w| (w[1] / w[0] - 1.0).abs())
+                .fold(0.0, f32::max);
+            assert!(step < 0.02, "dyn_comp {dyn_comp}: gain step {step}");
+        }
     }
 }
 
@@ -2105,6 +2156,28 @@ mod tests {
             energy += l * l + r * r;
         }
         assert!(energy > 0.01);
+    }
+
+    /// Issue #1217: with the pedal down every voice ties, so the oldest note must be the one
+    /// given up, not the one just played.
+    #[test]
+    fn a_full_pool_steals_the_oldest_voice_first() {
+        let mut piano = PianoLayer::new(48_000.0);
+        piano.set_damper_pedal(true, 100);
+        let first = 20u8;
+        let cap = MAX_PIANO_VOICES as u8;
+        for note in first..first + cap + 3 {
+            piano.note_on(note, 100);
+            piano.note_off(note);
+        }
+        let mut held: Vec<u8> = piano
+            .voices
+            .iter()
+            .filter(|v| v.active)
+            .map(|v| v.note)
+            .collect();
+        held.sort_unstable();
+        assert_eq!(held, (first + 3..first + cap + 3).collect::<Vec<_>>());
     }
 
     #[test]

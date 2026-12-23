@@ -67,8 +67,8 @@ pub fn entry_for_key(key: i32) -> u16 {
     entry_for_pitch_word(pitch_word(pitch_q16(key, 0, 0, 0, 0)))
 }
 
-/// Stand-in entry of the LLE runs that still execute **two** SY interrupts per two output frames
-/// (`nord-lle` `BindAtArm::with_pitch_entry`, `smp_stream`): half the firmware's ratio.
+/// Stand-in entry of runs that execute **two** SY interrupts per two output frames (`nord-lle`
+/// `--legacy-sy-two-isrs`, `smp_stream`): half the firmware's ratio.
 ///
 /// ASSUMED: fitted so that such a run plays the root key at the native rate; not what the
 /// hardware holds (that is [`entry_for_key`]).

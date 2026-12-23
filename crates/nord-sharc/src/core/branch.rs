@@ -91,7 +91,8 @@ impl Core {
                 let ret = self
                     .call_stack
                     .pop()
-                    .ok_or_else(|| self.fault(d.pc, &d.insn))?;
+                    .ok_or_else(|| self.fault(d.pc, &d.insn))?
+                    & super::pcstack::RTNADDR;
                 if rti {
                     self.return_from_interrupt();
                 }

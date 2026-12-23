@@ -33,11 +33,6 @@ def test_the_oracle_gets_the_same_script() -> None:
     assert fc.oracle_events(["5:cc:7:64"]) == ["--cc", "5:7:64"]
 
 
-def test_only_a_sample_program_gets_the_pitch_link() -> None:
-    assert cl.oracle_extra({"engines": ["sample"]}) == ("--sy-pitch-link",)
-    assert cl.oracle_extra({"engines": ["organ", "synth"]}) == ()
-
-
 def rich(f0: float) -> np.ndarray:
     return tone(f0) + tone(2 * f0, 0.05) + tone(3 * f0, 0.03)
 

@@ -26,6 +26,7 @@ impl LayerFxChain {
         self.delay_fx = src.delay_fx;
         self.delay_fx_variation = src.delay_fx_variation;
         self.delay_feedback = src.delay_feedback;
+        self.delay_feedback_knob = src.delay_feedback_knob;
         self.delay_mix = src.delay_mix;
         self.delay_rate_raw = src.delay_rate_raw;
         self.morph.delay_mix = src.morph.delay_mix;
@@ -163,6 +164,16 @@ mod tests {
         assert_eq!(dst.reverb_color, ReverbColor::Dark);
         assert_eq!(dst.comp_amount, 0.7);
         assert!(dst.bypass_reverb);
+    }
+
+    #[test]
+    fn copy_delay_settings_carries_the_feedback_knob_above_the_loop_ceiling() {
+        // GROUP / GLOBAL mode: `kDlyFbkAmt` 127 is 0.95 in the loop and 1.0 on the knob.
+        let mut src = LayerFxChain::new(48_000.0);
+        (src.delay_feedback, src.delay_feedback_knob) = (0.95, 1.0);
+        let mut dst = LayerFxChain::new(48_000.0);
+        dst.copy_delay_settings_from(&src);
+        assert_eq!((dst.delay_feedback, dst.delay_feedback_knob), (0.95, 1.0));
     }
 
     #[test]

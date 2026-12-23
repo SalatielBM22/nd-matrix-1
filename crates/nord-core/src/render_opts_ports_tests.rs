@@ -565,6 +565,19 @@ fn mod1_clock_is_off_by_default_and_reaches_every_fx_chain() {
 }
 
 #[test]
+fn delay_fb_chorus_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.delay_fb_chorus);
+    assert!(!FirmwareOptions::firmware_all().fx.delay_fb_chorus);
+    let o = FirmwareOptions::from_args(&args(&["--fx-delay-fb-chorus"])).unwrap();
+    assert!(o.fx.delay_fb_chorus && o.summary().contains("fx-delay-fb-chorus"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.delay_fb_chorus));
+    FirmwareOptions::default().apply_exact(&mut e);
+    assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.delay_fb_chorus));
+}
+
+#[test]
 fn mod_call_rate_is_off_by_default_and_reaches_every_fx_chain() {
     assert!(!FirmwareOptions::default().fx.mod_call_rate);
     assert!(!FirmwareOptions::firmware_all().fx.mod_call_rate);

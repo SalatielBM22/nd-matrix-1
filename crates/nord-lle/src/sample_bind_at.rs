@@ -10,7 +10,18 @@ use crate::sound_bind::PianoLayer;
 use crate::tiers::ArmTier;
 use nord_arm::machine::system::Message;
 use nord_core::lle_io::PanelEvent;
-use nord_core::sinc::step_join::standin_entry_for_key;
+use nord_core::sinc::step_join::{entry_for_key, standin_entry_for_key};
+use nord_sharc::runner::sy_rate::legacy_sy_two_isrs;
+
+/// The stand-in's pitch entry of `key`: the firmware's `FPACK` of the pitch word, or half that
+/// ratio with `legacy` (two SY interrupts per pass, ASSUMED, `standin_entry_for_key`).
+fn pitch_entry_for(key: u8, legacy: bool) -> u16 {
+    if legacy {
+        standin_entry_for_key(i32::from(key))
+    } else {
+        entry_for_key(i32::from(key))
+    }
+}
 
 /// Runs `inner`, calling [`bind_samples`] once before tick number `at` (0 = before the first).
 pub struct BindAtArm {
@@ -72,9 +83,8 @@ impl BindAtArm {
     }
 
     /// Writes the SY pitch entry `e` of slot 0 just before the GO of voice 0, from the last note on
-    /// (`standin_entry_for_key`). ASSUMED stand-in for runs without the voice cores' link to the SY
-    /// (`fw_route::sy_pitch`, `docs/research/sy-pitch-sport3.md`): half the firmware's entry, which
-    /// suits the two SY interrupts per pass of these runs.
+    /// ([`pitch_entry_for`]). ASSUMED stand-in for runs without the voice cores, whose link to the
+    /// SY (`crate::sy_pitch`) sends the entry itself.
     pub fn with_pitch_entry(mut self) -> Self {
         self.pitch_entry = true;
         self
@@ -150,7 +160,7 @@ impl ArmHost for BindAtArm {
                 if m.comm == SY_COMM && m.word1 == STATE_WORD0 && m.word2 == GO {
                     out.push(Message {
                         word1: PITCH_ENTRY0,
-                        word2: u32::from(standin_entry_for_key(i32::from(key))),
+                        word2: u32::from(pitch_entry_for(key, legacy_sy_two_isrs())),
                         ..m
                     });
                 }
@@ -212,6 +222,13 @@ impl ArmHost for BindAtArm {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_stand_in_entry_is_the_firmwares_unless_two_interrupts_are_asked_for() {
+        // FPACK of the pitch word of key 60, and half that ratio
+        assert_eq!(pitch_entry_for(60, false), 0x062C);
+        assert_eq!(pitch_entry_for(60, true), 0x0316);
+    }
     use nord_arm::machine::Machine;
 
     /// A booted machine with a loop `b .` at the reset vector; no sample manager, no flagged
@@ -292,8 +309,8 @@ mod tests {
         let got: Vec<(u32, u32)> = out.iter().map(|m| (m.word1, m.word2)).collect();
         assert_eq!(
             got,
-            [(0x92414, 1), (0x9354A, 0x316), (0x92414, GO)],
-            "key 60 is the entry 0x316 (ratio 0.241), before GO"
+            [(0x92414, 1), (0x9354A, 0x62C), (0x92414, GO)],
+            "key 60 is the entry 0x62C (ratio 0.482), before GO"
         );
     }
 

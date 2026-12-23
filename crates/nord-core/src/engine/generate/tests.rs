@@ -79,7 +79,9 @@ impl Stage4Engine {
             self.synth_b.render_frame(),
             self.synth_c.render_frame(),
         ];
-        self.apply_organ_swell(&mut raw_layers);
+        let swell = self.organ_swell_gains();
+        let [organ_a, organ_b, ..] = &mut raw_layers;
+        super::super::pedals::apply_organ_swell([organ_a, organ_b], swell);
         raw_layers
     }
 

@@ -142,7 +142,7 @@ Without images, `tests/default_digest.rs` pins the host samples of the default w
 
 A six note chord used SY words 0, 2, 4, 6, 8, 10 and PNO core 2 voice commands 0 to 5. With 44 held notes, PNO core 2 and ORG core 1 got 16 voice commands each and ORG core 2 got 12; SY word `0x50` first became non-zero with the 17th note and word `0xA0` with the 33rd. So voice `v` of core `c` is at frame word `80 c + 2 v` (EMPIRICAL, one program). Words 2 to 5 are voices 1 and 2, not synth layers B and C: the premise of [sample-sy-slots](sample-sy-slots.md) and of the `NS4_LLE_SY_LAYERS` ports does not hold.
 
-**Timing (ASSUMED).** The harness does not move `DM(0x93590)`, so one of the two SY frames of a bus tick reaches the ring, in both halves. In the Mellotron run the strongest spectral peaks of the two routes coincide (525, 788, 1052, 2367 Hz). With `--sy-pitch-link` the SY runs one interrupt per pass and each interrupt renders two frames ([sy-pitch-sport3](sy-pitch-sport3.md)).
+**Timing (ASSUMED).** The harness does not move `DM(0x93590)`, so one of the two SY frames of a bus tick reaches the ring, in both halves. In the Mellotron run the strongest spectral peaks of the two routes coincide (525, 788, 1052, 2367 Hz). Since 2026-12-22 the SY runs one interrupt per pass and each interrupt renders two frames, so the ring gets the whole SY stream and nothing is dropped; the paragraph above describes `--legacy-sy-two-isrs` ([sy-pitch-sport3](sy-pitch-sport3.md) s8).
 
 ## 6. The SMP unit is split over both FX cores
 
@@ -198,17 +198,28 @@ Probes (6,000 ticks, `firmware`): B3 lands only in the ungated chunk (`0xC0224` 
 | Smooth Lead host digest part | `76ef937fe51665c2`, RMS 0.005803 | `6c5f5276cd2caaa2`, RMS 0.006303 |
 | B3 Old Forest host digest part | `177d6b5b0da3939e` | the same |
 
-So the reverb of D455 does receive gated audio. It does not receive the ungated audio: FX core 1 reads `0xC04A8` / `0xC04B0` at `0x244D02` / `0x244D46` into a separate filter block (coefficients at `0xC2862` / `0xC286A`), which was not identified as a reverb send. The B3 program has its organ reverb on, so how the instrument adds it stays open.
+So the reverb of D455 does receive gated audio. It does not receive the ungated audio: FX core 1 reads `0xC04A8` / `0xC04B0` at `0x244D02` / `0x244D46` into a separate filter block (coefficients at `0xC2862` / `0xC286A`), which was not identified as a reverb send. The organ does not need that path: its reverb runs upstream, on PNO core 1 (below).
 
-**Why `--fx-reverb` does not change the organ.** The organ units (`L3`, `L9`, state rows `10, 11`) live in PNO core 1, not on the FX chip ([lle-program-reverb](lle-program-reverb.md) s6, [fx-reverb-leslie](fx-reverb-leslie.md): context `0xB0F28`). In the B3 Old Forest message dumps the ARM writes 40 distinct words to PNO core 1 `0xB0F00..0xB0FFF` with the option off, and `--fx-reverb 3` adds no word to PNO core 1: every extra word goes to FX core 1 (EMPIRICAL, 8,000 ticks). So the option installs reverb on the synth and piano buses only. Not checked: whether PNO core 1 runs the organ reverb in the harness, and how to change it there.
+**Why `--fx-reverb` does not change the organ.** The organ units (`L3`, `L9`, state rows `10, 11`) live in PNO core 1, not on the FX chip ([lle-program-reverb](lle-program-reverb.md) s6, [fx-reverb-leslie](fx-reverb-leslie.md): context `0xB0F28`). In the B3 Old Forest message dumps the ARM writes 40 distinct words to PNO core 1 `0xB0F00..0xB0FFF` with the option off, and `--fx-reverb 3` adds no word to PNO core 1: every extra word goes to FX core 1 (EMPIRICAL, 8,000 ticks). So the option installs reverb on the synth and piano buses only.
+
+**The organ reverb runs on PNO core 1 in the harness, and the program controls it.** Organ-only copies of two factory programs (`section_enable_i` = 4), the organ reverb enable rewritten locally, one note released at tick 7,000 of 24,000, `--fx-routing firmware --fx-reverb off`. Host RMS in dB over a tenth of the render starting at 40, 50, 60 and 80 % of it (EMPIRICAL):
+
+| Program (Spring, amount) | Reverb | 40 % | 50 % | 60 % | 80 % |
+|---|---|---:|---:|---:|---:|
+| B3 Old Forest (0.622) | on | -48.7 | -53.0 | -56.9 | -65.7 |
+| B3 Old Forest | off | -167.0 | -211.5 | -239.7 | -240.0 |
+| Vintage Vox J3 (0.244) | on | -81.5 | -85.2 | -87.6 | -91.7 |
+| Vintage Vox J3 | off | -89.4 | -106.2 | -124.1 | -240.0 |
+
+On B3 Old Forest, amount 127 also removes the dry attack, and type Cathedral gives a longer tail. The enable is bit 371 of the organ layer block's FX chain, which starts at file byte 173 of the `.ns4p` (`tools/ns4_inspect.py`, `decode_fx_payload`). How close this reverb is to the instrument's was not compared.
 
 ## Implications
 
-- Default off: the engine and its default digests are unchanged. `firmware` now carries organ, synth, sample and piano audio to FX core 1. It is not a complete oracle: FX core 2 runs only after a program change (s7), ungated organ audio gets no program reverb, and the SY and SMP timing drops half of their frames.
+- Default off: the engine and its default digests are unchanged. `firmware` now carries organ, synth, sample and piano audio to FX core 1. It is not a complete oracle: FX core 2 runs only after a program change (s7), `--fx-reverb` does not reach the organ (its reverb is the program's, on PNO core 1, s8), and the SY and SMP timing drops half of their frames.
 - Levels and spectra of the firmware route were not compared with a hardware or native reference. A native against LLE effect comparison should use gated programs (synth, sample) first.
 
 ## Follow-ups
 
 - A switch between two different stored programs, and which core later switches use (s7).
 - Frames per FX pass and the SY / SMP interrupt rate (OQ89).
-- Whether PNO core 1 runs the organ units' reverb in the harness (s8).
+- Compare the PNO core 1 organ reverb with the instrument (s8).

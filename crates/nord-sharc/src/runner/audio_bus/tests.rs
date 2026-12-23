@@ -240,3 +240,33 @@ fn port_routes_deliver_auxiliary_source_ports_and_validate_indices() {
     assert_eq!(bus.host.left, vec![0.0, 0.25]);
     assert_eq!(bus.host.right, vec![0.0, -0.25]);
 }
+
+#[test]
+fn the_link_runs_before_the_observer_and_outlives_it() {
+    use std::sync::{Arc, Mutex};
+    struct Note(Arc<Mutex<Vec<&'static str>>>, &'static str);
+    impl super::PassHook for Note {
+        fn before(&mut self, _: usize, _: &mut [Box<dyn BusNode>]) {
+            self.0.lock().unwrap().push(self.1);
+        }
+    }
+    struct Still;
+    impl BusNode for Still {
+        fn in_frames(&self) -> usize {
+            0
+        }
+        fn run_pass(&mut self, _: &[Frame]) -> Result<Vec<Frame>, String> {
+            Ok(vec![])
+        }
+    }
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let mut b = AudioBus::new(vec![Box::new(Still)], vec![]).unwrap();
+    b.set_pass_hook(Some(Box::new(Note(seen.clone(), "observer"))));
+    b.set_link_hook(Some(Box::new(Note(seen.clone(), "link"))));
+    b.run(1).unwrap();
+    b.set_pass_hook(None);
+    b.run(1).unwrap();
+    assert_eq!(*seen.lock().unwrap(), ["link", "observer", "link"]);
+    // a node with no core takes no link write
+    assert!(!Still.write_dm(0, &[1]));
+}

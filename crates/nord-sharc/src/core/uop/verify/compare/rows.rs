@@ -145,6 +145,7 @@ pub(in crate::core) fn nested_rows() -> Vec<Row> {
         "LoopFrame"."exit_in" => "loops": |c| c.loops[0].exit_in ^= 1;
         "LoopFrame"."skip_after" => "loops": |c| c.loops[0].skip_after ^= true;
         "LoopFrame"."cs_depth" => "loops": |c| c.loops[0].cs_depth ^= 1;
+        "LoopFrame"."top_high" => "loops": |c| c.loops[0].top_high ^= 1;
         "LoopFrame"."detached" => "loops": |c| c.loops[0].detached ^= true;
         "Pending"."slots" => "pending": |c| c.pending.as_mut().unwrap().slots ^= 1;
         "Pending"."target" => "pending": |c| c.pending.as_mut().unwrap().target ^= 1;

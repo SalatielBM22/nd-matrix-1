@@ -125,8 +125,8 @@ def test_the_oracle_runs_with_the_leslie_accelerator(tmp_path) -> None:
     result = fc.run_oracle(tmp_path, images, exe, r, "wet")
     assert result["rc"] == 3 and result["error"].strip() == "1"
     exe.write_text('#!/bin/sh\necho "$@" >&2\nexit 3\n')
-    result = fc.run_oracle(tmp_path, images, exe, r, "wet", extra=("--sy-pitch-link",))
-    assert result["error"].strip().endswith("--sy-pitch-link")
+    result = fc.run_oracle(tmp_path, images, exe, r, "wet", extra=("--extra",))
+    assert result["error"].strip().endswith("--extra")
 
 
 def test_an_organ_program_gets_the_swell_pedal_up_unless_the_script_moves_it() -> None:

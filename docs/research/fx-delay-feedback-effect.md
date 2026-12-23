@@ -40,6 +40,10 @@ Each stage rewrites its input buffer in place, and the delay writes dry plus rep
 - The delay's feedback all-pass words also change with the type (`c[-0xB]`, `c[-0xA]` of the delay context differ for Ensemble and Chorus; Flam also changes `c[-0x1A]`).
 - Factory use: 65 programs, of which Chorus 21, Space 22, Vibe 11, Flam 11, Ensemble 6 (per type; a program can appear in more than one row) ([data/fx-usage-census.csv](data/fx-usage-census.csv)).
 
+## Update 2026-12-22
+
+[fx-delay-chorus](fx-delay-chorus.md) answers follow-up 1 for `CHOR`: the stage is the Mod 2 chorus and it processes the dry signal too. It is ported as an opt-in.
+
 ## Implications
 
 - No code change. The engine's feedback effects stay as they are (ASSUMED).

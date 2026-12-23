@@ -172,6 +172,7 @@ impl<A: ArmHost> LleEngine<A> {
                 )?;
             }
         }
+        crate::sy_pitch::install(&mut bus, &names);
         Ok(Self {
             arm,
             bus,

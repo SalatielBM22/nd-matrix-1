@@ -33,8 +33,8 @@ Question: do the 2157x (FX, PNO, ORG) memory map, the SHARC+ status-register bit
 | `SRU_FS3` bits 29:25 | no field | `SPDIF_RX_I` | same |
 | `SRU_DAT5` bits 29:24 | `DIR_I` | no field | The 214xx hardware reference lists `DIR_I (29-24)` in `SRU_DAT5`; the model is right |
 | `STKY` writable bits (21489) | `0xF81FFFFF` (bits 3, 4, 10..16, 27..31 too) | only bits 0..2, 5..9, 17..20 are fields | the census diff measured the simulator keeping them; hardware behaviour is not in the XML. Unchanged |
-| `MODE1` on SHARC+ | stores every bit | no `CSEL` (bits 18:17), adds `SELPE`, `SINEST`, `IPERREN`, `DPERREN`, `SPERREN` (31..27); `MODE2` adds `SNEN` (0), `SLOWLOOP` (7), has no `IRQ0E..IRQ2E` | which bits a SHARC+ write keeps is not measured: ASSUMED (tagged in `sysregs.rs`) |
-| `PCSTK` on SHARC+ | plain address, empty `0x7FFFFFFF` | 26 bits: `ISINT` 25, `ISCALL` 24, `RTNADDR` 23..0 | the empty value is measured (VERIFIED), the flag bits of a live entry are not: ASSUMED |
+| `MODE1` on SHARC+ | stores every bit | no `CSEL` (bits 18:17), adds `SELPE`, `SINEST`, `IPERREN`, `DPERREN`, `SPERREN` (31..27); `MODE2` adds `SNEN` (0), `SLOWLOOP` (7), has no `IRQ0E..IRQ2E` | measured on the 21571 simulator: writes keep `0xF9E7FCFF` (MODE1) and `0x003801F9` (MODE2), VERIFIED ([sharc-mode-pcstk](sharc-mode-pcstk.md)) |
+| `PCSTK` on SHARC+ | plain address, empty `0x7FFFFFFF` | 26 bits: `ISINT` 25, `ISCALL` 24, `RTNADDR` 23..0 | measured on the 21571 simulator: a `CALL` entry is a plain address, a write keeps 32 bits, `RTS` uses 23..0, VERIFIED ([sharc-mode-pcstk](sharc-mode-pcstk.md)) |
 | `IRPTL`/`IMASK` bit numbers on SHARC+ | not checked here | `ILADI` 8, `PARI` 3, `ILOPI` 4, `SECI` 15, `RINSEQI` 20, `SOVFI` 7, `TMZHI` 11, `BKPI` 12 differ from the 21489 layout | owned by the interrupt-vector work (`core/vectors.rs`); recorded for it |
 | L1 gaps (21571) | flat `0x90000..0x100000` stores accesses between the four blocks | 96K of 448K normal words are populated | ASSUMED (tagged in `memory.rs`); the firmware was not seen to touch the gaps |
 
@@ -48,5 +48,5 @@ The XML gives no reset values for the core registers; the seven reset values of 
 
 ## Follow-ups
 
-* Bean `ns4-jyvo` (needs the CCES 21571 simulator): measure which MODE1/MODE2 bits a SHARC+ write keeps and the `ISCALL`/`ISINT` bits of `PCSTK`; then tag or fix the two ASSUMED items above.
+* MODE1/MODE2 write-readback and `PCSTK` were measured later: [sharc-mode-pcstk](sharc-mode-pcstk.md).
 * For the interrupt-vector work: the SHARC+ `IRPTL` bit names above.

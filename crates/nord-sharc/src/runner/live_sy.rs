@@ -4,8 +4,9 @@
 //! poll loop. The SY1SY2 image has no poll loop: its work is the audio interrupt (vector 17), which
 //! renders two output frames (`docs/research/sy-pitch-sport3.md`), and its command FIFO is re-armed
 //! by the FIFO reset interrupt (vector 13) (`docs/research/sy-smp-audio.md` s2, s3). One *pass* of
-//! this model is [`SyModel::isrs_per_pass`] interrupts: 2 by default, which is twice the hardware
-//! rate (ASSUMED, the first frame of each is tapped); at 1 both frames are tapped. Each interrupt is:
+//! this model is [`SyModel::isrs_per_pass`] interrupts: the SY takes 1 and both frames are tapped
+//! (`sy_rate`); the SMP and `--legacy-sy-two-isrs` take 2 and the first frame of each is tapped.
+//! Each interrupt is:
 //!
 //! | Step | What | Source |
 //! |---|---|---|
@@ -17,6 +18,7 @@
 use super::live_bus::BusTap;
 use super::live_smp;
 use super::sy_service_feed::{self, Ring, CHECKSUM_TEST, SERVICE_LOOP_TOP};
+use crate::audio_clock::FRAMES_PER_PASS;
 use crate::core::Core;
 use std::collections::VecDeque;
 
@@ -32,7 +34,7 @@ pub const FIFO_INDEX: u32 = 0x2400;
 /// EMPIRICAL: SY census 10 of 10 voice paced against 6 of 10 unpaced, SMP bit exact (D205);
 /// `docs/research/sy-fifo-pace-census.md`. The real ARM pair rate on the SY path is ASSUMED 1.
 pub const DEFAULT_PACE: usize = 1;
-/// FIFO feeds the live (engine) path delivers in bursts before it switches to [`DEFAULT_PACE`]:
+/// FIFO feeds, at one per audio frame, the live (engine) path delivers in bursts before it paces:
 /// the boot command groups need one interrupt (D275), the notes after them need pace 1 (D205).
 /// EMPIRICAL (D283): SMP note 60 at 260.9 Hz (261.6 Hz target, -4.6 cents) with a switch at feed
 /// 200, 271.2 Hz at feed 100 (too early), `golden-audio.md` s24; the boot log ends before feed ~200.
@@ -285,7 +287,9 @@ impl SyModel {
     }
 
     /// The model of a live (engine) SY or SMP node, D283: burst delivery while the boot commands
-    /// arrive, pace [`DEFAULT_PACE`] from the [`BOOT_LOG_FEEDS`]-th feed on. [`legacy_unpaced`]
+    /// arrive, then [`DEFAULT_PACE`] pairs per audio frame. Both are counted in passes: the burst
+    /// lasts [`BOOT_LOG_FEEDS`] / [`FRAMES_PER_PASS`] passes and a pass takes the same number of
+    /// pairs whether the chip serves it in one interrupt (SY, D1213) or two. [`legacy_unpaced`]
     /// keeps the burst for the whole run. Recorded replay nodes use [`Self::unpaced`] directly.
     pub fn live(self) -> Self {
         self.live_with(legacy_unpaced())
@@ -296,7 +300,11 @@ impl SyModel {
         if legacy {
             self.unpaced()
         } else {
-            self.unpaced().with_pace_after(BOOT_LOG_FEEDS, DEFAULT_PACE)
+            let isrs = self.isrs_per_pass.clamp(1, FRAMES_PER_PASS);
+            self.unpaced().with_pace_after(
+                BOOT_LOG_FEEDS * u64::from(isrs) / u64::from(FRAMES_PER_PASS),
+                DEFAULT_PACE * (FRAMES_PER_PASS / isrs) as usize,
+            )
         }
     }
 
