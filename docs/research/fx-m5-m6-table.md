@@ -62,7 +62,7 @@ Not done: M6 null of the response words against the oracle chain (needs the FX i
 1. With the vendor files: `fx_live_install` + `tools/fx_compressor_row.py chain` with `kCmpResponse` 1 words, record the null (expected -100 dB class like the row).
 2. Delay feedback filter / ping-pong words: port the feedback routine, then wire `kDlyFbkFilt` / `kDlyFbkPingPong` from `fx-small-id-laws.csv` and compare in the oracle.
 3. Per-unit Mod 1 call count (OQ38b): ARM run that installs the Mod 1 stage, then `tools/fx_mod1_pass_calls.py dispatch`.
-4. Cabinet B of the synth units; LP24 / HP24 A:25 clip; hardware clip for `comp_fast` polarity. The EQ 4-frame compare and the organ chip drive and cabinet are done (2026-12-22).
+4. Cabinet B of the synth units is done (2026-12-23, [fx-synth-cabinet](fx-synth-cabinet.md)). Open: LP24 / HP24 A:25 clip; hardware clip for `comp_fast` polarity. The EQ 4-frame compare and the organ chip drive and cabinet are done (2026-12-22).
 
 ## Reproduce
 

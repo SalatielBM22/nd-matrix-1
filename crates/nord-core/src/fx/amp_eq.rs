@@ -13,9 +13,10 @@ impl LayerFxChain {
             return false;
         };
         let drive_ui = fw_map::unit_to_ui(self.drive_amount);
+        let cab = self.synth_cab_taps(kind);
         match &mut self.fw_amp {
-            Some(st) if st.kind() == kind => st.set_drive(drive_ui),
-            slot => *slot = fw_amp_stage::FwAmpStage::new(kind, drive_ui),
+            Some(st) if st.matches(kind, cab) => st.set_drive(drive_ui),
+            slot => *slot = fw_amp_stage::FwAmpStage::with_cabinet(kind, drive_ui, cab),
         }
         match &mut self.fw_amp {
             Some(st) => {

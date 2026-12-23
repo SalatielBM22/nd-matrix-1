@@ -13,7 +13,7 @@
 
 use super::fw_amp_drive::{DriveTables, FwAmpDrive};
 use super::fw_amp_types::context_words;
-use super::fw_cabinet::FwCabinet;
+use super::fw_cabinet::{taps_for, FwCabinet, LEN};
 use super::fw_drive_tables::{A, B, C, C_CENTER};
 
 /// Amp drive stage plus the 4-frame buffers.
@@ -35,8 +35,18 @@ pub(super) struct FwAmpStage {
 impl FwAmpStage {
     /// Stage for amp type `kind` (`1..=6`) with `kAmpDrive = drive_ui` (`0..=127`), or `None` for a
     /// type that has no drive stage words.
+    #[cfg(test)]
     pub(super) fn new(kind: u8, drive_ui: f32) -> Option<Self> {
-        let mut cabinet = FwCabinet::new(kind)?;
+        Self::with_cabinet(kind, drive_ui, None)
+    }
+
+    /// [`Self::new`] with the cabinet response `taps` in place of the type's organ and piano one.
+    pub(super) fn with_cabinet(
+        kind: u8,
+        drive_ui: f32,
+        taps: Option<&'static [f32; LEN]>,
+    ) -> Option<Self> {
+        let mut cabinet = FwCabinet::with_taps(taps.or_else(|| taps_for(kind))?);
         // The first four frames feed the cabinet with the silent initial block.
         let silent = [[0.0; 2]; 4];
         let cabinet_out = cabinet.process_block4(silent);
@@ -54,8 +64,17 @@ impl FwAmpStage {
     }
 
     /// The type this stage was built for.
+    #[cfg(test)]
     pub(super) fn kind(&self) -> u8 {
         self.kind
+    }
+
+    /// Whether this stage was built for `kind` and the cabinet `taps` (`None`: the type's own).
+    pub(super) fn matches(&self, kind: u8, taps: Option<&'static [f32; LEN]>) -> bool {
+        self.kind == kind
+            && taps
+                .or_else(|| taps_for(kind))
+                .is_some_and(|t| self.cabinet.uses(t))
     }
 
     /// Moves the drive target (the stage's own smoother glides there).

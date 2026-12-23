@@ -38,9 +38,10 @@
 | Absolute level chain | 3, 25 (also the bus scale of 12) | `ns4-lvc1`, `ns4-gf6r`; ROADMAP 7b |
 | B3 Bass (and the Bass real time budget) | 16 | `ns4-4wzo`; ROADMAP 7b.3 |
 | Synth envelope and FM | 10, 18 | `ns4-xc7h`, `ns4-zasz`, `ns4-o000`; ROADMAP 7b.6 |
-| Cabinets (amp models, cabinet routine B) | none | `ns4-4p0s`; ROADMAP 7b.4 |
 | Delay effects | none | `ns4-0odt`; ROADMAP 7b.4 |
 | Sample layers | 2 (and layers B, C of 24) | `ns4-jejc`, `ns4-sbc1`; ROADMAP 7b.6 |
+
+Done since (2026-12-23): the synth units' cabinet, routine `0x122B1D`, is ported opt-in (`--fx-synth-cab`, [fx-synth-cabinet](fx-synth-cabinet.md)). The organ and piano cabinets and the Leslie processor were already ported.
 
 The rows below are unchanged from their last edit apart from the marker, so some statements in them may be out of date.
 

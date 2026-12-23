@@ -1346,6 +1346,10 @@ impl FirmwareOptions {
         o.fx.delay_line |= has("--fx-delay-line");
         o.fx.delay_fb_space |= has("--fx-delay-fb-space");
         o.fx.delay_fb_unit_rate |= has("--fx-delay-fb-rate");
+        if has(crate::render_opts_synth_cab::FLAG) {
+            crate::render_opts_synth_cab::check(wave_tables_env)?;
+            o.fx.synth_cab = true;
+        }
         o.fx.delay_analog_fw |= has("--fx-delay-analog");
         o.fx.delay_swing |= has("--fx-delay-swing");
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
@@ -1506,6 +1510,13 @@ impl FirmwareOptions {
         );
         crate::render_opts_fx_rate::apply_fx_rate_match(engine, self.fx_rate_match);
         crate::render_opts_fx_rate::apply_fx_idle_skip(engine, self.fx_idle_skip);
+        crate::render_opts_synth_cab::apply(
+            engine,
+            self.fx.synth_cab,
+            std::env::var(crate::render_opts_wave::WAVE_TABLES_ENV)
+                .ok()
+                .as_deref(),
+        );
         apply_b3_tail(engine, self.b3_tail);
         crate::render_opts_organ_click::apply_organ_key_click(engine, self.organ_key_click);
         crate::render_opts_organ_click::apply_b3_wheel_law(engine, self.b3_wheel_law);
@@ -2287,6 +2298,7 @@ impl FirmwareOptions {
             (self.fx.delay_line, "fx-delay-line"),
             (self.fx.delay_fb_space, "fx-delay-fb-space"),
             (self.fx.delay_fb_unit_rate, "fx-delay-fb-rate"),
+            (self.fx.synth_cab, "fx-synth-cab"),
             (self.fx.delay_analog_fw, "fx-delay-analog"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
             (self.fx.delay_swing, "fx-delay-swing"),
