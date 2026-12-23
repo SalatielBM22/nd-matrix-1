@@ -178,4 +178,24 @@ mod tests {
         assert_eq!(render(true, 0), render(false, 0));
         assert_ne!(render(true, 3), render(false, 3));
     }
+
+    #[test]
+    fn multi_and_super_without_p_words_ignore_the_unison_knob() {
+        use crate::synth::{FwStage, SynthChain, SynthLayer, SynthOscMode};
+        for (category, wave, stage) in [(5, 0, FwStage::Multi), (6, 2, FwStage::Super24)] {
+            let render = |unison| {
+                let mut s = SynthLayer::new(48_000.0);
+                s.chain = SynthChain::FirmwareStrip;
+                s.osc_mode = SynthOscMode::Analog;
+                s.strip_stage = Some(stage);
+                s.p_table = None;
+                s.stage_unison_words = stage_unison(type_of(category, wave).unwrap());
+                s.stage_unison = true;
+                s.unison = unison;
+                s.note_on(60, 100);
+                (0..4_000).map(|_| s.render_frame()).collect::<Vec<_>>()
+            };
+            assert_eq!(render(0), render(3), "{stage:?}");
+        }
+    }
 }

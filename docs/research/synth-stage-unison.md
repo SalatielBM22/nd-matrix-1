@@ -10,6 +10,7 @@
 |---|---|---|
 | Words | Unison reaches the P block as `a` (lane weights and `P[16]`) and `b` (lane and second-oscillator detune) | VERIFIED (ARM run, synth-p-writer s4) |
 | `a = b = Unison` | the saw type rows with this mapping equal the LLE words at Unison 0..3, ratios, weights and gain (`the_saw_mix_equals_the_words_the_lle_holds`); SUPER at Unison 3 holds the `a = 3` weights in the LLE | VERIFIED for those captures; ASSUMED for the other stage types |
+| Noise stages (types 46 to 48) | The four lane states share one noise seed, so Unison is mono and about 2.3 dB louder | ASSUMED, open |
 | Single-oscillator stages | Unison 1: two lanes 2 cents apart, mixed by `cos, sin(pi / 8)`. Unison 2, 3: a second oscillator pair, `P[16]` down 3 dB | VERIFIED words |
 | MULTI, SUPER | the same rows enter the existing word-fed stages | VERIFIED words |
 

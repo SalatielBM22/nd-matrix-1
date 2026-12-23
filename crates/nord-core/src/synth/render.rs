@@ -413,8 +413,16 @@ impl SynthLayer {
                         .stage_unison_words
                         .as_ref()
                         .filter(|_| self.stage_unison && uni_level > 0);
+                    // MULTI and SUPER read the Unison rows as `StageWords`, never as lane weights:
+                    // without the P words (`--synth-p off` / `fitted`) they ignore the knob.
+                    let lanes = |s: &FwStage| {
+                        !matches!(
+                            s,
+                            FwStage::Multi | FwStage::Super | FwStage::Super1 | FwStage::Super24
+                        )
+                    };
                     if let Some(stage) =
-                        stage_osc.filter(|_| unison.is_some() && stage_words.is_none())
+                        stage_osc.filter(|s| unison.is_some() && stage_words.is_none() && lanes(s))
                     {
                         let mix = &unison.expect("filtered above").mix[uni_level];
                         let mut s = [0.0f32; 4];
