@@ -219,6 +219,8 @@ cargo test -p nord-core --lib fx::fw_
 
 **Routine B is the Leslie cabinet (VERIFIED, 2026-12-22).** `0x122B1D` (FX core 2), `0x123491` (FX core 1) and `0x1237F8` (PNO core 1) are the same 284 short words. The PNO copy is the organ unit's Leslie row, ported word for word as `fx/fw_leslie_callee.rs` ([fx-leslie](fx-leslie.md) s7), so there is nothing left to model. Routine A is also identical in its three copies (256 words compared).
 
+**Update 2026-12-23:** the synth units install the same code as their cabinet, with their own words. The "second buffer" is the same channel's input delayed ([fx-synth-cabinet](fx-synth-cabinet.md)).
+
 ```bash
 python -I tools/fx_cabinet_copies.py FX/core2_sram.bin FX/core1_sram.bin PNO/core1_sram.bin
 ```

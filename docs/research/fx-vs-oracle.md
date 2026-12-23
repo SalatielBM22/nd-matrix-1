@@ -261,7 +261,7 @@ The live stage output replaces the FX bus, and every type gives the same chain g
 ## 9. Follow-ups
 
 - OQ38: real Mod 1 call count (amp drive 127 is closed, [fx-amp-drive-127](fx-amp-drive-127.md)).
-- Leslie needs the PNO lane installed on the SHARC oracle; the synth units' cabinet routine B is not measured ([fx-amp-pno-lane](fx-amp-pno-lane.md) s3).
+- Leslie needs the PNO lane installed on the SHARC oracle; the synth units' cabinet routine B is measured since 2026-12-23 ([fx-synth-cabinet](fx-synth-cabinet.md)).
 - Wire the synth unit's own EQ words at `2 F` ([fx-eq-words](fx-eq-words.md) s8).
 - Wire `FwDelay`; port the delay feedback FX.
 

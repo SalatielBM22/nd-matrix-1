@@ -118,6 +118,8 @@ mod fw_rvbm_words;
 pub(crate) mod fw_short_float;
 mod fw_spin;
 mod fw_stage;
+pub(crate) mod fw_synth_cab;
+mod fw_synth_cab_data;
 mod fw_tone_stack;
 mod fw_vibe;
 mod fw_vibe_stage;
@@ -482,6 +484,9 @@ pub struct LayerFxChain {
     fw_mod2_live: modulation::Mod2Live,
     fw_comp: Option<fw_stage::FwCompressorStage>,
     fw_amp: Option<fw_amp_stage::FwAmpStage>,
+    /// The synth units' cabinets from the user's update file (`firmware_fx.synth_cab`), handed in
+    /// at setup time.
+    synth_cabs: Option<&'static fw_synth_cab::SynthCabs>,
     /// Runs the firmware amp stage at the DSP frame rate (`set_fx_rate_match`), default on (D176)
     /// when the host rate is supported.
     fw_rate_match: Option<Box<RateMatch>>,
@@ -677,6 +682,7 @@ impl LayerFxChain {
             fw_mod2_live: modulation::Mod2Live::None,
             fw_comp: None,
             fw_amp: None,
+            synth_cabs: None,
             fw_rate_match: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_rate_match_rvb: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),
             fw_rate_match_tone: RateMatch::supports(fs).then(|| Box::new(RateMatch::new(fs))),

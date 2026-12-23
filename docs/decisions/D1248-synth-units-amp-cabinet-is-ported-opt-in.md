@@ -1,0 +1,9 @@
+### D1248. The synth units' amp cabinet is ported opt-in, read from the update file
+
+- **Status:** proposed 2026-12-23 (decided when the PR is merged)
+- **Decided by:** the owner asked for the port behind an opt-in switch with default audio bit identical; the merge decides.
+- **Context:** The synth FX units install cabinet routine `0x122B1D` at `2F` with their own words. Synth layers ran the organ unit's measured cabinet (ASSUMED). The routine is a 130 lag FIR plus a delayed cascade of twelve biquads, verified against `sharc-fx`, and at the same frequency about 6 dB louder ([fx-synth-cabinet](../research/fx-synth-cabinet.md)).
+- **Decision:** `--fx-synth-cab` (`FirmwareFx::synth_cab`, off, not in `ALL`) gives the synth chains this cabinet. Its words are read from the user's OS update file by content hash. The `2F` response is band limited and decimated once into the existing 400 tap convolver. The level is ported as the words say. Without a readable file the flag is an error.
+- **Why:** D22: a 6 dB change on synth layers needs guard numbers and approval. D128: the words are firmware data. The convolver at `F` adds no work on the audio path and matches the `2F` response within 0.12 dB up to 12 kHz.
+- **Alternatives:** Commit measured impulse responses like the organ cabinets (rejected: new class C data, D128). Run the whole synth amp stage at `2F` (rejected for now: needs a second rate converter; the drive sections give the same response in Hz for types 1 to 5). Normalise the level to the organ cabinet (rejected: no evidence for it). 512 taps (rejected: grows every FX chain for 0.4 dB in one notch 62 dB under the peak).
+- **Impact:** `fx/fw_synth_cab*.rs`, `render_opts_synth_cab.rs`, `FirmwareFx`, `sharc-fx` (`--pre`, `--fir-accel`), `tools/fx_synth_cabinet.py`; [effects-and-routing](../specs/effects-and-routing.md) s4.0e, ROADMAP. Default render unchanged.
