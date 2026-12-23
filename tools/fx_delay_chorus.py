@@ -18,13 +18,13 @@ from __future__ import annotations
 
 import argparse
 import math
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from fx_delay_rig import DLY_DRY, Edits, delay_edits, run_oracle
 
 # Delay type -> (Mod 2 type, `kFx2Rate`, `kFx2Amt` at feedback 0). VERIFIED by `words`.
 VARIANTS = {6: (4, 32, 64), 7: (5, 85, 100)}
@@ -33,8 +33,6 @@ ROUTINES = (0x123798, 0x1238EB)  # Mod 2 CHOR and its variation on FX core 1
 # The context words of a chorus record, relative to its state pointer.
 CONTEXT = range(-0x20, 0x40)
 RECORD_STATE = 2  # word of the state pointer in a stage record
-DLY_DRY = 0xC1D0A + 4  # delay context `c[4]` of the synth unit 0: the dry gain target
-EDIT, ENABLE = 8_000_000, 40_000_000  # instruction windows of an edit and of an enable
 
 
 def amount(delay_type: int, feedback: int) -> int:
@@ -66,27 +64,6 @@ def bursts_end(levels: list[float], floor: float = 0.02) -> int:
     peak = max(map(abs, levels), default=0.0)
     hot = [i for i, x in enumerate(levels) if abs(x) > floor * peak] if peak else []
     return hot[-1] + 1 if hot else 0
-
-
-class Edits:  # pragma: no cover - needs the booted firmware
-    """Effect edits of one unit, keeping every written word."""
-
-    def __init__(self, rig, unit: int):
-        self.rig = rig
-        self.address, _ = rig.reset(unit, True)
-        self.words: dict[int, int] = {}
-
-    def set(self, name: str, value: int) -> None:
-        window = ENABLE if name.endswith("Enable") else EDIT
-        for m in self.rig.set(self.address, "Edt_Effects_" + name, value, window):
-            self.words[m.dm_word] = m.word2
-
-
-def delay_edits(rig, unit: int, delay_type: int) -> Edits:  # pragma: no cover - firmware
-    e = Edits(rig, unit)
-    e.set("kDlyFbFxType", delay_type)
-    e.set("kDlyEnable", 1)
-    return e
 
 
 def mod2_edits(rig, unit: int, delay_type: int) -> Edits:  # pragma: no cover - firmware
@@ -132,7 +109,7 @@ def words_report(rig, unit: int, values: list[int]) -> int:  # pragma: no cover 
     return failed
 
 
-def wiring_report(rig, image: Path, sharc: Path) -> int:  # pragma: no cover - firmware
+def wiring_report(rig, ns) -> int:  # pragma: no cover - firmware
     """A 200 frame burst through both records: what the chorus adds to the delay output."""
     import fx_oracle_live as live
     import numpy as np
@@ -143,30 +120,19 @@ def wiring_report(rig, image: Path, sharc: Path) -> int:  # pragma: no cover - f
     tone = 0.5 * np.sin(2 * np.pi * 1000 * np.arange(200) / live.FRAME_RATE)
     sig[lead * 4 : lead * 4 + 200] = tone[:, None]
     ends, peaks = {}, {}
-    with tempfile.TemporaryDirectory() as tmp:
-        live.write_wav(Path(tmp) / "in.wav", sig)
-        for name, delay_type, extra in (
-            ("off", 0, []),
-            ("chor", 6, []),
-            ("chor, delay dry gain 0", 6, [(DLY_DRY, live.f32(0.0))]),
-        ):
-            e = delay_edits(rig, 0, delay_type)
-            e.set("kDlyMix", 64)
-            words = live.null_chain() + [(live.MASTER, live.F_ONE)]
-            words += sorted(e.words.items()) + extra
-            script = Path(tmp) / "words.script"
-            script.write_text("".join(f"0 0x{a:x} 0x{w:x}\n" for a, w in words))
-            out = Path(tmp) / "out.wav"
-            subprocess.run(
-                [str(sharc), str(image), "--core", "1", "--passes", str(len(sig) // 4)]
-                + ["--script", str(script), "--in-wav", str(Path(tmp) / "in.wav")]
-                + ["--wav", str(out)],
-                check=True,
-                capture_output=True,
-            )
-            left = [float(x) for x in live.read_wav(out)[lead * 4 :, 0]]
-            ends[name], peaks[name] = bursts_end(left), max(map(abs, left))
-            print(f"{name}: output ends at frame {ends[name]}, peak {peaks[name]:.5f}")
+    for name, delay_type, extra in (
+        ("off", 0, []),
+        ("chor", 6, []),
+        ("chor, delay dry gain 0", 6, [(DLY_DRY, live.f32(0.0))]),
+    ):
+        e = delay_edits(rig, 0, delay_type)
+        e.set("kDlyMix", 64)
+        words = live.null_chain() + [(live.MASTER, live.F_ONE)]
+        words += sorted(e.words.items()) + extra
+        out = run_oracle(ns, words, sig)
+        left = [float(x) for x in out[lead * 4 :, 0]]
+        ends[name], peaks[name] = bursts_end(left), max(map(abs, left))
+        print(f"{name}: output ends at frame {ends[name]}, peak {peaks[name]:.5f}")
     ok = ends["chor"] > ends["off"] and peaks["chor, delay dry gain 0"] == 0.0
     print("the chorus processes the delay output, dry included" if ok else "NOT as expected")
     return 0 if ok else 1
@@ -188,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI
 
     rig = fx_enable.Rig(ns.code, ns.sram, ns.cache, ns.params)
     if ns.command == "wiring":
-        return wiring_report(rig, ns.image, ns.sharc)
+        return wiring_report(rig, ns)
     values = sorted({*range(0, 128, ns.step), 127})
     return 1 if words_report(rig, ns.unit, values) else 0
 

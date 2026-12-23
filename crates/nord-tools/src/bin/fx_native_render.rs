@@ -2,7 +2,8 @@
 //! `lle_engine_run --wav`: stereo WAV at the LLE host rate, optionally with every effect off.
 //!
 //! Usage: `cargo run --release -p nord-tools --bin fx_native_render -- <backup.ns4b>
-//! <entry substring> <out.wav> [--dry] [--note N] [--velocity V] [--on S] [--off S] [--length S]`
+//! <entry substring> <out.wav> [--dry] [--note N] [--velocity V] [--on S] [--off S] [--length S]
+//! [--reverb-sharc-bounds]` (`FirmwareFx::reverb_sharc_bounds`)
 
 use nord_core::cbin::{CbinFile, Ns4BackupArchive};
 use nord_core::midi::MidiEvent;
@@ -17,6 +18,13 @@ use std::fs::File;
 /// VERIFIED: hardware audio rate the LLE host frames run at (`docs/research/lle-fx-routing.md`,
 /// `lle-program-reverb.md`), here only so both WAVs share a time axis.
 const RATE: f32 = 43_402.34;
+
+/// The engine options: the default, plus the opt-ins named on the command line.
+fn options(args: &[String]) -> FirmwareOptions {
+    let mut o = FirmwareOptions::default();
+    o.fx.reverb_sharc_bounds = args.iter().any(|a| a == "--reverb-sharc-bounds");
+    o
+}
 
 /// Frame of `seconds` on the WAV time axis.
 fn at(seconds: f32) -> usize {
@@ -54,14 +62,7 @@ fn main() -> Result<(), String> {
         dry(&mut prog);
     }
     println!("{name} [{}]", summary(&mut prog));
-    let mut engine = build_engine_at(
-        RATE,
-        &prog,
-        &refs,
-        &pianos,
-        &synths,
-        &FirmwareOptions::default(),
-    );
+    let mut engine = build_engine_at(RATE, &prog, &refs, &pianos, &synths, &options(&args));
     let note = number("--note", 60.0) as u8;
     let velocity = number("--velocity", 100.0) as u8;
     let events = [
@@ -89,6 +90,16 @@ fn main() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_reverb_bounds_are_opt_in() {
+        assert!(!options(&[]).fx.reverb_sharc_bounds);
+        assert!(
+            options(&["--reverb-sharc-bounds".into()])
+                .fx
+                .reverb_sharc_bounds
+        );
+    }
 
     #[test]
     fn seconds_map_to_host_frames() {

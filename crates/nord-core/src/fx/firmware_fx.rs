@@ -176,6 +176,11 @@ pub struct FirmwareFx {
     /// engine's effect on the repeats. Not on organ layers. Not in `FX_PORT_NAMES`, not in `ALL`,
     /// off by default.
     pub delay_fb_space: bool,
+    /// Opt-in: the delay feedback effect `VIBE` as the stage the firmware installs after the delay,
+    /// three swept all-passes per channel on the whole delay output (`fw_delay_vibe`), in place of
+    /// the engine's effect on the repeats. Not on organ layers. Not in `FX_PORT_NAMES`, not in
+    /// `ALL`, off by default.
+    pub delay_fb_vibe: bool,
     /// Opt-in: what `kDlyMode` Analog does in the firmware (`fw_delay_analog`), in place of the
     /// engine's `tanh` and 80 ms slew: a soft asymmetric saturation of the line write, a low-pass
     /// on the wet output (cutoff per engine type) and a 75 ms time glide (the organ unit's; ASSUMED
@@ -234,6 +239,11 @@ pub struct FirmwareFx {
     /// delay output (dry included) instead of the engine's effect on the repeats
     /// (`fx/fw_delay_chorus.rs`). Off by default and in `ALL`: no hardware recording yet.
     pub delay_fb_chorus: bool,
+    /// Opt-in: the multi-tap reverb (`reverb`, `kRvbType` 2..11) wraps its delay line index as a
+    /// SHARC+ does (`ReverbMulti::set_signed_bounds`,
+    /// `docs/research/fx-rvbmulti-bounds.md`). Changes the echo pattern audibly. Not in
+    /// `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub reverb_sharc_bounds: bool,
 }
 
 impl Default for FirmwareFx {
@@ -291,6 +301,7 @@ impl FirmwareFx {
         delay_fb_filter: false,
         delay_line: false,
         delay_fb_space: false,
+        delay_fb_vibe: false,
         delay_fb_unit_rate: false,
         delay_analog_fw: false,
         delay_ping_pong: false,
@@ -303,6 +314,7 @@ impl FirmwareFx {
         mod1_clock: false,
         mod_call_rate: false,
         delay_fb_chorus: false,
+        reverb_sharc_bounds: false,
         synth_cab: false,
     };
 
@@ -345,6 +357,7 @@ impl FirmwareFx {
         delay_fb_filter: true,
         delay_line: false,
         delay_fb_space: false,
+        delay_fb_vibe: false,
         delay_fb_unit_rate: false,
         delay_analog_fw: false,
         delay_ping_pong: false,
@@ -357,6 +370,7 @@ impl FirmwareFx {
         mod1_clock: false,
         mod_call_rate: false,
         delay_fb_chorus: false,
+        reverb_sharc_bounds: false,
         synth_cab: false,
     };
 }

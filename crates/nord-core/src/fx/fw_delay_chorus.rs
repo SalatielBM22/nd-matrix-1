@@ -88,15 +88,6 @@ impl LayerFxChain {
             && !self.organ_unit
     }
 
-    /// `kDlyFbkAmt` as set: the loop's `delay_feedback` stops at 0.95, the knob does not.
-    fn delay_knob(&self) -> f32 {
-        if self.delay_feedback == self.delay_feedback_knob.min(0.95) {
-            self.delay_feedback_knob
-        } else {
-            self.delay_feedback // set directly, not by a program or morph
-        }
-    }
-
     /// The stage after the delay: passes `frame` through unchanged unless the chorus is active.
     #[inline]
     pub(super) fn process_delay_chorus(&mut self, frame: [f32; 2]) -> [f32; 2] {

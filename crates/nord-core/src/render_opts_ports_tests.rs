@@ -519,6 +519,17 @@ fn delay_fb_space_is_off_by_default_and_reaches_every_fx_chain() {
 }
 
 #[test]
+fn delay_fb_vibe_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.delay_fb_vibe);
+    assert!(!FirmwareOptions::firmware_all().fx.delay_fb_vibe);
+    let o = FirmwareOptions::from_args(&args(&["--fx-delay-fb-vibe"])).unwrap();
+    assert!(o.fx.delay_fb_vibe && o.summary().contains("fx-delay-fb-vibe"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.delay_fb_vibe));
+}
+
+#[test]
 fn spring_color_is_off_by_default_and_reaches_every_fx_chain() {
     assert!(!FirmwareOptions::default().fx.spring_color);
     let o = FirmwareOptions::from_args(&args(&["--fx-spring-color"])).unwrap();
@@ -588,4 +599,22 @@ fn mod_call_rate_is_off_by_default_and_reaches_every_fx_chain() {
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod_call_rate));
     FirmwareOptions::default().apply_exact(&mut e);
     assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.mod_call_rate));
+}
+
+#[test]
+fn reverb_sharc_bounds_is_opt_in_and_reaches_the_layer_chains() {
+    let mut e = Stage4Engine::new(48_000.0);
+    let off = from_args_no_env(&args(&["--firmware-fx"])).unwrap();
+    assert!(!off.fx.reverb_sharc_bounds, "not in ALL");
+    let on = from_args_no_env(&args(&["--fx-reverb-sharc-bounds"])).unwrap();
+    on.apply_exact(&mut e);
+    assert!(e
+        .fx_chains
+        .iter()
+        .all(|c| c.firmware_fx.reverb_sharc_bounds));
+    off.apply_exact(&mut e);
+    assert!(e
+        .fx_chains
+        .iter()
+        .all(|c| !c.firmware_fx.reverb_sharc_bounds));
 }

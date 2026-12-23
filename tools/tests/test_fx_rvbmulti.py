@@ -92,3 +92,16 @@ def test_the_oracle_runs_the_wrapper_with_the_bounds_rule_of_the_pins(monkeypatc
     monkeypatch.setattr(rm.fo, "run_oracle", fake)
     rm.run_oracle("img.bin", "sharc-fx", [[0] * 8], {})
     assert "--cb-unsigned32" in seen["args"]
+
+
+def test_the_oracle_can_run_the_rules_of_the_chip(monkeypatch):
+    seen = {}
+
+    def fake(image, binary, rt, cases, dumps):
+        seen["args"] = rm.fo.oracle_args(image, rt, cases, dumps)
+        return ""
+
+    monkeypatch.setattr(rm.fo, "run_oracle", fake)
+    rm.run_oracle("img.bin", "sharc-fx", [[0] * 8], {}, rm.SHARC_PLUS_FLAGS)
+    assert "--sharc-plus" in seen["args"]
+    assert "--cb-unsigned32" not in seen["args"]
