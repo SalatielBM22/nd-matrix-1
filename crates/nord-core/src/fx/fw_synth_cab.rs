@@ -265,10 +265,18 @@ pub(crate) mod tests {
         let reference = run(&mut plain);
         assert_eq!(run(&mut off), reference, "switch off: bit identical");
         assert_ne!(run(&mut on), reference);
+        let synth = synthetic_cabs().taps(1).copied();
+        let stage_runs_the_organ_cab = |fx: &LayerFxChain| {
+            let stage = fx.fw_amp.as_ref().expect("the firmware amp stage runs");
+            stage.matches(1, None)
+        };
+        assert!(synth.is_some() && !stage_runs_the_organ_cab(&on));
         on.firmware_fx.synth_cab = false;
-        let mut again = chain(false);
-        assert_eq!(run(&mut on).len(), run(&mut again).len());
-        assert!(on.synth_cab_taps(1).is_none());
+        run(&mut on);
+        assert!(
+            stage_runs_the_organ_cab(&on),
+            "the running stage was rebuilt"
+        );
     }
 
     #[test]

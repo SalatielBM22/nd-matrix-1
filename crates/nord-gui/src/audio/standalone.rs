@@ -38,6 +38,26 @@ pub fn standalone_options(args: &[String]) -> Result<FirmwareOptions, String> {
 mod tests {
     use super::*;
 
+    /// The standalone moves firmware switches with `apply_exact`, which reads no file: the synth
+    /// cabinets (D1248) must already be in the engine `standalone_engine` returns. Needs the user's
+    /// OS update file.
+    #[test]
+    fn the_synth_cabinet_switch_changes_the_standalone_sound() {
+        if std::env::var("NS4_WAVE_TABLES").is_err() {
+            return;
+        }
+        let render = |args: &[&str]| {
+            let args: Vec<String> = args.iter().map(|a| (*a).to_string()).collect();
+            let mut e = standalone_engine(48_000.0);
+            standalone_options(&args).unwrap().apply_exact(&mut e);
+            e.layer_levels[4].base = 0.9;
+            e.fx_chains[4].amp_cabinet = nord_core::fx::AmpCabinet::Twin;
+            e.synth_a.note_on(60, 100);
+            (0..4096).map(|_| e.render_frame()).collect::<Vec<_>>()
+        };
+        assert_ne!(render(&[]), render(&["--fx-synth-cab"]));
+    }
+
     #[test]
     fn start_up_levels_match_the_panel_defaults() {
         let e = standalone_engine(48_000.0);

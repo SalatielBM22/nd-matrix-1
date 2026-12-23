@@ -383,7 +383,7 @@ The equation is VERIFIED against `sharc-fx` (-108 dB or better for JC and Small;
 
 The engine runs its amp stage at `F`, so at load time the `2F` response is band limited by a windowed sinc half band and decimated into the 400 taps of the existing convolver (`fx/fw_synth_cab.rs`). ASSUMED: the firmware's own step back to `F` is not traced. Error against the `2F` response: 0.12 dB up to 12 kHz, 0.4 dB up to 18 kHz.
 
-`FirmwareFx::synth_cab` is false by default and in `ALL`. The flag without a readable update file is an error. `FirmwareOptions::apply_to` (setup time) reads the file and hands the cabinets to the synth chains; `apply_exact` only moves the switch. Organ and piano chains are not affected. It only acts while `FirmwareFx::amp` is on.
+`FirmwareFx::synth_cab` is false by default and in `ALL`. The flag without a readable update file is an error. `FirmwareOptions::apply_to` and `Stage4Engine::reserve_audio_stages` (setup time; the standalone and the plugin call the latter) read the file and hand the cabinets to the synth chains; `apply_exact` only moves the switch. Organ and piano chains are not affected. It only acts while `FirmwareFx::amp` is on.
 
 ### 4.1 EQ gain per count
 

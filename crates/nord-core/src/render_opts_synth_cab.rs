@@ -19,12 +19,18 @@ pub(crate) fn check(env: Option<&str>) -> Result<(), String> {
     }
 }
 
-/// With the switch on, reads the cabinets (once per file) and hands them to the three synth chains.
-/// Setup time only; without a usable file the chains keep the organ and piano cabinet.
+/// With the switch on, hands the cabinets to the synth chains ([`attach`]).
 pub(crate) fn apply(engine: &mut Stage4Engine, on: bool, env: Option<&str>) {
-    if !on {
-        return;
+    if on {
+        attach(engine, env);
     }
+}
+
+/// Reads the cabinets (once per file) and hands them to the three synth chains, where they wait for
+/// the switch: a real-time host moves it with `apply_exact` on the audio thread, which reads no file,
+/// so `Stage4Engine::reserve_audio_stages` calls this while the engine is built. Setup time only;
+/// without a usable file the chains keep the organ and piano cabinet.
+pub(crate) fn attach(engine: &mut Stage4Engine, env: Option<&str>) {
     let Ok(Some(cabs)) = fw_synth_cab::load(env) else {
         return;
     };
@@ -67,6 +73,24 @@ mod tests {
             (0..2048).map(|_| e.render_frame()).collect::<Vec<_>>()
         };
         assert_eq!(render(false), render(true));
+    }
+
+    /// The standalone and the plugin build the engine, then move the switch with `apply_exact`.
+    /// Needs the user's OS update file.
+    #[test]
+    fn a_reserved_engine_takes_the_switch_from_apply_exact() {
+        if std::env::var("NS4_WAVE_TABLES").is_err() {
+            return;
+        }
+        let mut e = Stage4Engine::new(48_000.0);
+        e.reserve_audio_stages();
+        assert!(e.fx_chains.iter().all(|c| c.synth_cab_taps(1).is_none()));
+        let mut o = FirmwareOptions::default();
+        o.fx.synth_cab = true;
+        o.apply_exact(&mut e);
+        for (i, c) in e.fx_chains.iter().enumerate() {
+            assert_eq!(c.synth_cab_taps(1).is_some(), i >= 4, "chain {i}");
+        }
     }
 
     /// Needs the user's OS update file, like the other file-gated tests here.
