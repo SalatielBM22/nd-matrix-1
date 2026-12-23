@@ -58,7 +58,9 @@ def oracle(image: str, binary: Path, rvb_type: int, frames, amount: int, trace: 
     from fx_rvbmulti import CTX, END, PC
 
     sets = {"I0": IN_ADDR, "I1": CTX, "M0": 0, "M1": 1, "M2": 2, "M9": 1, "M10": 2}
-    rt = fo.Routine("rvbmulti", PC, END, sets, lambda *_: None, lambda *_: {}, mem0)
+    rt = fo.Routine(
+        "rvbmulti", PC, END, sets, lambda *_: None, lambda *_: {}, mem0, rm.ORACLE_FLAGS
+    )
     dumps = {IN_ADDR + k for k in range(8)}
     cases = [{IN_ADDR + k: w for k, w in enumerate(f)} for f in frames]
     return fo.run_oracle(image, binary, rt, cases, dumps, trace=trace)

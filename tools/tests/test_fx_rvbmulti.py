@@ -80,3 +80,15 @@ def test_main_instance_prints_csv(tmp_path, capsys):
     assert rm.main(["instance", str(img), "--core", "2"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "core,row,ctx,word" and out[1] == "2,0,0,0x000c1a94"
+
+
+def test_the_oracle_runs_the_wrapper_with_the_bounds_rule_of_the_pins(monkeypatch):
+    seen = {}
+
+    def fake(image, binary, rt, cases, dumps):
+        seen["args"] = rm.fo.oracle_args(image, rt, cases, dumps)
+        return ""
+
+    monkeypatch.setattr(rm.fo, "run_oracle", fake)
+    rm.run_oracle("img.bin", "sharc-fx", [[0] * 8], {})
+    assert "--cb-unsigned32" in seen["args"]
