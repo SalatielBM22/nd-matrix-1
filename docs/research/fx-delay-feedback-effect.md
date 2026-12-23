@@ -42,7 +42,7 @@ Each stage rewrites its input buffer in place, and the delay writes dry plus rep
 
 ## Update 2026-12-22
 
-[fx-delay-chorus](fx-delay-chorus.md) answers follow-up 1 for `CHOR`: the stage is the Mod 2 chorus and it processes the dry signal too. It is ported as an opt-in. `SPACE` ([fx-delay-space](fx-delay-space.md)) and `VIBE` ([fx-delay-vibe](fx-delay-vibe.md)) take the dry signal too and are ported the same way.
+[fx-delay-chorus](fx-delay-chorus.md) answers follow-up 1 for `CHOR`: the stage is the Mod 2 chorus and it processes the dry signal too. It is ported as an opt-in. `SPACE` ([fx-delay-space](fx-delay-space.md)) and `VIBE` ([fx-delay-vibe](fx-delay-vibe.md)) take the dry signal too and are ported the same way, as is `FLAM` ([fx-delay-flam](fx-delay-flam.md)).
 
 ## Implications
 

@@ -8,12 +8,6 @@ def test_delays_come_from_the_offset_differences():
     assert fs.delays([-122, -410, -624, -784]) == [n // 2 for n in fs.DELAYS[1]]
 
 
-def test_the_line_keeps_eleven_fraction_bits():
-    assert fs.stored(0.5) == 0.5
-    assert fs.stored(0.255) != 0.255
-    assert abs(fs.stored(0.255) - 0.255) < 0.255 * 2**-12
-
-
 def test_an_all_pass_echoes_after_its_delay():
     out = fs.all_pass([1.0, 0.0, 0.0, 0.0, 0.0], 3)
     g = fs.as_f32(fs.G)

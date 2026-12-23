@@ -1,4 +1,4 @@
-"""Shared pieces of the delay feedback effect tools (`fx_delay_chorus`, `_space`, `_vibe`).
+"""Shared pieces of the delay feedback effect tools (`fx_delay_chorus`, `_space`, `_vibe`, `_flam`).
 
 The delay unit installs two stage records on one buffer: the delay routine, then the feedback
 effect. `Edits` turns an effect on in the booted ARM firmware and keeps every written word;
@@ -11,6 +11,8 @@ import struct
 import subprocess
 import tempfile
 from pathlib import Path
+
+import fx_pe
 
 RECORD = 0xB63EE  # first stage record of the synth unit 0: routine, input, state, link
 END_LINK = 0xB62EE  # the link of the effect record
@@ -32,6 +34,12 @@ def relative_rms(got: list[float], reference: list[float]) -> float:
     energy = sum(w * w for w in reference)
     error = sum((g - w) ** 2 for g, w in zip(got, reference))
     return (error / energy) ** 0.5 if energy else float("inf")
+
+
+def stored(x: float) -> float:
+    """`x` after one trip through the 16-bit line."""
+    bits = struct.unpack("<I", struct.pack("<f", x))[0]
+    return struct.unpack("<f", struct.pack("<I", fx_pe.funpack(fx_pe.fpack(bits))))[0]
 
 
 def boot_words(script: str, state: int, below: int = 0x40) -> dict[int, int]:
