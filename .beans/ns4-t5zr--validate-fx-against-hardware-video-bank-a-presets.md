@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-12T01:46:46Z
-updated_at: 2026-11-12T02:31:05Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-trkb
 ---
 
@@ -37,3 +37,5 @@ Sample-accurate waveform match (live performance, room, different samples).
 
 ## Progress (2026-11-13)
 - [x] Six single-engine segments compared per engine with `tools/emu_vs_hw.py` and the new opt-in `render-patch` flags (`--tone-source`, `--filter-engine`, `--firmware-fx`): `docs/research/emulator-vs-hardware-audio.md`. FirmwareFx not exercised (no delay/compressor in the chosen programs); Farfisa+Small II amp spectrum within 4.4 dB of hardware in all bands.
+
+2026-12-23: done so far: six organ, piano, synth and amp segments compared and recorded ([emulator-vs-hardware-audio](../docs/research/emulator-vs-hardware-audio.md), no tag upgraded). Remaining: delay and compressor programs (its follow-up list) and the Jazz Guitar II width gap. Delay effects: in progress in a parallel session.

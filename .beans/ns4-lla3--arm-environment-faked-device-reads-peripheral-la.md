@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: high
 created_at: 2026-11-28T19:41:19Z
-updated_at: 2026-12-21T23:00:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -21,8 +21,8 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 - [x] Census `(pc, register, value)` of every device read during boot, program load and 10 s of play (`SysBus::poll_sites`, `device_reads`), kept as addresses and counts only (D20, D128): `arm-poll-census`, [arm-poll-census](../docs/research/arm-poll-census.md) (boot, the 800-tick program-memory read-back, idle, key1, key8; 1,900 ticks = 1.9 s of play, not 10 s; a `.ns4p` load is not in the Rust phases)
 - [ ] Each register is named from the TI TRM (the blocks and the registers the code names are checked against the AM1705 data sheet and AM17x TRM since D460); those whose value is used as data get a model; the message stream digest is compared before and after and every difference explained: the 19 forced words were first named from the AM1808 map from memory; the value tags stay `ASSUMED` (OQ51), 5 get a model (`machine/regs.rs`), 5 stay boot-only breaker words, 9 are dropped; 192 of 15,311 FX words differ (D270). The rest of the device reads of the run (`device_reads` words the breaker never forced) are not named yet
 - [x] Every stub is listed with its real behaviour and whether any run reached the path it replaces
-- [ ] Peripheral layout tags (`sysbus.rs:13,16`, `i2c.rs`, `cpu/arm.rs:5`, `cpu/mod.rs:59`, `mem.rs:8`, `tools/arm_i2c.py`, `arm_boot.py`, `arm_flash_model.py`) are retagged from a firmware access census against the TRM
-- [ ] Boot and layout constants (`boot.rs:13-34`, `layout.rs:12`) are retagged EMPIRICAL with the `arm-lle-bench` boot command as the check
+- [ ] Peripheral layout tags (`cpu/arm.rs:5`, `cpu/mod.rs:59`, `mem.rs:8`, the `tools/` models) are retagged from a firmware access census against the TRM (2026-12-23: GPIO in `sysbus.rs` and `i2c.rs` are VERIFIED, D460; `arm_flash_model.py` is deliberately not retagged)
+- [ ] Boot and layout constants (`boot.rs:13-34`, `layout.rs:12`) are retagged EMPIRICAL with the `arm-lle-bench` boot command as the check (2026-12-23: D461 retagged `boot.rs` as load addresses VERIFIED and harness sizes ASSUMED with a sensitivity each, [audit](../docs/research/lle-assumption-audit.md) s5.3; EMPIRICAL would be wrong for unfitted values, so the owner can accept that and tick)
 - [x] No firmware bytes enter the repository
 - [x] Every tag touched is changed in the doc comment next to the item and mirrored in its spec in the same PR (`.agents/rules/provenance-in-code.md`); what stays unresolved moves to `docs/OPEN-QUESTIONS.md`
 - [x] The row is removed from the audit note, or its target tag is recorded there

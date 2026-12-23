@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-11-28T20:30:00Z
-updated_at: 2026-11-28T20:30:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -36,3 +36,4 @@ None yet: audit entry only. Related: `ns4-ael4`, `ns4-lvl1`.
 
 [synth-adr-sustain-consumer](../docs/research/synth-adr-sustain-consumer.md): `--synth-fw-adr-law` used the 0.5 chain floor as amp gain (factory jumps up to 14 dB). It now applies the floor to the filter only. No local oracle observes the amp gain: the LLE synth tap is before the amp envelope and the voice to bus stage is not installed (OQ70). The criteria above stay open.
 
+(2026-12-23: synth envelope in progress in a parallel session; text not re-audited.)

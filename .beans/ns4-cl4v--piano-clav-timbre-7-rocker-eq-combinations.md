@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-21T00:00:00Z
-updated_at: 2026-12-21T00:00:00Z
+updated_at: 2026-12-23T00:00:00Z
 ---
 
 ## Context
@@ -22,3 +22,5 @@ Clav and Harpsichord programs with a stored Timbre sound like the instrument.
 
 ## Out of Scope
 Acoustic and Electric Timbre curves.
+
+2026-12-23: #1119 traced the eight Clav modes ([piano-timbre-gain](../docs/research/piano-timbre-gain.md) s2.1): they change no note-on word and can only act through request `0xC00B29E8` or the sound chips. That consumer is open (OQ74).
