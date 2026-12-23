@@ -1,44 +1,54 @@
-# Piano pedal noise and string resonance in the firmware: first pass
+# Piano pedal noise and string resonance in the firmware
 
 - **Checked:** 2026-12-23
-- **Sources (local, never committed):** OS v1.66 `bank0_CODE.bin` (listed with capstone), the 38 `.npno` files of the factory backup (stroke headers only), the ARM harness (`arm_keydown.build_rig` with `Velvet Grand` loaded as in `tools/arm_piano_dyncomp.py`). The probe scripts were scratch files and are not committed, so the runs below are EMPIRICAL.
-- **Question:** the core makes pedal noise from random noise and string resonance from 12 resonators (`piano.rs`). What does the firmware do, and are the pedal sounds recorded in the `.npno` files?
+- **Sources (local, never committed):** OS v1.66 `bank0_CODE.bin` (listed with capstone), the 38 `.npno` files of the factory backup, the ARM harness (`arm_keydown.build_rig`, sounds loaded with `arm_piano_load`). The probe scripts were scratch files and are not committed, so harness runs below are EMPIRICAL.
+- **Question:** the core makes pedal noise from random noise and string resonance from 12 resonators (`piano.rs`). What does the firmware do, and are the pedal sounds recorded?
 
-No code or default changed, and nothing is ported yet.
+No code or default changed. Neither effect can be ported yet (s5).
 
-## 1. Short answer
+## 1. Pedal noise is a recording in a companion file
 
 | # | Finding | Tag |
 |---|---|---|
-| 1 | The factory `.npno` files hold three stroke types only: 0 (normal), 1 (pedal down, 13 acoustic sounds) and 2 (release). Audio pages are contiguous with no tail, and every key is in 21..108. **No separate pedal noise recording was found** | EMPIRICAL (header census of 38 files) |
-| 2 | Menu `Piano Pedal Noise Level` (id `0x8B`) stores `10^(dB/20) * 786432` (0.09375 in Q23) at `[core + 0x364]` | VERIFIED (listing `0xC011C90C..0xC011C978`) |
-| 3 | Menu `Piano String Res Level` (id `0x8C`) stores `10^((dB + [core + 0x358] + [core + 0x35C]) / 20) * 2^23` per layer at `0xC0539584` | VERIFIED (listing `0xC011C890..0xC011C904`) |
-| 4 | `0xC00BC334` (vtable `0xC02B0750`, offset `0x30`) builds a voice with stroke type `0x200` (release) and the gain of row 2, when `[core + 8] != 0` and `[core + 0x361] != 0` | VERIFIED (listing) |
-| 5 | A note-off builds its release voice through the same builder `0xC00AA520` with type `0x200` and velocity 64 | EMPIRICAL (one run) |
+| 1 | Byte `0x44` of a `.npno` file is the sound category: 1 EGrand, 2 tine electric (EP1..EP9), 3 Wurlitzer, 4 Clavinet, 5 grand, 6 upright, 7 harpsichord, 14 / 15 digital, 16 mallet. The pool object holds it at `[sound + 0x6424]` | EMPIRICAL (38 files; object read for categories 3, 4, 5, 6, 15) |
+| 2 | Selecting a sound (`0xC00AAA58`) loads it into slot 0 (`[core + 4]`), clears slot 1 (`[core + 8]`), then searches the second list `[core + 0x14]` for a companion of category 10 (for a grand), 11 (upright) or 12 (tine electric) and loads it into slot 1 | VERIFIED (listing `0xC00AAB04..0xC00AAE20`) |
+| 3 | `0xC00BC334` (vtable `0xC02B0750`, offset `0x30`) builds a release voice (voice flags `0x200`) only when slot 1 holds a sound and `[core + 0x361] != 0`, with the gain `[core + 0x364]` | VERIFIED (listing) |
+| 4 | With a copy of a grand patched to category 10 loaded next to it, slot 1 is filled and a direct call of `0xC00BC334` starts a voice. Without a companion it starts none | EMPIRICAL (harness) |
+| 5 | No category 10, 11 or 12 file is in the factory backup (38 `.npno`, no `.npdl`). The firmware knows the extension `npdl` in its file list (`0xC00B93D8`, string `0xC02AE080`) | EMPIRICAL (archive listing), VERIFIED (string, listing) |
 
-Reading (ASSUMED): pedal noise reuses release strokes through row 4, not a recording of the pedal.
+Reading (ASSUMED): the companion is the `.npdl` file and holds the recorded pedal sounds. It lives in the instrument's piano flash and the backup does not export it. That matches the manual: Pedal Noise applies to grand, upright and tine sounds.
 
-## 2. What the harness runs showed
+## 2. Menu gains
 
-| Run | Result |
+| Menu | Store | Tag |
+|---|---|---|
+| `Piano Pedal Noise Level` (id `0x8B`) | `10^(dB/20) * 786432` (0.09375 in Q23) at `[core + 0x364]`, 4 objects | VERIFIED (listing `0xC011C90C..0xC011C978`) |
+| `Piano String Res Level` (id `0x8C`) | `10^((dB + [core + 0x358] + [core + 0x35C]) / 20) * 2^23` per layer at `0xC0539584` | VERIFIED (listing `0xC011C890..0xC011C904`) |
+
+## 3. Pedal noise trigger
+
+`0xC00BAAB4` (vtable offset `0x10`) sends an event with kind 1 to `0xC00BC334` and kind 0 to `0xC00BBAA4`, passing a key number. Its caller was not found. `CC64`, `CC66`, `CC67`, `CC4`, `CC11` and `CC1` over UART2 do not reach it.
+
+## 4. String resonance
+
+`0xC00C07D8` rewrites the gain `[voice + 0x2C]` of voices with `[voice + 0x18] & 0xC0` and recomputes the level of s2. A normal note-on voice has flags `0x1A0`, so this mask does not single out resonance voices.
+
+The note-on routine `0xC00AD77C` takes a second path when `[core + 0x2C7]` and `[core + 0x2C6]` are set, and `[sound + 0x5F13 + key]` and a `[core + 0x246]` table allow it. Both bytes read 1 after boot, and a note with `CC64` down went that way (one run) but still looked up stroke type 0. What the path plays was not established. No DSP-side sympathetic resonance was traced.
+
+## 5. What is missing
+
+| Effect | Missing |
 |---|---|
-| CC64 127 then 0 over UART2, with a sound loaded | `0xC00BC334` is not reached |
-| Direct call of `0xC00BC334` with `[core + 8]` forced to the sound pointer, keys 0..127 | two SMP messages, no voice: the stroke lookup `0xC00A8370` fails for every key |
-
-The second row uses a forced flag, so it does not say what the instrument does.
-
-## 3. String resonance
-
-`0xC00C07D8` walks the voices of a sound and, for those with `[voice + 0x18] & 0xC0`, rewrites the gain `[voice + 0x2C]` from a level table; the same routine recomputes the gain of row 3 (listing). That these voices are the type 1 (pedal down) strokes is ASSUMED. No DSP side of a simulated sympathetic resonance was traced here.
+| Pedal noise | The companion files (from an instrument's piano flash); the caller of `0xC00BAAB4` and the key numbers it passes (which recording is pedal down, which is up) |
+| String resonance | What the second note-on path plays and at which level; whether the DSPs add a simulated resonance (`pno-module-chain.md`, `0x121E2B`) |
 
 ## Implications
 
-- Do not port either effect from this note: the pedal noise trigger and the string resonance voices are not proven.
-- The invented thump and the 12 resonators stay as they are.
+- The noise thump in `piano.rs` imitates a recording; a port needs the companion files, and a synthetic replacement would stay invented.
+- The 12 resonators stay as they are.
 
 ## Follow-ups
 
-1. Find the caller of `0xC00BC334` (the sustain pedal input path, `Triple Pedal`), and what writes `[core + 8]`.
-2. Find why `0xC00A8370` rejects the voice of row 4 (key argument, stroke class `[voice + 8] = 1`).
-3. Name the voices with flags `0xC0`: log `[voice + 0x18]` at a pedal-down note-on.
-4. Look for a simulated resonance on the DSPs (`pno-module-chain.md`, `0x121E2B`).
+1. Get a `.npdl` file (Nord Sound Manager or a flash dump of an owned instrument) and run s1 row 4 with it.
+2. Find the caller of `0xC00BAAB4` in the pedal input task (analog pedal, not MIDI).
+3. Log the voices of a pedal-down note-on with `[core + 0x2C6]` toggled.
