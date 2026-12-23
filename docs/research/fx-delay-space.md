@@ -36,8 +36,8 @@ The gain words are read with broadcast to both processing elements (the word aft
 
 | Type | Residual over 2,600 frames | Over 30,000 frames |
 |---|---|---|
-| 10 | 1.8e-6 of the signal | 4.6e-5 |
-| 11 | 5.0e-6 | 7.3e-5 |
+| 10 | 2.0e-6 of the signal | 5.6e-5 |
+| 11 | 5.4e-6 | 8.8e-5 |
 
 The residual grows as single 16-bit rounding flips recirculate. It stays below the line's own quantisation noise (about 1.4e-4). The harness applies an unknown gain before the record and one after it; only their product is measured, and the split is fitted on the first 2,600 frames. Not bit-exact for that reason.
 

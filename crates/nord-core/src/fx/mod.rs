@@ -40,9 +40,11 @@ pub(crate) use fw_delay_analog::DelayUnit;
 mod fw_call;
 mod fw_delay_line;
 mod fw_delay_space;
+mod fw_delay_stages;
 pub mod fw_delay_sync;
 mod fw_delay_table;
 pub mod fw_delay_time;
+mod fw_delay_vibe;
 mod fw_drive_tables;
 mod fw_ens;
 mod fw_eq;
@@ -238,6 +240,8 @@ mod tests_fw_rvbm_levels;
 mod tests_fw_rvbm_long;
 #[cfg(test)]
 mod tests_fw_rvbm_long_data;
+#[cfg(test)]
+mod tests_fw_rvbm_signed;
 #[cfg(test)]
 mod tests_fw_rvbm_tail;
 #[cfg(test)]
@@ -554,6 +558,8 @@ pub struct LayerFxChain {
     dfx_ap_idx: [usize; 4],
     /// The firmware `SPACE` stage after the delay (`FirmwareFx::delay_fb_space`).
     delay_space: fw_delay_space::DelaySpace,
+    /// The firmware `VIBE` stage after the delay (`FirmwareFx::delay_fb_vibe`).
+    delay_vibe: fw_delay_vibe::DelayVibe,
     delay_lp_state: [f32; 2],
     /// Firmware feedback filter of `FirmwareFx::delay_fb_filter`.
     fw_delay_filter: fw_delay_fb::FeedbackFilter,
@@ -720,6 +726,7 @@ impl LayerFxChain {
             dfx_ap: crate::heap_array::zeroed_rows::<4, 512>(),
             dfx_ap_idx: [0; 4],
             delay_space: Default::default(),
+            delay_vibe: Default::default(),
             delay_lp_state: [0.0; 2],
             fw_delay_filter: fw_delay_fb::FeedbackFilter::default(),
             fw_delay_line: fw_delay_line::FwDelayLine::default(),
