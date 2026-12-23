@@ -519,6 +519,17 @@ fn delay_fb_space_is_off_by_default_and_reaches_every_fx_chain() {
 }
 
 #[test]
+fn delay_fb_vibe_is_off_by_default_and_reaches_every_fx_chain() {
+    assert!(!FirmwareOptions::default().fx.delay_fb_vibe);
+    assert!(!FirmwareOptions::firmware_all().fx.delay_fb_vibe);
+    let o = FirmwareOptions::from_args(&args(&["--fx-delay-fb-vibe"])).unwrap();
+    assert!(o.fx.delay_fb_vibe && o.summary().contains("fx-delay-fb-vibe"));
+    let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.delay_fb_vibe));
+}
+
+#[test]
 fn spring_color_is_off_by_default_and_reaches_every_fx_chain() {
     assert!(!FirmwareOptions::default().fx.spring_color);
     let o = FirmwareOptions::from_args(&args(&["--fx-spring-color"])).unwrap();
