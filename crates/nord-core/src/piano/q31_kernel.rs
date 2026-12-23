@@ -135,9 +135,9 @@ impl SmpKernel {
     }
 
     /// Interpolated value of `pcm` at fractional index `pos`, or `None` outside the stream
-    /// (`pos < 0` or `pos >= len`). Samples beyond either end repeat the edge sample (ASSUMED:
-    /// the hardware ring buffer is fed by the unpacker and the end handling is not in the loop;
-    /// the oracle voice starts from a zero history, `docs/research/smp-voice.md` section 6).
+    /// (`pos < 0` or `pos >= len`). Samples beyond either end repeat the edge sample (ASSUMED
+    /// engine rule: the hardware reads the stroke record's history before position 0 and the loop
+    /// start after the loop end, `piano::stream_edge`, opt-in).
     #[inline]
     pub fn interpolate(&self, pcm: &[f32], pos: f64) -> Option<f32> {
         let (n, phase) = Self::locate(pcm.len(), pos)?;
