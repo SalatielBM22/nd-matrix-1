@@ -143,8 +143,11 @@ In the 300-run sample, `main` push jobs waited a median of 2.9 h (Rust) and 2.4 
 
 | Proposal | Saving on tag to publish (estimate unless said) | Cost or risk |
 |---|---|---|
-| Fewer macOS jobs competing: cancel superseded `main` runs, or run macOS on `main` only for paths that can affect it | Up to the queue: 0 to 20 min measured queue | Some `main` commits get no macOS result |
 | `ci.yml` skips a `v*` tag run when `main` already passed the same commit | A few minutes under load | Loses the second result; a tag pushed before `main` finishes would still need the run |
 | Require the pre-tag dry run only when release or packaging files change | About 14 to 40 min of lead time before the tag | A dependency change can break packaging unnoticed until the tag |
 | Drop or shrink PGO ([D1127](../decisions/D1127-release-binaries-use-pgo.md)) | 3.4 to 4.5 min of training, plus part of the build | Changes the shipped binaries |
 | Larger or paid runners | Not measured | Money |
+
+### macOS scope (implemented 2026-12-23, owner request)
+
+Pull requests run no macOS job. A push to `main` runs the macOS tests when crates, vendor, manifests, cargo or CI configuration changed, and the macOS bundle on the bundling paths (`tools/ci_changes.py`, [D272](../decisions/D272-ci-runs-dependencies-at-opt-level-2-with-line-tables-only.md)). Replayed over the last 200 first-parent commits of `main`: macOS tests would still run on 155 and the bundle on 132. So most of the saving is on pull requests, whose test jobs alone were 239 of the roughly 413 macOS busy minutes in the sample above. The effect on queue time is not measured; `v*` tags still run all three.

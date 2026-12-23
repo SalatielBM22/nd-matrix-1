@@ -17,7 +17,7 @@ def test_docs_and_beans_only_skip_rust():
         "README.md",
     ]
     assert not cc.needs_rust(paths)
-    out = cc.classify(paths)
+    out = cc.classify(paths, "pr")
     assert out["rust"] == "false"
     assert json.loads(out["bundle_os"]) == ["ubuntu-24.04"]
 
@@ -57,12 +57,12 @@ def test_empty_diff_skips_rust():
 
 
 def test_sharc_change_bundles_on_ubuntu_only():
-    out = cc.classify(["crates/nord-sharc/src/lib.rs"])
+    out = cc.classify(["crates/nord-sharc/src/lib.rs"], "pr")
     assert out["rust"] == "true"
     assert json.loads(out["bundle_os"]) == ["ubuntu-24.04"]
 
 
-def test_plugin_gui_xtask_and_manifests_bundle_everywhere():
+def test_pr_bundles_windows_for_plugin_gui_xtask_and_manifests():
     for path in (
         "crates/nord-plugin/src/lib.rs",
         "crates/nord-core/src/lib.rs",
@@ -77,7 +77,7 @@ def test_plugin_gui_xtask_and_manifests_bundle_everywhere():
         "vendor/nih_plug_egui/src/lib.rs",
         ".github/workflows/ci.yml",
     ):
-        assert json.loads(cc.classify([path])["bundle_os"]) == cc.ALL_OS, path
+        assert json.loads(cc.classify([path], "pr")["bundle_os"]) == [cc.UBUNTU, cc.WINDOWS], path
 
 
 def test_changed_paths_lists_the_three_dot_diff(tmp_path, monkeypatch):
@@ -126,10 +126,15 @@ def test_a_rename_out_of_rust_code_runs_rust(tmp_path, monkeypatch):
 
 def test_main_prints_key_value_lines(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cc, "changed_paths", lambda base, head: ["docs/PRD.md"])
-    assert cc.main(["ci_changes.py", "base", "head"]) == 0
+    assert cc.main(["ci_changes.py", "pr", "base", "head"]) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines == ["rust=false", 'bundle_os=["ubuntu-24.04"]']
+    assert lines == [
+        "rust=false",
+        'rust_os=["ubuntu-24.04", "windows-latest"]',
+        'bundle_os=["ubuntu-24.04"]',
+    ]
     assert cc.main(["ci_changes.py"]) == 2
+    assert cc.main(["ci_changes.py", "tag", "base", "head"]) == 2
 
 
 def test_a_failing_git_diff_raises_so_the_ci_step_fails_closed(monkeypatch):
@@ -138,7 +143,31 @@ def test_a_failing_git_diff_raises_so_the_ci_step_fails_closed(monkeypatch):
 
     monkeypatch.setattr(cc.subprocess, "run", boom)
     try:
-        cc.main(["ci_changes.py", "no-such-base", "no-such-head"])
+        cc.main(["ci_changes.py", "pr", "no-such-base", "no-such-head"])
     except subprocess.CalledProcessError:
         return
     raise AssertionError("a failed git diff must not look like an empty, docs-only change")
+
+
+def test_a_pull_request_never_uses_macos():
+    out = cc.classify(["Cargo.lock", "crates/nord-plugin/src/lib.rs"], "pr")
+    assert cc.MACOS not in json.loads(out["rust_os"]) + json.loads(out["bundle_os"])
+
+
+def test_main_runs_macos_for_paths_that_change_the_rust_build():
+    for path in ("crates/nord-sharc/src/lib.rs", "Cargo.lock", ".github/workflows/ci.yml"):
+        assert cc.MACOS in json.loads(cc.classify([path], "main")["rust_os"]), path
+
+
+def test_main_skips_macos_but_nothing_else_for_other_paths():
+    out = cc.classify(["docs/PRD.md", "tools/check_tests.py", ".beans/ns4-a--b.md"], "main")
+    assert out["rust"] == "true"
+    assert json.loads(out["rust_os"]) == [cc.UBUNTU, cc.WINDOWS]
+    assert json.loads(out["bundle_os"]) == [cc.UBUNTU, cc.WINDOWS]
+
+
+def test_main_bundles_macos_only_for_bundle_paths():
+    sharc = cc.classify(["crates/nord-sharc/src/lib.rs"], "main")
+    plugin = cc.classify(["crates/nord-plugin/src/lib.rs"], "main")
+    assert cc.MACOS not in json.loads(sharc["bundle_os"])
+    assert cc.MACOS in json.loads(plugin["bundle_os"])
