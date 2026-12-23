@@ -94,6 +94,7 @@ A tag with a hyphen is published as a GitHub pre-release.
 ## Third-party license notices
 
 `THIRD_PARTY_LICENSES.html` is generated, not committed (git-ignored). `release.yml` does it in each build job before packaging.
+It runs the upstream `cargo-about` binary, downloaded and checked against the per-target `about_sha256` in the build matrix; a version bump changes `CARGO_ABOUT_VERSION` in both workflows and the three digests (from the `.sha256` files of the upstream release).
 Locally, run it from the repo root before `release_package.py` (which stops and prints the command if the file is missing):
 
 ```bash

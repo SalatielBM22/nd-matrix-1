@@ -104,12 +104,18 @@ jobs:
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             exe: ''
+            about_triple: x86_64-unknown-linux-musl
+            about_sha256: c7381aa0cdc41fc0ee662cec8daa260da7817ad8ddea04cd4ddad425460adf14
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             exe: '.exe'
+            about_triple: x86_64-pc-windows-msvc
+            about_sha256: d5c38fb914bbad57c6a7d58c4847315bc3fe11efbe4fb51b3c515f997a56ceb7
           - os: macos-latest # Apple silicon (arm64)
             target: aarch64-apple-darwin
             exe: ''
+            about_triple: aarch64-apple-darwin
+            about_sha256: d5255ead3ac861a11c785bf19d4f70f16e59ac8b9519c312da61213d3d57351d
 
     steps:
       - name: Checkout repository (at the tag when there is one)
@@ -134,19 +140,25 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Cache cargo-about
-        id: cargo-about
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/bin/cargo-about
-            ~/.cargo/bin/cargo-about.exe
-          key: cargo-about-${{ env.CARGO_ABOUT_VERSION }}-${{ runner.os }}-${{ runner.arch }}
-
-      - name: Install cargo-about
-        if: steps.cargo-about.outputs.cache-hit != 'true'
+      # Upstream binary, checked against a pinned sha256. `cargo install` cost 2 to 3.5 minutes in
+      # every job, and its cache never hit: a cache saved on a tag is invisible to other tags
+      # (docs/research/ci-speed.md). Inline, so re-publishing an old tag does not depend on tools/.
+      - name: Install cargo-about (pinned binary)
         shell: bash
-        run: cargo install --locked "cargo-about@${CARGO_ABOUT_VERSION}"
+        env:
+          TRIPLE: ${{ matrix.about_triple }}
+          SHA256: ${{ matrix.about_sha256 }}
+        run: |
+          set -euo pipefail
+          name="cargo-about-${CARGO_ABOUT_VERSION}-${TRIPLE}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 5 --retry-all-errors -o "$name.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-about/releases/download/${CARGO_ABOUT_VERSION}/$name.tar.gz"
+          if command -v sha256sum > /dev/null; then check=(sha256sum); else check=(shasum -a 256); fi
+          echo "$SHA256  $name.tar.gz" | "${check[@]}" -c -
+          tar -xzf "$name.tar.gz"
+          mkdir -p "$HOME/.cargo/bin"
+          mv "$name/cargo-about${{ matrix.exe }}" "$HOME/.cargo/bin/"
 
       # Fails the release when any crate has a license outside about.toml `accepted`.
       # Covers all three target OSes (about.toml `targets`), so every job writes the same file.

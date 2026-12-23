@@ -98,3 +98,53 @@ Kept as they were: fmt and clippy on all three OSes (there is `cfg(windows)` and
 - Open a throwaway docs-only pull request to see the skip and `ci-result` on GitHub end to end. This PR cannot show it: its diff contains code, and the filter looks at the whole PR diff.
 - Delete the caches the temporary probe saved (`probe-old`, `probe-new`, `probe-new-lines`, and the PR-ref caches) from the repository's Actions caches; they count toward the 10 GB limit.
 - If Windows stays the longest job, try `rust-lld` as the linker there and measure.
+
+## Release pipeline
+
+Checked: 2026-12-23.
+Sources: `gh api` run, job and step timings of release runs v0.1.9 to v0.1.16; job logs of run 51218482012 (v0.1.16); the last 300 workflow runs since 2026-12-22 (macOS jobs only); local run of both `cargo-about` 0.8.4 binaries on this repository.
+Question: what sets the time from tag push to published assets, and what shortens it without changing what ships or which gates run?
+
+### Wall time, tag push to last job
+
+| Tag | Total (min) | macOS queue (s) | macOS build job (s) | Slowest other build job (s) |
+|---|---|---|---|---|
+| v0.1.9 to v0.1.11 | 13.7 to 16.5 | 5 to 73 | 742 to 776 | 706 to 919 |
+| v0.1.12 | 22.1 | 229 | 559 | 821 |
+| v0.1.13 | 15.2 | 172 | 488 | 703 |
+| v0.1.14 | 59.0 | 1096 | 598 | 891 |
+| v0.1.15 (two attempts) | 59.9 | 1205 | 938 | 1023 |
+| v0.1.16 | 29.8 | 727 | 1009 | 875 |
+
+v0.1.16 critical path: plan (queue 21 s, run 7 s), macOS queue 727 s, macOS build 1009 s, publish 13 s, verify 11 s.
+
+### Build job steps, v0.1.16 (seconds)
+
+| Step | Linux | Windows | macOS |
+|---|---|---|---|
+| Install cargo-about | 115 | 152 | 160 |
+| Generate notices | 81 | 100 | 90 |
+| PGO profile | 203 | 202 | 271 |
+| Release build and bundle | 396 | 322 | 436 |
+
+### cargo-about never hit its cache
+
+Each job logged `Cache not found`, compiled `cargo-about`, then saved a cache on the tag ref, which no other tag can read. The CI notices job on `main` saves only Linux, with another path list, so its entry never matched. The release now downloads the upstream binary and checks a pinned sha256 (1 s locally on Linux). The source-built and upstream Linux binaries wrote byte-identical `THIRD_PARTY_LICENSES.html` (348954 bytes); Windows and macOS binaries were checked against their published digests only.
+
+Saving: 115 to 160 s per job on v0.1.16 is the measured cost removed. The effect on the total is an estimate (about 2.5 min) until a release or dry run uses the new step.
+
+The `Swatinem/rust-cache` step of the release also finds nothing (`No cache found`, nothing writes its key). It costs about a second and is left alone.
+
+### macOS queue
+
+In the 300-run sample, `main` push jobs waited a median of 2.9 h (Rust) and 2.4 h (bundle) for a macOS runner, pull request jobs 18 and 27 min, and at most 4 macOS jobs of this repository ran at once. macOS busy time: Rust jobs 89 (main) + 239 (PR) + 11 (tag) min, bundle jobs 57 min, release 17 min. `main` runs are never cancelled, and a `v*` tag push runs all of CI again on a commit `main` already runs.
+
+### Proposed, not implemented (owner decides)
+
+| Proposal | Saving on tag to publish (estimate unless said) | Cost or risk |
+|---|---|---|
+| Fewer macOS jobs competing: cancel superseded `main` runs, or run macOS on `main` only for paths that can affect it | Up to the queue: 0 to 20 min measured queue | Some `main` commits get no macOS result |
+| `ci.yml` skips a `v*` tag run when `main` already passed the same commit | A few minutes under load | Loses the second result; a tag pushed before `main` finishes would still need the run |
+| Require the pre-tag dry run only when release or packaging files change | About 14 to 40 min of lead time before the tag | A dependency change can break packaging unnoticed until the tag |
+| Drop or shrink PGO ([D1127](../decisions/D1127-release-binaries-use-pgo.md)) | 3.4 to 4.5 min of training, plus part of the build | Changes the shipped binaries |
+| Larger or paid runners | Not measured | Money |
