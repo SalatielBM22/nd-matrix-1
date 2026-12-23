@@ -23,4 +23,4 @@ A piano setting that the instrument disables is silent in the core too.
 ## Out of Scope
 Pedal Noise hardware detection.
 
-2026-12-23: merged, both opt-in: firmware Unison (#1118, `--piano-unison-fw`) and type gating (#1131, `--piano-type-gating`). Remaining: version gating for Dyn Comp (factory files all carry version word `0x464`, `piano/npno_level.rs`) and the EP Soft Release time. Open PR #1226 (no ARM word carries Dyn Comp) is not counted here.
+2026-12-23: merged, both opt-in: firmware Unison (#1118, `--piano-unison-fw`) and type gating (#1131, `--piano-type-gating`). Remaining: version gating for Dyn Comp (factory files all carry version word `0x464`, `piano/npno_level.rs`) and the EP Soft Release time. #1226 (merged): no ARM word carries Dyn Comp; OQ73 now waits for a hardware clip and the gating check.
