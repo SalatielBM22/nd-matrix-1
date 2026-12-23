@@ -23,6 +23,10 @@ use std::f64::consts::PI;
 use std::path::Path;
 
 /// One side of the half band interpolator, in frames at `2F`.
+///
+/// ASSUMED: an implementation choice, not a firmware value. With the real v1.66 words 16 errs by
+/// up to 0.9 dB at 18 kHz and 64 is within 0.02 dB of 32. A trace of the firmware's own step from
+/// `2F` to `F` would replace the filter.
 const HALF: usize = 32;
 
 /// The three responses at `F`, ready for the convolver.

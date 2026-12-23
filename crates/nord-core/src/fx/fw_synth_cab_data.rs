@@ -10,8 +10,14 @@
 use crate::dsp_image::resolve_hashed;
 
 /// Load address of `bank0_CODE` (literal pool pointers are `LOAD_BASE + offset`).
+///
+/// VERIFIED: the pointers beside the gains equal `LOAD_BASE + bank offset` in OS v1.66 and v1.68,
+/// checked by `NS4_WAVE_TABLES=<update file> cargo test -p nord-core synth_cab`, exact.
 const LOAD_BASE: u32 = 0xC000_0000;
 /// Biquad sections of one cabinet.
+///
+/// VERIFIED: the routine's equation with 12 sections matches the oracle
+/// (`tools/fx_synth_cabinet.py verify`, `-108 dB` or better for JC and Small).
 pub(super) const SECTIONS: usize = 12;
 /// VERIFIED: the sections are packed `b0 b1 a1 b2 a2`, 12 per cabinet (60 words), equal to the
 /// words the type switch sends to the synth unit (`tools/fx_synth_cabinet.py check`).
