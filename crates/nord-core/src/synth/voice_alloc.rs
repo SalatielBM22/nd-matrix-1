@@ -80,11 +80,13 @@ impl SynthLayer {
             freq
         };
         self.last_freq_hz = freq;
+        let fw_rate = self.fw_glide();
 
         if legato_hit {
             if let Some(i) = mono_idx {
                 let v = &mut self.voices[i];
                 v.note = note;
+                v.glide_rate = fw_rate.map_or(0.0, |r| r.for_move(v.freq_hz, freq));
                 v.target_freq_hz = freq;
                 if self.glide_sec <= 0.0 {
                     v.freq_hz = freq;
@@ -160,6 +162,7 @@ impl SynthLayer {
             gain_state: self.voices[idx].gain_state,
             freq_hz: glide_from,
             target_freq_hz: freq,
+            glide_rate: fw_rate.map_or(0.0, |r| r.for_move(glide_from, freq)),
             fenv: 0.0,
             fenv_attack_done: false,
             oenv: 0.0,

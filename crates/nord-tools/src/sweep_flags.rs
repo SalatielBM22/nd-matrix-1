@@ -55,6 +55,9 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--synth-arp-accent-law") {
         o.synth_arp_accent_law = true;
     }
+    if has("--synth-glide-law") {
+        o.synth_glide_law = true;
+    }
     if has("--arp-fw-gate") {
         o.arp_firmware_gate = true;
     }
@@ -396,6 +399,15 @@ mod tests {
         assert!(!o.synth_fixed_osc_ctrl);
         apply_legacy_flags(&mut o, &["--synth-fixed-osc-ctrl".to_string()]);
         assert!(o.synth_fixed_osc_ctrl);
+    }
+
+    #[test]
+    fn the_glide_law_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_glide_law);
+        apply_legacy_flags(&mut o, &["--synth-glide-law".to_string()]);
+        assert!(o.synth_glide_law);
     }
 
     #[test]
