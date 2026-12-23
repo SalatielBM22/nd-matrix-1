@@ -105,6 +105,7 @@ where
         if let ParentWindowHandle::Win32Hwnd(hwnd) = parent {
             self.window_scale.store(Some(win32::window_scale(hwnd)));
             self.work_area.store(win32::monitor_work_area(hwnd));
+            egui_state.set_host_stretch(win32::host_stretch(hwnd));
         }
         let (window_scale, _, work_area) = self.display();
         let (unscaled_width, unscaled_height) =
@@ -364,6 +365,39 @@ mod win32 {
             )
         };
         (ok != 0).then(|| info.work.extent()).flatten()
+    }
+
+    const MDT_EFFECTIVE_DPI: i32 = 0;
+    const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn SetThreadDpiAwarenessContext(context: isize) -> isize;
+    }
+
+    #[link(name = "shcore")]
+    extern "system" {
+        fn GetDpiForMonitor(monitor: *mut c_void, kind: i32, x: *mut u32, y: *mut u32) -> i32;
+    }
+
+    /// See [`crate::dpi::host_stretch`]. The monitor is asked as a per-monitor aware thread, because
+    /// Windows answers 96 to an unaware one, which is what an auto-scaling host's thread is.
+    pub fn host_stretch(hwnd: *mut c_void) -> Option<f32> {
+        let (mut x, mut y) = (0u32, 0u32);
+        // SAFETY: the calls accept any handle value, `x` and `y` are valid for writes, and the
+        // thread's previous awareness is restored before returning.
+        let window_dpi = unsafe {
+            let previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+            let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y) != 0 {
+                x = 0;
+            }
+            if previous != 0 {
+                SetThreadDpiAwarenessContext(previous);
+            }
+            GetDpiForWindow(hwnd)
+        };
+        crate::dpi::host_stretch(window_dpi, x)
     }
 
     const GWLP_WNDPROC: i32 = -4;

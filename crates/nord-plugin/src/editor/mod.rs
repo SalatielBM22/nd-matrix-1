@@ -10,6 +10,7 @@
 //! |---|---|
 //! | `draw.rs` | one frame: top bar, baked panel fitted to the window, resize handle, sink pump |
 //! | `top_bar.rs` | `OPEN .NS4B` / `DEBUG` / `? HELP` pills (open the Library, Diagnostics and Setup Guide tabs) |
+//! | `stretch_notice.rs` | bar shown while Windows stretches the window (blurry) |
 //! | `sink.rs` | `PanelSink` trait and `ParamSink` |
 //! | `map.rs`, `map_area.rs` | `AudioCommand` to `ParamWrite` mapping |
 //! | `probe.rs` | one command per mapping arm; derives the mapped families |
@@ -57,6 +58,7 @@ pub mod readback_modern;
 mod section_edit_tests;
 pub mod sharing_bake;
 pub mod sink;
+mod stretch_notice;
 /// The vendored editor's scale and size rules (issue #994), with their tests: CI only tests
 /// workspace crates.
 #[cfg(test)]
