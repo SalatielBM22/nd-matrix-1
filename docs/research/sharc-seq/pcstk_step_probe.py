@@ -2,7 +2,7 @@
 
 usage: python pcstk_step_probe.py probe.dxe --work DIR --easm PATH --elfdump PATH [--target 21571|21573] [--group NAME]
 
-The cases are single-stepped (groups: `stack`, `loop-*`, `interrupt`) and the debugger reads `PC`, `PCSTK`, `PCSTKP` and `R1` after every
+The cases are single-stepped (groups: `stack`, `loop-*`, `interrupt`) and the debugger reads `PC`, `PCSTK`, `PCSTKP`, `R1` and `CURLCNTR` after every
 instruction, so nothing is written to the vector table. Each group of `GROUPS` gets its own
 simulator session, because a case can leave the core in a state the next one hangs in. The 21571
 needs about 4 minutes of start-up per session. The ADSP-21573 functional simulator starts in about
@@ -38,7 +38,9 @@ GROUPS = {'stack': [('RTS', RTS, 8, high, 6) for high in HIGH]
           'loop-01': [('LOOP', LOOP % 'pcstk=r2', 3, 1 << 24, 24)],
           'loop-ff': [('LOOP', LOOP % 'pcstk=r2', 3, 0xFF000000, 24)],
           'loop-80': [('LOOP', LOOP % 'pcstk=r2', 3, 1 << 31, 24)],
-          'interrupt': [('SFT0I', INTERRUPT, None, 0, 8)]}
+          'interrupt': [('SFT0I', INTERRUPT, None, 0, 8)],
+          # one high bit at a time: which of them keep the loop from ending
+          **{'loop-bit%d' % b: [('LOOP', LOOP % 'pcstk=r2', 3, 1 << b, 24)] for b in range(25, 31)}}
 
 
 def write_cases(a, path, chosen):
@@ -77,7 +79,7 @@ def step(dxe, casefile, target, meta):
         T.RemoveAllBreakpoints(0)
         T.SetBreakpointAtAddress(0, syms['_probe_exit'])
         T.Run(0, True)
-        info = T.GetRegisterInfoByName(0, ['PC', 'PCSTK', 'PCSTKP', 'R1'])
+        info = T.GetRegisterInfoByName(0, ['PC', 'PCSTK', 'PCSTKP', 'R1', 'CURLCNTR'])
 
         def read(i):
             buf = bytearray((i.BitSize + 7) // 8)
@@ -85,7 +87,7 @@ def step(dxe, casefile, target, meta):
             return int(''.join('%02X' % b for b in buf), 16)
 
         def show(label):
-            print('%-8s PC=%06X PCSTK=%08X PCSTKP=%X R1=%010X' % ((label,) + tuple(read(i) for i in info)))
+            print('%-8s PC=%06X PCSTK=%08X PCSTKP=%X R1=%010X CURLCNTR=%X' % ((label,) + tuple(read(i) for i in info)))
             sys.stdout.flush()
 
         T.SetBreakpointAtAddress(0, syms['_slot'])

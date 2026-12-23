@@ -4,7 +4,7 @@ title: 'Phase 6b B9a: parameter and engine parity - synth per layer'
 status: todo
 type: task
 created_at: 2026-11-12T21:36:10Z
-updated_at: 2026-11-12T21:36:10Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-xc5n
 blocked_by:
     - ns4-xhbf
@@ -28,3 +28,5 @@ Every Nord Stage 4 front-panel control from the manual exists in the emulator wi
 - Renaming or removing host parameter IDs shipped by the DAW plugin (stable contract)
 
 ## Summary of Changes
+
+2026-12-23: no synth control is `Unsupported` any more ([control-inventory](../docs/specs/control-inventory.md) s10). Remaining: host parameters for `Octave`, `OscEnvAttack`, `OscEnvDecay`, `Detune` and `FilterModel` (`crates/nord-plugin/src/editor/modern_coverage_tests.rs` `SYNTH_PARAM_UI_ONLY`) and for Synth KB ZONE and Aux KB (`UI_ONLY`).

@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: high
 created_at: 2026-11-28T19:41:19Z
-updated_at: 2026-11-28T19:41:19Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -29,3 +29,6 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 
 ## Out of Scope
 Moving the bus to real time or to the threaded scheduler. HLE routing. Analog stage (`ns4-lla8`).
+
+## 2026-12-23
+Partial evidence, no box ticked: D482 ([lle-fx-routing](../docs/research/lle-fx-routing.md) s1, s2) reads the strip and DAC descriptors from the L2 images (DAC ring on FX core 1 VERIFIED; PNO mapping EMPIRICAL, ORG order ASSUMED), explains why the `fx1 -> fx2` default route is wrong, and applies it opt-in (`--fx-routing firmware`). Still missing: the full SPORT and DAI table of all 7 cores, the gains, hop latency and pass phase.

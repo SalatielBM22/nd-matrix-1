@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-22T12:00:00Z
-updated_at: 2026-12-22T12:00:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -25,3 +25,5 @@ Native sample engine changes.
 
 ## Summary of Changes
 None yet.
+
+(2026-12-23: sample layers in progress in a parallel session; text not re-audited.)

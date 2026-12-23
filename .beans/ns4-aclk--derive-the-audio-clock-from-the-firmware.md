@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-28T19:30:00Z
-updated_at: 2026-11-28T21:30:00Z
+updated_at: 2026-12-23T00:00:00Z
 parent: ns4-lle1
 ---
 
@@ -22,7 +22,7 @@ No ASSUMED tag is left on a constant the LLE output depends on where firmware or
 - [x] One tested module holds the derived constants and formulas (`crates/nord-sharc/src/audio_clock.rs`); `system.rs`, `uop_report/model.rs`, the `nord-tools` bench tools and the `jit_diff` benchmarks read it, behaviour identical
 - [x] `tools/audio_clock.py` recomputes the firmware-derived inputs from the unpacked images (`python tools/audio_clock.py arm|pll|cgu|chain`)
 - [x] Decision D266 recorded (Context, Decision, Why, Alternatives, Impact, Status)
-- [ ] `PLLD`/`INDIV` bit positions, DAI/PCG/SRU set-up and the SPI1 users read (OQ45), then the ASSUMED tags of `PLL2148X_PLLD` and `MASTER_HALF_HZ` retired
+- [ ] SPI1 users read (OQ45 b), then the ASSUMED tag of `MASTER_HALF_HZ` / `CLKIN` 22.222 MHz retired (OQ45 a, c). 2026-12-23: done and removed from this box: `PLLD = 2`, `INDIV = 0` are VERIFIED (`PLL2148X_PLLD`, [audio-clock](../docs/research/audio-clock.md) s3); the DAI/SRU start-up set-up is decoded with no PCG ([sharc-sru-routes](../docs/research/sharc-sru-routes.md))
 
 ## Out of Scope
 Measuring the oscillator on a board, resampling to the host rate (`ns4-lla8`), changing any engine constant in `nord-core`, the 48 kHz WAV header defaults of the `sharc-*` tools.
