@@ -41,6 +41,8 @@ AudioHandle::send_command(cmd)
 
 VERIFIED: 0 allocator calls per switch, `crates/nord-core/tests/no_alloc_organ_parts.rs` with the v1.66 update file (84,448 on the first switch without the reservation). Cost of the reservation with the v1.66 file, measured once on a Linux cloud host, release build: about 1.1 s for the first engine of a process (the file is read once per table kind), a few ms and about 5 MB for each engine.
 
+Start-up cost of the reservation (release, v1.66 file, one host): 1.07 s before, 57 ms now. The loaders unpack the update file once (`dsp_image::share_reads`, the bytes are dropped at the end, D22), the firmware container's tag scan is one pass, and a delta `A` line is first checked at its written offset (or a known v1.68 shift) before `bank0_CODE` is searched. VERIFIED: the Bass image fingerprint guard accepts v1.66 and v1.68 (`cargo test -p nord-core` with each file).
+
 ## Provenance
 
 | Tag | Item |
