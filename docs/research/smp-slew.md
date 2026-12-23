@@ -103,7 +103,7 @@ cargo test -p nord-core --lib piano::slew_voice piano::smp_slew
 ## Implications
 
 - The voice gain the DSP applies is a product of a ramp and a decaying state, updated every second interrupt. The note-on values are now known (section 6): constant ramp `0.25`, hold gain `0.21875 * level`, slow velocity dependent decay, 44 ms release; the extra voice is silent. The engine runs this as the opt-in `piano_slew` (rate word law over velocity and key, section 6); the default envelope is unchanged (D72).
-- Loop and end are position rules of the stroke, not sample repeats; the engine's edge-sample repeat is an approximation.
+- Loop and end are position rules of the stroke, not sample repeats; the engine's edge-sample repeat is an approximation (the loop seam and the start are covered by [piano-stream-edges](piano-stream-edges.md)).
 
 ## Follow-ups
 

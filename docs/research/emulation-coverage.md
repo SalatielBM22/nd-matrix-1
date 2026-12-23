@@ -191,7 +191,7 @@ Status columns: **Fw** = verified against firmware or oracle, **Clip** = fitted 
 | Decay / T60 | all | gap was a replay artefact (D86) | | [piano-decay-attack](piano-decay-attack.md) | none known | | |
 | Resonance (string res.) | 240 (258) | Asm (modal model) | default | | no hardware clip | medium | unknown |
 | Pedal noise, unison, dyn comp | unknown | Asm | default | | | | unknown |
-| Level | all | Fw level law default; 25 dB piano / organ spread under the common path open | default | White Grand, DSoundman, Audible Genius clips | absolute chain (ROADMAP line 126) | medium | high |
+| Level | all | Fw level law default; piano / organ spread under the common path open, per clip ([level-spread-budget](level-spread-budget.md)) | default | White Grand, DSoundman, Audible Genius clips | absolute chain (ROADMAP line 126) | medium | high |
 
 ### 4.3 Synth
 

@@ -31,7 +31,7 @@ The ARM writes the state words when it installs the stage. A type change while t
 
 ## 2. The names say half
 
-The UI strings call the types `Flam 20 ms` and `Flam 40 ms`, and the manual says the right channel is offset. The words give twice those times, on the first channel. The word counts of the taps (1,796 and 3,592 on a synth unit) would be 20.7 and 41.4 ms if a word held one frame, but the routine unpacks two frames from each, and the oracle plays 41.4 and 82.7 ms. Either the firmware really plays twice the named time, or the harness model of this routine or of the unit rate is wrong. **One hardware recording decides it** (OQ91).
+The UI strings call the types `Flam 20 ms` and `Flam 40 ms`, and the manual says the right channel is offset. The words give twice those times, on the first channel. The word counts of the taps (1,796 and 3,592 on a synth unit) would be 20.7 and 41.4 ms if a word held one frame, but the routine unpacks two frames from each, and the oracle plays 41.4 and 82.7 ms. Either the firmware really plays twice the named time, or the harness model of this routine or of the unit rate is wrong. **One hardware recording decides it** (OQ92).
 
 The harness feeds the first channel from the first WAV channel. That this is the left one is ASSUMED.
 
@@ -56,11 +56,11 @@ Limits: organ layers keep the engine path; the delay's feedback all-pass words a
 
 ## Implications
 
-- The port follows the firmware as emulated. It must not become a default before the recording of OQ91, which would also test the frame packing that [fx-delay-space](fx-delay-space.md) relies on.
+- The port follows the firmware as emulated. It must not become a default before the recording of OQ92, which would also test the frame packing that [fx-delay-space](fx-delay-space.md) relies on.
 
 ## Follow-ups
 
-1. Hardware recording (OQ91): one short note, delay mix low, `FLAM` on. Measure the offset between the channels of the dry note, and which channel is late.
+1. Hardware recording (OQ92): one short note, delay mix low, `FLAM` on. Measure the offset between the channels of the dry note, and which channel is late.
 
 ## Reproduce
 

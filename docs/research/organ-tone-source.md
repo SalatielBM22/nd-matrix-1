@@ -68,7 +68,7 @@ So the same Fine Tune write tunes the bank (`0xC27C5`) and the post stage; the o
 
 | Id | Name | Handler | Effect (VERIFIED by disassembly) |
 |---|---|---|---|
-| `0x8B`, `0x8C` | `kPedalNoiseLevel`, `kStringResonanceLevel` | `0xC011C798` (piano layer) | `gain = (int)(10^(dB/20) * 2^23)` stored in `0xC0539580 / 0xC0539584` per layer; read by `0xC00C0740` and `0xC00C0940` inside a per-note level routine (`0xC00C07D8`: loop of 0x72 events, velocity tables). No DSP window write. |
+| `0x8B`, `0x8C` | `kPedalNoiseLevel`, `kStringResonanceLevel` | `0xC011C798` (piano layer) | `0x8C`: `gain = (int)(10^(dB/20) * 2^23)` stored in `0xC0539584` per layer. `0x8B`: stored at `[core + 0x364]` instead (`0xC0539580` is written by id `0x35`; [piano-pedal-noise-resonance](piano-pedal-noise-resonance.md) s2). `0xC0539584` is read by `0xC00C0740` and `0xC00C0940` inside a per-note level routine (`0xC00C07D8`: loop of 0x72 events, velocity tables). No DSP window write. |
 | `0x8D` | `kToneWheelMode` (Clean / Vintage 1 / Vintage 2, default 1) | `0xC011CB60` (organ layer), jump table `0xC011CC24` with `map[v] = {0, 1, 2, 0}` (`0xC02BBC30`) | stores the mode 0..2 into `[[obj+0x34]+0x1C]` of every object in the list `0xC055F504` (count `0xC055F500`) and sets the dirty byte `[obj+0x38] = 1`. It is a parameter of the per-channel objects, **not** a table or routine swap. Where the dirty flag is consumed is not decoded. |
 | `0x8E` | `kOrganClickLevel` | `0xC011CB60` | calls `0xC00C25EC(0xC055F4B4, k, mode)` for k = 0..3 with `mode = {1, 2}[v]` (`0xC02BBF98 + 0x6D4`); that function rescales the channel parameter tables (double tables `0xC02B0B78`, `0xC02B0838`, `0xC027C2B0`) and sends them with `0xC022DDC8`. |
 

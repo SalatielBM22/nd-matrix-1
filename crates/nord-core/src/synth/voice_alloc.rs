@@ -74,13 +74,18 @@ impl SynthLayer {
 
         // Mono glides on every note; Legato only glides between overlapping notes.
         let glide_allowed = self.mono && (!self.legato || legato_hit);
+        let fw_rate = self.fw_glide();
+        // The firmware law starts from the pitch the mono voice has now, which during a glide is
+        // not the previous note's pitch. The default law keeps starting from the previous note.
+        let sounding_hz = mono_idx
+            .filter(|&i| fw_rate.is_some() && self.voices[i].active)
+            .map(|i| self.voices[i].freq_hz);
         let glide_from = if self.glide_sec > 0.0 && self.last_freq_hz > 0.0 && glide_allowed {
-            self.last_freq_hz
+            sounding_hz.unwrap_or(self.last_freq_hz)
         } else {
             freq
         };
         self.last_freq_hz = freq;
-        let fw_rate = self.fw_glide();
 
         if legato_hit {
             if let Some(i) = mono_idx {

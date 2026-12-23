@@ -1,0 +1,9 @@
+### D1247. Piano stream edges are opt-in (`--piano-stream-edges`); no sample layer switch and no step clamp
+
+- **Status:** proposed 2026-12-23 (decided when the PR is merged)
+- **Decided by:** the owner asked for the two open Sample items; the merge decides. A default flip needs the owner separately (D22).
+- **Context:** The engine repeated the first sample at a stroke start and read the file past the loop end, where the SMP voice reads the record history and the loop start. The ROADMAP also asked about the limit of one decoded sample per frame. OQ75 asked whether Sample layers B and C differ from layer A in the native core.
+- **Decision:** The hardware edge taps go in behind `--piano-stream-edges`, off by default, for `.npno` strokes under the two SMP interpolators. No step clamp is added. No sample layer switch is added.
+- **Why:** The taps match the bit exact voice model and the ARM writes the history per voice (D205); the initial counter is not observed and the change is audio, so it stays off (D22). No mapped factory key needs a step above 1 unbent or with the stick up 2 semitones, and ARM behaviour above 1 is not observed. All 213 enabled factory Sample layers render bit identical on A, B and C, so a switch would have nothing to change.
+- **Alternatives:** On by default (rejected: no owner approval); clamp the step (rejected: a guess, and factory pianos do not reach it); a layer switch built from the LLE level gap (rejected: the gap is common to all layers, and the LLE's SY word is a voice position, not a layer bus).
+- **Impact:** `piano/stream_edge.rs`, `render_opts.rs`, `tests/real_bank_sample_layers.rs`, `piano_stream_census`; [piano-engine](../specs/piano-engine.md), [piano-stream-edges](../research/piano-stream-edges.md), [sample-layers-bc-lle-vs-core](../research/sample-layers-bc-lle-vs-core.md) s7, ROADMAP. OQ75 stays open for keyboard layer routing and the common level gap.
