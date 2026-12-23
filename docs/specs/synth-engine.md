@@ -288,6 +288,8 @@ D237 ([synth-env-pass-period](../research/synth-env-pass-period.md)) closes the 
 
 **D335 guard result.** The oracle envelope law and the oracle white-noise row (`--synth-noise-row-oracle`, gain 1.0 instead of 0.4, EMPIRICAL from the ORG oracle) were run through the D22 guards on 2026-12-18 and both fail (17-clip mean 3.407 default, 3.656 envelope law, 3.461 noise row, 3.718 both; 14 of 384 programs move by more than 3 dB with both): they stay opt-in. Numbers: [boxxx-oracle-corrections](../research/boxxx-oracle-corrections.md).
 
+**LFO range (opt-in `--synth-lfo-unipolar`, [synth-lfo-output](../research/synth-lfo-output.md)):** the DSP's LFO word is `(wave + 1) / 4`, so the cutoff term is `64 amt (1 + wave)` semitones, `0 .. 128 amt` above the knob. The default keeps `128 amt wave`.
+
 ## 5. Envelopes, LFO & Arpeggiator
 
 - **Amp Envelope (ADR / ADSR):** Exponential Attack (`ENV_ATTACK_MS_TABLE`: $0.5\text{ ms}..45\text{ s}$), Decay/Sustain (`ENV_DECAY_MS_TABLE`: $3.0\text{ ms}..43\text{ s}$, index `127 = Hold/Inf`), and Release (`ENV_RELEASE_MS_TABLE`: $3.0\text{ ms}..45\text{ s}$) with velocity sensitivity switch.
