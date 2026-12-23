@@ -228,6 +228,11 @@ pub struct FirmwareFx {
     /// delay output (dry included) instead of the engine's effect on the repeats
     /// (`fx/fw_delay_chorus.rs`). Off by default and in `ALL`: no hardware recording yet.
     pub delay_fb_chorus: bool,
+    /// Opt-in: the multi-tap reverb (`reverb`, `kRvbType` 2..11) wraps its delay line index as a
+    /// SHARC+ does (`ReverbMulti::set_signed_bounds`,
+    /// `docs/research/fx-rvbmulti-bounds.md`). Changes the echo pattern audibly. Not in
+    /// `FX_PORT_NAMES`, not in `ALL`, off by default.
+    pub reverb_sharc_bounds: bool,
 }
 
 impl Default for FirmwareFx {
@@ -297,6 +302,7 @@ impl FirmwareFx {
         mod1_clock: false,
         mod_call_rate: false,
         delay_fb_chorus: false,
+        reverb_sharc_bounds: false,
     };
 
     /// Every firmware port except the two reverb ports: delay laws and time, compressor, Mod 1,
@@ -350,6 +356,7 @@ impl FirmwareFx {
         mod1_clock: false,
         mod_call_rate: false,
         delay_fb_chorus: false,
+        reverb_sharc_bounds: false,
     };
 }
 

@@ -239,6 +239,8 @@ mod tests_fw_rvbm_long;
 #[cfg(test)]
 mod tests_fw_rvbm_long_data;
 #[cfg(test)]
+mod tests_fw_rvbm_signed;
+#[cfg(test)]
 mod tests_fw_rvbm_tail;
 #[cfg(test)]
 mod tests_fw_series;

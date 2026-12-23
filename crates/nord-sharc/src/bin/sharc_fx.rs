@@ -20,6 +20,7 @@
 //! --fill [N:]ADDR=V,V,...   consecutive data words before call N
 //! --dump ADDR:COUNT   print `dump ADDR hex float` rows after every call
 //! @FILE               read more arguments from FILE (whitespace separated; for long scenario lists)
+//! --sharc-plus        SHARC+ rules (`Core::sharc_plus`), as the FX chip has
 //! --cb-unsigned32     circular bounds as unsigned 32-bit words (`Core::cb_unsigned32`)
 //! --trace             print `trace PC R S I M L B (16 words each)` (hex) before every step of a call
 //! --max N             instruction limit per phase (default 1000000)
@@ -116,6 +117,7 @@ struct Options {
     dumps: Vec<(u32, u32)>,
     trace: bool,
     cb_unsigned32: bool,
+    sharc_plus: bool,
 }
 
 fn parse_args(args: &[String]) -> Result<Options, String> {
@@ -140,6 +142,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
             "--stop-at" => o.stop_at = Some(num(&need()?)?),
             "--trace" => o.trace = true,
             "--cb-unsigned32" => o.cb_unsigned32 = true,
+            "--sharc-plus" => o.sharc_plus = true,
             "--dev" => {
                 let s = need()?;
                 let (_, a, v) = split_target(&s)?;
@@ -262,6 +265,7 @@ fn run(args: &[String]) -> Result<String, String> {
     let data = std::fs::read(&o.image).map_err(|e| format!("{}: {e}", o.image))?;
     let mut core = Core::new(&data);
     core.cb_unsigned32 = o.cb_unsigned32;
+    core.sharc_plus = o.sharc_plus;
     core.pc = o.entry;
     for &(n, high) in &o.flags {
         core.set_flag_input(n, high);
@@ -355,6 +359,16 @@ mod tests {
             parse_args(&strings(&["img", "--cb-unsigned32"]))
                 .unwrap()
                 .cb_unsigned32
+        );
+    }
+
+    #[test]
+    fn sharc_plus_rules_are_off_unless_asked_for() {
+        assert!(!parse_args(&strings(&["img"])).unwrap().sharc_plus);
+        assert!(
+            parse_args(&strings(&["img", "--sharc-plus"]))
+                .unwrap()
+                .sharc_plus
         );
     }
 

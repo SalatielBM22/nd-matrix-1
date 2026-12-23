@@ -589,3 +589,21 @@ fn mod_call_rate_is_off_by_default_and_reaches_every_fx_chain() {
     FirmwareOptions::default().apply_exact(&mut e);
     assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.mod_call_rate));
 }
+
+#[test]
+fn reverb_sharc_bounds_is_opt_in_and_reaches_the_layer_chains() {
+    let mut e = Stage4Engine::new(48_000.0);
+    let off = from_args_no_env(&args(&["--firmware-fx"])).unwrap();
+    assert!(!off.fx.reverb_sharc_bounds, "not in ALL");
+    let on = from_args_no_env(&args(&["--fx-reverb-sharc-bounds"])).unwrap();
+    on.apply_exact(&mut e);
+    assert!(e
+        .fx_chains
+        .iter()
+        .all(|c| c.firmware_fx.reverb_sharc_bounds));
+    off.apply_exact(&mut e);
+    assert!(e
+        .fx_chains
+        .iter()
+        .all(|c| !c.firmware_fx.reverb_sharc_bounds));
+}
