@@ -34,6 +34,12 @@ def differences(a: list[tuple], b: list[tuple]) -> tuple[Counter, Counter]:
     return Counter(a) - Counter(b), Counter(b) - Counter(a)
 
 
+def differing(a: list[tuple], b: list[tuple]) -> int:
+    """Unmatched messages of the longer side: a changed one counts once, an extra one counts."""
+    only_a, only_b = differences(a, b)
+    return max(sum(only_a.values()), sum(only_b.values()))
+
+
 def log_keys(path: Path) -> list[tuple]:
     """The `(chip, core, w1, w2)` of every message of a `boot_log.jsonl`."""
     rows = (json.loads(line) for line in path.read_text().splitlines() if line.strip())
@@ -46,7 +52,7 @@ def summary(label: str, a: list[tuple], b: list[tuple], limit: int = 12) -> dict
     return {
         "case": label,
         "messages": [len(a), len(b)],
-        "differing": sum(only_a.values()),
+        "differing": differing(a, b),
         "only_first": [list(k) for k in sorted(only_a, key=repr)[:limit]],
         "only_second": [list(k) for k in sorted(only_b, key=repr)[:limit]],
     }
@@ -108,7 +114,7 @@ def live(ns: argparse.Namespace) -> None:  # pragma: no cover - drives the firmw
             case = summary(f"load+note vel {velocity}, 0 vs {other}", first, second)
             # Voice slots move between runs, so compare the values alone as well.
             values = [[(k[0], k[1], k[3]) for k in s] for s in (first, second)]
-            case["differing_values"] = sum(differences(*values)[0].values())
+            case["differing_values"] = differing(*values)
             case["readers"] = [hex(pc) for pc in sorted(readers)]
             print(json.dumps(case))
 

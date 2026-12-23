@@ -19,3 +19,8 @@ def test_logs_command_compares_two_boot_logs(tmp_path, capsys):
     assert out["messages"] == [1, 1]
     assert out["differing"] == 1
     assert out["only_second"] == [["FX", 0, "0x1", "0x3"]]
+
+
+def test_messages_only_in_the_second_capture_count_as_differing():
+    assert dc.summary("extra", [(1,)], [(1,), (2,)])["differing"] == 1
+    assert dc.summary("swap", [(1,), (2,)], [(1,), (3,)])["differing"] == 1
