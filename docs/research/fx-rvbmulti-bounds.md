@@ -40,5 +40,12 @@ The overall level moves by less than 1 dB; the taps differ. This is audible.
 
 ## Follow-ups
 
-- Owner decision: port the signed rule to the native reverb (changes default audio, D22) or keep the pins until a hardware capture or silicon test settles the flagged loads.
+- Done as an opt-in (2026-12-22, D1243): see below. Still open: whether it becomes the default, which needs a hardware capture or a silicon test of the flagged loads (D22).
 - The two-type reverb (`fx_rvb*` tools, types 0 and 1) was not re-run under each rule.
+
+## The signed rule in the native port (opt-in, D1243)
+
+- `--fx-reverb-sharc-bounds` against `sharc-fx --sharc-plus`: every output word equal, 20 cases of 3,600 calls and 20 of 30,000 (`tests_fw_rvbm_signed.rs`).
+- The signed rule reaches past the 0x5000 words of the line. With the line window ending there the port differs from the oracle from call 11,312 of type 2 noise (peak difference 0.013 on a 0.25 signal); 4 more words are enough, 0x40 are mapped. In the oracle those words are ordinary memory. On the chip `0x0802_5000` is where the next unit's line starts, so the units may disturb each other there (not modelled).
+- Factory programs, one note, 4 s, difference RMS against the default render: Cathedral Pipes -23.8 dB, Piano Room -30.6 dB, Ballad Layer Whl -38.9 dB. Levels move by 0.01 dB at most.
+- `render_hash` is unchanged with the switch off.
