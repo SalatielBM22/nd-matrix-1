@@ -183,6 +183,27 @@ mod tests {
         assert!((organ_chain_bus_gain() - want).abs() < 1e-6);
     }
 
+    /// Documentation check of `docs/research/level-spread-budget.md`: how much of the 25.85 dB
+    /// organ to piano spread of D49 the stages found since then account for.
+    #[test]
+    fn doc_check_the_d49_spread_budget() {
+        use crate::organ::output_level::ORGAN_SECOND_GAIN_WORD;
+        // `Velvet Grand` C4 velocity 100 level words (`piano-downstream-level.md`): kept, muted.
+        const VOICES: (f32, f32) = (0.4506, 0.4454);
+        // D49 clips, emulator minus hardware: organ B3, Vox; piano velocity 100, 88.
+        let spread = (12.3 + 10.0) / 2.0 - (-15.4 - 14.0) / 2.0;
+        let organ = db(ORGAN_SECOND_GAIN_WORD);
+        // hold gain of `piano/slew_voice.rs`
+        let hold = db(0.218_75);
+        let muted = -db((VOICES.0 + VOICES.1) / VOICES.0);
+        let fx1 = db(SMP_BUS_ROWS.0 * SMP_BUS_ROWS.1);
+        let piano = hold + muted + fx1;
+        assert!((spread - 25.85f32).abs() < 1e-3, "{spread}");
+        assert!((organ - 2.28).abs() < 0.01, "{organ}");
+        assert!((piano + 10.07).abs() < 0.01, "{piano}");
+        assert!((spread - organ + piano - 13.50).abs() < 0.01);
+    }
+
     #[test]
     fn dac_fraction_doubles_the_master_scaled_float_and_clips() {
         let w = f32::from_bits(FX_MASTER_GAIN_WORD);

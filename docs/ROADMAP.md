@@ -126,7 +126,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Piano attack from the firmware ([piano-attack-fw](research/piano-attack-fw.md), D103): no attack word (the slew has no ramp); key-up sample record (`F15`, `F17`) wired into the opt-in slew voice, Felt Upright score 2.18 to 1.31, Velvet Grand 3.25 to 3.74, no default flip
 - [x] Piano attack against the firmware oracle ([piano-attack-oracle](research/piano-attack-oracle.md), D110): oracle chain equals the emulator, no attack word; slew rate word derived from the stroke record (48/48 Felt, 7/7 Velvet), opt-in
 - [ ] Reconcile the two piano clips (hardware-side gain of a held stroke or per-video recording level), then decide the slew / chain default (D22); rate word law for other sounds, release sample record, `+-1 LSB` multiplier ties
-- [ ] Close the absolute level chain end to end: the ~25 dB piano / organ spread under the common path (FX1, fader, master and DAC measured and do not explain it, D475, OQ86), White Grand / DSoundman / Audible Genius clips under the chain, source of the start-up volume event; then flip the level defaults (re-baseline `render_hash`, GUI Firmware bar)
+- [ ] Close the absolute level chain end to end: the piano / organ spread under the common path (D49 read ~25 dB; 13.5 dB on the same clips with the stages found since, -6.7 dB as the Part A clip mean, [level-spread-budget](research/level-spread-budget.md), OQ86), White Grand / DSoundman / Audible Genius clips under the chain, source of the start-up volume event; then flip the level defaults (re-baseline `render_hash`, GUI Firmware bar)
 
 ---
 
