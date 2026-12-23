@@ -9,7 +9,7 @@ use super::fw_cutoff_env::{fw_hz_of_r, FW_LFO_DEPTH_FULL, FW_LFO_SEMITONES_PER_U
 
 /// VERIFIED: the LFO word for a wave value `wave` in `-1..=1`, as a Q31 fraction. Code at pc
 /// `0x1272a0..0x12732d` (offset word `DM(0xC13A9) = 1.0`, `FIX .. BY 29`) and the four probed
-/// phases of `data/synth-lfo-output.csv` (`tools/lle_lfo_output.py`), max error 6e-6 of full scale (0.5).
+/// phases of `data/synth-lfo-output.csv` (`tools/lle_lfo_output.py`), max error 6.4e-6 of full scale (0.5).
 pub fn fw_lfo_word(wave: f32) -> f32 {
     (1.0 + wave.clamp(-1.0, 1.0)) * 0.25
 }
