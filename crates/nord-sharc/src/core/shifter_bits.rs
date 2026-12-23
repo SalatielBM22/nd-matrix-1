@@ -38,18 +38,18 @@ pub(super) fn shift(v: u32, s: i32, arithmetic: bool) -> u32 {
 ///
 /// Source exponent `e`: above 135 the largest magnitude; 121..=135 the exponent is the MSB of `e`
 /// followed by its three LSBs and the fraction is the upper 11 bits, rounded; 110..=120 a
-/// denormal `1.f * 2^(e - 110)` (gradual underflow, rounded); below 110 zero. ASSUMED: rounding
-/// is to nearest with ties to even, and a rounding carry increments the exponent.
+/// denormal `1.f * 2^(e - 110)` (gradual underflow, rounded); below 110 zero.
+///
+/// VERIFIED (ADSP-21489 and ADSP-21571 simulators, `assumed_probe.py --group fpack`,
+/// `docs/research/sharc-assumed-forms.md`): rounding is to nearest with ties up, and a rounding
+/// carry increments the exponent.
 pub(super) fn fpack(x: u32) -> (u32, bool) {
     let sign = (x >> 31) << 15;
     let e = (x >> 23) & 0xFF;
     let frac = x & 0x7F_FFFF;
     let round = |value: u32, drop: u32| -> u32 {
-        // value >> drop with round to nearest even
-        let kept = value >> drop;
-        let rest = value & ((1u32 << drop) - 1);
-        let half = 1u32 << (drop - 1);
-        kept + u32::from(rest > half || (rest == half && kept & 1 == 1))
+        // value >> drop, rounded to nearest with ties up
+        (value >> drop) + ((value >> (drop - 1)) & 1)
     };
     if e > 135 {
         return (sign | 0x7FFF, true);
@@ -141,6 +141,14 @@ mod tests {
         );
         // rounding carries into the exponent: the largest fraction below 2.0 rounds up to 2.0
         assert_eq!(fpack(0x3FFF_FFFF), (0x4000, false));
+        // ties round up, even with an even kept value (ADSP-21489 and 21571 simulators)
+        for (x, packed) in [
+            (0x3F80_0800, 0x3801),
+            (0x4300_0800, 0x7001),
+            (0xC300_0800, 0xF001),
+        ] {
+            assert_eq!(fpack(x), (packed, false), "{x:08X}");
+        }
         // overflow gives the largest magnitude and sets SV, zero stays zero
         assert_eq!(fpack(f(1.0e10)), (0x7FFF, true));
         assert_eq!(fpack(f(-1.0e10)), (0xFFFF, true));

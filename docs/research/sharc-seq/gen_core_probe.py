@@ -23,7 +23,7 @@ KS = range(0, 7)
 JS = range(0, 5)
 
 
-def main(outdir):
+def main(outdir, plus=None):
     asm = ['/* core probe for ADSP-21489 */', '#include <asm_sprt.h>', '.extern _out;', '.section/pm seg_pmco;',
            '.global _probe;', '.global _probe_exit;', '_probe:', '    leaf_entry;']
     names = []
@@ -49,13 +49,19 @@ def main(outdir):
     n = len(names) + 1
     asm += ['    r0 = 0xD0E5;', '    dm(_out + %d) = r0;' % len(names), '_probe_exit:', '    leaf_exit;', '._probe.end:']
     os.makedirs(outdir, exist_ok=True)
-    open(os.path.join(outdir, 'core.asm'), 'w').write('\n'.join(asm) + '\n')
-    open(os.path.join(outdir, 'core.c'), 'w').write(
-        '#define NOUT %d\nextern void probe(unsigned *out);\nunsigned out[NOUT];\nvolatile unsigned done;\n'
-        'int main(void) { probe(out); done = 0xD0E5; return 0; }\n' % n)
+    source = '\n'.join(asm) + '\n'
+    program = ('#define NOUT %d\nextern void probe(unsigned *out);\nunsigned out[NOUT];\nvolatile unsigned done;\n'
+               'int main(void) { probe(out); done = 0xD0E5; return 0; }\n' % n)
+    if plus:   # SHARC+ C symbols have no leading underscore: the assembly owns the output array
+        source = source.replace('.extern _out;', '.section/dm seg_dmda;\n.global _out;\n.var _out[%d];' % n)
+        source = source.replace('.global _probe;', '.global probe.;').replace('\n_probe:\n', '\nprobe.:\n')
+        source = source.replace('._probe.end:', '.probe..end:')
+        program = 'extern void probe(void);\nint main(void) { probe(); return 0; }\n'
+    open(os.path.join(outdir, 'core.asm'), 'w').write(source)
+    open(os.path.join(outdir, 'core.c'), 'w').write(program)
     json.dump(dict(n_words=n, names=names), open(os.path.join(outdir, 'core.json'), 'w'))
     print(n)
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(*sys.argv[1:])   # a second argument `--plus` builds for the ADSP-21571

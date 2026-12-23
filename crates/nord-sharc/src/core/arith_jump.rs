@@ -9,9 +9,10 @@
 //! * jump at body index 0: the loop ends at once. Nothing more of the body runs and the instruction
 //!   after the loop does not execute.
 //! * jump at body index `N - 2` of a loop that is not yet leaving: the loop ends after the last body
-//!   instruction of this pass. ASSUMED: that instruction still runs (in every measured case it is a
-//!   NOP or the loop would be leaving anyway; a probe with a counter there and the jump deciding the
-//!   exit would confirm it).
+//!   instruction of this pass. VERIFIED: that instruction still runs
+//!   (`gen_loops_probe.py exit`, 160 cases, `exit_measured.txt`). The ADSP-21571 behaves
+//!   differently (one more pass); not modelled, unreached by the five images on SHARC+
+//!   (`docs/research/sharc-assumed-forms.md`, OQ37).
 //!
 //! This is a rule fitted to the measurements, not a model of the fetch pipeline. Only the measured
 //! shape is matched: an unconditional, non-delayed direct `JUMP` to the following instruction with

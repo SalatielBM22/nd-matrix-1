@@ -2,21 +2,19 @@
 //! delay memory of the firmware delay routine (`fw_delay`): sign 15, exponent 14..11, fraction
 //! 10..0, two lanes per 32-bit word.
 //!
-//! VERIFIED: ported from `crates/nord-sharc/src/core/shifter.rs` (census diff on 600+ shifter
+//! VERIFIED: ported from `crates/nord-sharc/src/core/shifter_bits.rs` (census diff on 600+ shifter
 //! cases of the ADI simulator) through `tools/fx_pe.py`, which the delay model uses against the
-//! `sharc-fx` oracle.
+//! `sharc-fx` oracle. `FPACK` rounds ties up (D1232).
 
 /// `FPACK`: an IEEE single to the 16-bit short float (sign 15, exponent 14..11, fraction 10..0).
 /// Source exponent above 135 gives the largest magnitude; 121 ..= 135 keeps the MSB and three LSBs
-/// of the exponent and rounds the fraction; 110 ..= 120 is a denormal; below 110 zero. VERIFIED:
-/// `crates/nord-sharc/src/core/shifter.rs::fpack` (census diff on 600+ shifter cases).
+/// of the exponent and rounds the fraction (ties up); 110 ..= 120 is a denormal; below 110 zero.
+/// VERIFIED: `crates/nord-sharc/src/core/shifter_bits.rs::fpack` (census diff on 600+ shifter cases;
+/// ties: `docs/research/sharc-seq/assumed_probe.py --group fpack`, ADSP-21489 and 21571, D1232).
 pub fn fpack(x: u32) -> u32 {
     let sign = (x >> 31) << 15;
     let (e, frac) = ((x >> 23) & 0xFF, x & 0x7F_FFFF);
-    let round = |value: u32, drop: u32| {
-        let (kept, rest, half) = (value >> drop, value & ((1 << drop) - 1), 1 << (drop - 1));
-        kept + u32::from(rest > half || (rest == half && kept & 1 == 1))
-    };
+    let round = |value: u32, drop: u32| (value >> drop) + ((value >> (drop - 1)) & 1);
     let magnitude = match e {
         136.. => return sign | 0x7FFF,
         121.. => (((((e >> 7) & 1) << 3) | (e & 7)) << 11) + round(frac, 12),
@@ -55,6 +53,14 @@ mod tests {
     fn short_floats_pack_and_unpack_like_the_dsp() {
         let one = 1.0f32.to_bits();
         assert_eq!(fpack(one), 0x3800, "programming reference example");
+        // ties round up, also on even values (`assumed_probe.py --group fpack`)
+        for (x, y) in [
+            (0x3F80_0800, 0x3801),
+            (0x4300_0800, 0x7001),
+            (0xC300_0800, 0xF001),
+        ] {
+            assert_eq!(fpack(x), y, "{x:#x}");
+        }
         assert_eq!(funpack(0x3800), one);
         assert_eq!(fpack(1.0e10f32.to_bits()), 0x7FFF);
         assert_eq!(fpack((-1.0e10f32).to_bits()), 0xFFFF);

@@ -21,7 +21,8 @@ pub(super) const RTNADDR: u32 = 0xFF_FFFF;
 use super::{Core, LoopFrame};
 use crate::visa::{bits, classify};
 
-/// LADDR termination code of a counter loop (ASSUMED: the `LCE` code of Table 10-4).
+/// LADDR termination code of a counter loop: `0x0F`, the `LCE` code (VERIFIED on the ADSP-21489,
+/// `stack_measured.txt`, and the ADSP-21571, `gen_stack_probe.py --plus`).
 const LADDR_LCE: u32 = 0x0F;
 
 impl Core {
@@ -78,6 +79,10 @@ impl Core {
     }
 
     /// LADDR: loop end address, termination code and loop type by length (`LCE` = `0x0F`).
+    ///
+    /// VERIFIED on the ADSP-21489. The ADSP-21571 reports other type bits (31..29: 2, 3, 4, 5, 5
+    /// for bodies of 1..5 instructions); not modelled, the five images never name `LADDR`
+    /// (`docs/research/sharc-assumed-forms.md`, OQ37).
     pub(super) fn laddr(&self) -> u32 {
         let Some(f) = self.loops.last() else {
             return u32::MAX; // VERIFIED: all ones with an empty loop stack

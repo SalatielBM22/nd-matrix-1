@@ -243,3 +243,85 @@ fn model_runs_simd_loops_like_the_simulator() {
         4,
     ));
 }
+
+/// `exit` probe (bean ns4-llaa): the jump at body index `n - 2` decides the exit, the counter sits
+/// before it and the last instruction is counted, so the word tells whether that instruction runs.
+#[test]
+fn model_runs_the_last_instruction_when_the_jump_decides_the_exit() {
+    assert_no_difference(&check(
+        include_str!("../../../../docs/research/sharc-seq/exit_fixture.txt"),
+        include_str!("../../../../docs/research/sharc-seq/exit_measured.txt"),
+        8,
+    ));
+}
+
+/// The same probes built for the ADSP-21571 and replayed on a SHARC+ core. The model has no
+/// SHARC+ rule for arithmetic loops: the counts below pin where it differs from that simulator
+/// (`docs/research/sharc-assumed-forms.md`, OQ37). The images have no such loop on a SHARC+ core.
+fn differing_plus(fixture: &str, measured_text: &str, stores: usize) -> Vec<String> {
+    let f = Fixture::parse(fixture);
+    let want = measured(measured_text);
+    let mut c = Core::new(&[]);
+    c.sharc_plus = true;
+    let got = f.run(&mut c, 5_000_000).expect("the probe runs");
+    (0..got.len() / stores)
+        .filter(|&i| got[stores * i..stores * (i + 1)] != want[stores * i..stores * (i + 1)])
+        .map(|i| {
+            let (g, w) = (
+                &got[stores * i..stores * (i + 1)],
+                &want[stores * i..stores * (i + 1)],
+            );
+            format!("case {i}: got {g:x?} want {w:x?}")
+        })
+        .collect()
+}
+
+#[test]
+fn sharc_plus_loops_probe_differs_where_pinned() {
+    let bad = differing_plus(
+        include_str!("../../../../docs/research/sharc-seq/loops21_fixture.txt"),
+        include_str!("../../../../docs/research/sharc-seq/loops21_measured.txt"),
+        2,
+    );
+    assert_eq!(bad.len(), 18, "{}", bad.join("\n"));
+}
+
+#[test]
+fn sharc_plus_entry_probe_differs_where_pinned() {
+    let bad = differing_plus(
+        include_str!("../../../../docs/research/sharc-seq/entry21_fixture.txt"),
+        include_str!("../../../../docs/research/sharc-seq/entry21_measured.txt"),
+        6,
+    );
+    assert_eq!(bad.len(), 4, "{}", bad.join("\n"));
+}
+
+#[test]
+fn sharc_plus_branch_probe_differs_where_pinned() {
+    let bad = differing_plus(
+        include_str!("../../../../docs/research/sharc-seq/branch21_fixture.txt"),
+        include_str!("../../../../docs/research/sharc-seq/branch21_measured.txt"),
+        2,
+    );
+    assert_eq!(bad.len(), 306, "{}", bad.join("\n"));
+}
+
+#[test]
+fn sharc_plus_trace_probe_differs_where_pinned() {
+    let bad = differing_plus(
+        include_str!("../../../../docs/research/sharc-seq/trace21_fixture.txt"),
+        include_str!("../../../../docs/research/sharc-seq/trace21_measured.txt"),
+        8,
+    );
+    assert_eq!(bad.len(), 35, "{}", bad.join("\n"));
+}
+
+#[test]
+fn sharc_plus_exit_probe_differs_where_pinned() {
+    let bad = differing_plus(
+        include_str!("../../../../docs/research/sharc-seq/exit21_fixture.txt"),
+        include_str!("../../../../docs/research/sharc-seq/exit21_measured.txt"),
+        8,
+    );
+    assert_eq!(bad.len(), 78, "{}", bad.join("\n"));
+}

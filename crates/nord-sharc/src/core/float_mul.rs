@@ -10,8 +10,9 @@
 //! infinity times zero whose result takes the sign of the product (0xFFFFFFFF when negative).
 use super::float::{repack, round_pack, unpack, Class, Mode, Out, Un};
 
-/// 40-bit invalid-operation result of the multiplier: sign cleared (the extension byte is
-/// ASSUMED all ones, it is not visible through memory).
+/// 40-bit invalid-operation result of the multiplier: sign cleared . VERIFIED: the
+/// extension byte is all ones (ADSP-21571 simulator, read through `PX1`, `assumed_probe.py
+/// --group invalid40`).
 const INVALID: u64 = 0x7F_FFFF_FFFF;
 
 fn invalid(neg: bool) -> Out {

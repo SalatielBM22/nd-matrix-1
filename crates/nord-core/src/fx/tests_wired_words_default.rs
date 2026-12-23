@@ -1,6 +1,7 @@
 //! The delay filter opt-out (`--legacy-delay-fb-filter`, D1152) with the opt-in ping-pong matrix
 //! and compressor words off reproduces the render of the chain before the switches existed: the
-//! values below were taken from it (`origin/main` 37940c5).
+//! values below were taken from it (`origin/main` 37940c5). The hash was re-taken for D1232
+//! (`FPACK` ties up; peak and RMS unchanged), from the Linux CI run.
 //! As in `tests/golden_render.rs`, peak and RMS are checked everywhere; the exact bits only on
 //! x86-64 Linux, where they were taken (other math libraries round differently).
 
@@ -52,6 +53,6 @@ fn the_delay_filter_opt_out_matches_the_chain_before_the_switches() {
     assert!(near(peak, PEAK), "peak {peak}");
     assert!(near(rms, RMS), "rms {rms}");
     if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        assert_eq!(hash, 0x5467_ace6_be06_ec39);
+        assert_eq!(hash, 0x190a_3701_3645_abb9);
     }
 }

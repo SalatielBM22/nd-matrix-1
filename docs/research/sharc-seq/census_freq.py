@@ -184,14 +184,56 @@ def plus_report(occ, text, sites_dir=None):
     return exact, klass
 
 
+# `ASSUMED` forms of bean ns4-llaa (audit rows A14, A15) that a static sweep can see: the source that
+# tags them and a pattern on the lower-case `elfdump` text.
+ASSUMED = [
+    ('bit FIFO (bitfifo.rs)', re.compile(r'bitdep|bitext|bffwrp')),
+    ('integer rounding multiply (multiplier.rs)', re.compile(r'\((ssir|suir|usir|uuir)\)')),
+    ('plain MR clear (multiplier.rs)', re.compile(r'^(if [\w ]+ )?mr[fb]=0$')),
+    ('dual add/subtract (multifunction.rs)', re.compile(r'[rf]\d+=[rf]\d+\+[rf]\d+, ?[rf]\d+=[rf]\d+-[rf]\d+')),
+    ('RECIPS/RSQRTS/MANT/LOGB (float_misc.rs)', re.compile(r'recips|rsqrts|mant |logb ')),
+    ('SCALB (float_conv.rs)', re.compile(r'scalb')),
+    ('FPACK/FUNPACK (shifter_bits.rs)', re.compile(r'fpack|funpack')),
+    ('RFRAME/CJUMP (branch_ext.rs)', re.compile(r'rframe|cjump')),
+    ('arithmetic DO UNTIL (arith_jump.rs, pcstack.rs)', re.compile(r'do\b.*until(?!.*\blce\b)')),
+    ('long-word access (moves.rs)', re.compile(r'\(lw\)')),
+    ('MODIFY into another index (dag_modes.rs)', re.compile(r'\bi(\d+)=modify ?\(i(?!\1\b)\d+')),
+    ('FADDR/DADDR read (sysregs.rs)', re.compile(r'\b[fd]addr\b')),
+    ('LADDR (pcstack.rs)', re.compile(r'\bladdr\b')),
+    ('loop and PC stack ops (pcstack.rs)', re.compile(r'(push|pop) (loop|pcstk)|\bpcstk\b')),
+    ('timer registers (A15)', re.compile(r'tcount|tperiod|emuclk')),
+    ('MODE2 access (A15, TIMEN)', re.compile(r'\bmode2\b')),
+]
+
+
+def assumed_report(occ, text, show):
+    print('form | occurrences | per image and core')
+    for label, rx in ASSUMED:
+        per = collections.defaultdict(list)
+        for parcels, t in text.items():
+            if rx.search(re.sub(r'\s+', ' ', t.strip().lower())):
+                for image, core, pos in occ[parcels]:
+                    per[(image, core)].append(pos)
+        line = ', '.join('%s c%d %d' % (i, c, len(v)) for (i, c), v in sorted(per.items()))
+        print('%s | %d | %s' % (label, sum(map(len, per.values())), line or '-'))
+        if show:
+            for (i, c), v in sorted(per.items()):
+                print('    %s c%d @ %s' % (i, c, ' '.join('%X' % x for x in sorted(v)[:8])))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('images')
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--plus', action='store_true', help='count the 88 shapes of the ADSP-21571 census')
+    ap.add_argument('--assumed', action='store_true', help='count the ASSUMED forms of bean ns4-llaa')
     ap.add_argument('--sites', help='with --plus: directory for the NS4_SITE_HITS lists')
     a = ap.parse_args()
     occ = scan(a.images)
+    if a.assumed:
+        print('%d instruction occurrences, %d distinct' % (sum(len(v) for v in occ.values()), len(occ)))
+        assumed_report(occ, classify_all(occ), a.list)
+        return
     if a.plus:
         print('%d instruction occurrences, %d distinct' % (sum(len(v) for v in occ.values()), len(occ)))
         plus_report(occ, classify_all(occ), a.sites)

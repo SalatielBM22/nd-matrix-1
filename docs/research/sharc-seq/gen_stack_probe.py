@@ -123,13 +123,19 @@ def main(outdir):
     asm += g.lines
     asm += ['    r0 = 0xD0E5;', '    dm(_out + %d) = r0;' % g.n, '_probe_exit:', '    leaf_exit;', '._probe.end:']
     os.makedirs(outdir, exist_ok=True)
-    open(os.path.join(outdir, 'stack.asm'), 'w').write('\n'.join(asm) + '\n')
     n = g.n + 1
-    open(os.path.join(outdir, 'stack.c'), 'w').write(
-        '/* Runs on the CCES ADSP-21489 simulator; results are saved from the Memory Browser. */\n'
-        '#define NOUT %d\nextern void probe(unsigned *out);\nunsigned out[NOUT];\nvolatile unsigned done;\n'
-        'int main(void) { int i; for (i = 0; i < NOUT; i++) out[i] = 0xA5A5A5A5u; probe(out); done = 0xD0E5; '
-        'return 0; }\n' % n)
+    source = '\n'.join(asm) + '\n'
+    program = ('/* Runs on the CCES ADSP-21489 simulator; results are saved from the Memory Browser. */\n'
+               '#define NOUT %d\nextern void probe(unsigned *out);\nunsigned out[NOUT];\nvolatile unsigned done;\n'
+               'int main(void) { int i; for (i = 0; i < NOUT; i++) out[i] = 0xA5A5A5A5u; probe(out); done = 0xD0E5; '
+               'return 0; }\n' % n)
+    if '--plus' in sys.argv[2:]:   # SHARC+ C symbols have no leading underscore
+        source = source.replace('.extern _out;', '.section/dm seg_dmda;\n.global _out;\n.var _out[%d];' % n)
+        source = source.replace('.global _probe;', '.global probe.;').replace('\n_probe:\n', '\nprobe.:\n')
+        source = source.replace('._probe.end:', '.probe..end:')
+        program = 'extern void probe(void);\nint main(void) { probe(); return 0; }\n'
+    open(os.path.join(outdir, 'stack.asm'), 'w').write(source)
+    open(os.path.join(outdir, 'stack.c'), 'w').write(program)
     json.dump(dict(n_words=n, names=g.names), open(os.path.join(outdir, 'stack.json'), 'w'))
     print(n)
 

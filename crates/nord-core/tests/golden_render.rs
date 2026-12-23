@@ -34,7 +34,8 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
         480000,
         0.750560,
         0.160828,
-        "428dd85003f99df878d76fc027863505c7b525d8d17ff396c1e9fe6f2e400fd4",
+        // D1232 (`FPACK` ties up; peak difference -107 dBFS)
+        "2f1e71d5dcb61c01614e10d3e8586fb3c34009cdec957e68510f6121acb14658",
     ),
     (
         "synth",
@@ -67,9 +68,9 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
     ),
 ];
 
-/// Whole-file SHA-256 of `render_hash` (the five segments joined). Since D1208 the value of a
-/// Linux x86_64 release build; not yet re-run on Windows.
-const WHOLE: &str = "4701b41ea1927d0c0b7fdd5d02867389dd63754132bc58e092984fe2903cfe03";
+/// Whole-file SHA-256 of `render_hash` (the five segments joined). Since D1232 the value of a
+/// Windows x86_64 release build (the `fx` segment has other bits there than the Linux value above).
+const WHOLE: &str = "e79c289a72fbe9b4cbe8e68e54386824750a5f8c1a87337d35ae8f62ce79b8ed";
 
 /// Peak and RMS of little-endian f32 samples; `None` when one is not finite.
 fn stats(bytes: &[u8]) -> Option<(f64, f64)> {

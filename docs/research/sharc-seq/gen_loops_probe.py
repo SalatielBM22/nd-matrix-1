@@ -1,6 +1,6 @@
 """Arithmetic-loop probe (DO ... UNTIL cond and counter loops) for the ADSP-21489 simulator.
 
-usage: python gen_loops_probe.py <outdir> [loops|entry|branch|simd|trace]  -> <outdir>/loops.asm, loops.c, loops.json
+usage: python gen_loops_probe.py <outdir> [loops|entry|branch|simd|trace|exit] [--plus]  -> <outdir>/loops.asm, loops.c, loops.json
 Every case runs one loop whose body decrements R0 once per pass (at body index p, the other body
 instructions are NOPs); the final R0 gives the number of passes the loop executed. One word of
 output per case (the final R0), then the done flag 0xD0E5.
@@ -85,6 +85,19 @@ def cases_trace():
     return out
 
 
+def cases_exit():
+    """The jump at body index N-2 and the counter before it, so the jump decides the exit: does the
+    last instruction (`modify(i<n-1>, m5)`) still run? `q = -1` is the same loop without the jump."""
+    out = []
+    for cond in ('ne', 'lt', 'le', 'eq'):
+        for n in range(3, 7):
+            for p in range(n - 2):
+                for q in (-1, n - 2):
+                    for k in (4, 6):
+                        out.append(dict(kind='until', cond=cond, n=n, p=p, k=k, q=q, trace=True))
+    return out
+
+
 def body(c, i):
     lab = 'lp_%d' % i
     lines = []
@@ -98,16 +111,17 @@ def body(c, i):
     return lab, lines
 
 
-def main(outdir, variant='loops'):
-    cs = dict(loops=cases, entry=cases_entry, branch=cases_branch, simd=cases_simd, trace=cases_trace)[variant]()
-    stores = dict(loops=2, entry=6, branch=2, simd=4, trace=8)[variant]
+def main(outdir, variant='loops', plus=None):
+    cs = dict(loops=cases, entry=cases_entry, branch=cases_branch, simd=cases_simd, trace=cases_trace,
+              exit=cases_exit)[variant]()
+    stores = dict(loops=2, entry=6, branch=2, simd=4, trace=8, exit=8)[variant]
     asm = ['/* arithmetic-loop probe for ADSP-21489 (see ../sharc-sequencer.md) */', '#include <asm_sprt.h>',
            '.extern _out;', '.section/pm seg_pmco;', '.global _probe;', '.global _probe_exit;', '_probe:',
            '    leaf_entry;', '    i2 = r4;', '    m5 = 1;']
     for i, c in enumerate(cs):
         lab, lines = body(c, i)
         asm.append('    r0 = %d;' % c['k'])
-        if variant == 'trace':
+        if variant in ('trace', 'exit'):
             asm += ['    i%d = 0;' % j for j in range(6)]
         if variant == 'simd':
             asm += ['    s0 = %d;' % (c['k'] + c['d']), '    bit set mode1 0x200000;', '    nop;', '    nop;']
@@ -116,7 +130,7 @@ def main(outdir, variant='loops'):
         else:
             asm.append('    lcntr = %d, do %s until lce;' % (c['k'], lab))
         asm += ['    ' + l for l in lines]
-        if variant == 'trace':
+        if variant in ('trace', 'exit'):
             asm += ['    dm(_out + %d) = r0;' % (stores * i), '    dm(_out + %d) = r0;' % (stores * i + 1)]
             asm += ['    dm(_out + %d) = i%d;' % (stores * i + 2 + j, j) for j in range(6)]
             continue
@@ -130,12 +144,18 @@ def main(outdir, variant='loops'):
         asm += ['    dm(_out + %d) = r0;' % (stores * i + j) for j in range(stores)]
     asm += ['    r0 = 0xD0E5;', '    dm(_out + %d) = r0;' % (stores * len(cs)), '_probe_exit:', '    leaf_exit;', '._probe.end:']
     os.makedirs(outdir, exist_ok=True)
-    open(os.path.join(outdir, variant + '.asm'), 'w').write('\n'.join(asm) + '\n')
     n = stores * len(cs) + 1
-    open(os.path.join(outdir, variant + '.c'), 'w').write(
-        '/* Runs on the CCES ADSP-21489 simulator; results are saved from the Memory Browser. */\n'
-        '#define NOUT %d\nextern void probe(unsigned *out);\nunsigned out[NOUT];\nvolatile unsigned done;\n'
-        'int main(void) { probe(out); done = 0xD0E5; return 0; }\n' % n)
+    source = '\n'.join(asm) + '\n'
+    program = ('/* Runs on the CCES ADSP-21489 simulator; results are saved from the Memory Browser. */\n'
+               '#define NOUT %d\nextern void probe(unsigned *out);\nunsigned out[NOUT];\nvolatile unsigned done;\n'
+               'int main(void) { probe(out); done = 0xD0E5; return 0; }\n' % n)
+    if plus:   # SHARC+ C symbols have no leading underscore: the assembly owns the output array
+        source = source.replace('.extern _out;', '.section/dm seg_dmda;\n.global _out;\n.var _out[%d];' % n)
+        source = source.replace('.global _probe;', '.global probe.;').replace('\n_probe:\n', '\nprobe.:\n')
+        source = source.replace('._probe.end:', '.probe..end:')
+        program = 'extern void probe(void);\nint main(void) { probe(); return 0; }\n'
+    open(os.path.join(outdir, variant + '.asm'), 'w').write(source)
+    open(os.path.join(outdir, variant + '.c'), 'w').write(program)
     json.dump(dict(n_words=n, cases=cs), open(os.path.join(outdir, variant + '.json'), 'w'))
     with open(os.path.join(outdir, variant + '_cases.txt'), 'w') as f:
         # kind cond n p k q d: q is the index of the jump in the body (-1: none), d the PEy offset (simd)
@@ -145,4 +165,4 @@ def main(outdir, variant='loops'):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:])
+    main(*sys.argv[1:])   # a third argument `--plus` builds for the ADSP-21571

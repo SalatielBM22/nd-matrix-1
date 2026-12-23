@@ -14,7 +14,10 @@
 //! `Ry`. The length is `Ry[5:0]` (`DATA12[5:0]`) and the `BFFWRP` value `Ry[6:0]`.
 //!
 //! Cases the manual leaves undefined (a length above 32, more bits than the FIFO holds or
-//! has room for) set `SV` and are modelled as ASSUMED: see each method.
+//! has room for) set `SV` and are modelled as ASSUMED: see each method. Unreached by the five
+//! images. Measured on the ADSP-21571 (`assumed_probe.py --group bitfifo`): an over-extract wraps
+//! `BFFWRP` modulo 128 and a deposit longer than 32 still advances it, which the model does not do
+//! (`docs/research/sharc-assumed-forms.md`, OQ37).
 use super::Core;
 
 /// Shifter opcode of `Rn = BITEXT Ry` (VERIFIED, `docs/research/sharc-bitfifo.md`).

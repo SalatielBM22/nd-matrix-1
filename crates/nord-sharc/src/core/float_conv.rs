@@ -1,6 +1,7 @@
 //! Conversions and exponent operations of the float ALU: `FLOAT`, `FIX`/`TRUNC`, `SCALB`, `RND`
 //! (programming reference rev 2.4, 11-3x). Same provenance as `float.rs`: FIX/TRUNC, FLOAT and RND
-//! VERIFIED by `float_measured.rs`, SCALB ASSUMED.
+//! VERIFIED by `float_measured.rs`, SCALB by
+//! `assumed_probe.py --group scalb` (ADSP-21571, 320 cases; unreached by the five images).
 use super::float::{overflow_value, repack, round_pack, unpack, Class, Mode, Out, Un};
 
 /// `Fn = FLOAT Rx BY scale`: the integer converted with the exponent shifted by `scale`. The
