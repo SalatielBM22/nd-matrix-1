@@ -28,4 +28,4 @@
 
   FM Unison stays opt-in because it plays copies of the placeholder FM voice. Method: PR 1158.
 - **Alternatives:** Keep the taper opt-in because the gain is thin (the owner can still choose this at review); flip FM Unison on its one segment (rejected: not a validated voice).
-- **Impact:** `render_opts.rs`, `render_opts_organ_click.rs` (`preload_default_organ_tables`), `nord-gui` `audio/standalone.rs`, `organ/b3_key_taper.rs`, organ-engine 3.4.2. With an OS update file, B3 programs change.
+- **Impact:** `render_opts.rs`, `render_opts_organ_click.rs` (`preload_default_organ_tables`), `nord-gui` `audio/standalone.rs` (`standalone_options`: there `--legacy-all` also switches the installed tables off), `organ/b3_key_taper.rs`, organ-engine 3.4.2. With an OS update file, B3 programs change.
