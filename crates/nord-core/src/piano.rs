@@ -2279,9 +2279,21 @@ mod tests {
             raw[rec_off + 12..rec_off + 14].copy_from_slice(&att.to_be_bytes());
             raw[rec_off + 14..rec_off + 18].copy_from_slice(&64u32.to_be_bytes());
             raw[rec_off + 18..rec_off + 20].copy_from_slice(&1u16.to_be_bytes());
+            // Record history: left `100, 101, 102, 103`, right the negatives.
+            for i in 0..4usize {
+                let y = 100 + i as i16;
+                raw[rec_off + 0x14 + i * 2..][..2].copy_from_slice(&y.to_be_bytes());
+                raw[rec_off + 0x1C + i * 2..][..2].copy_from_slice(&(-y).to_be_bytes());
+            }
         }
 
         let sound = Arc::new(NpnoSound::from_npno_bytes(&raw).expect("parse stereo npno"));
+        // What `--piano-stream-edges` reads on a real `.npno`, per channel.
+        let history = [100.0, 101.0, 102.0, 103.0].map(|y: f32| y / q31_kernel::Y_PER_UNIT);
+        assert_eq!(
+            sound.strokes[0].hw_history,
+            Some([history, history.map(|y| -y)])
+        );
         assert_eq!(sound.name, "White Grand");
         assert_eq!(sound.strokes.len(), 2);
         assert!(sound.strokes[0].pcm_right.is_some());

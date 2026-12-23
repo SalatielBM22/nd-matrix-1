@@ -16,7 +16,7 @@ Layers B and C with a Sample oscillator are audible in the LLE only through SY f
 Make the native core match the firmware on every factory program, with the LLE as oracle (epic `ns4-lle1`).
 
 ## Acceptance Criteria
-- [x] Native A/B/C path mapped and the differing points listed ([sample-layers-bc-lle-vs-core](../docs/research/sample-layers-bc-lle-vs-core.md)).
+- [x] Native A/B/C path mapped and the differing points listed ([sample-layers-bc-lle-vs-core](../../docs/research/sample-layers-bc-lle-vs-core.md)).
 - [x] Unit tests pin that B and C render bit-identical to A and follow `(v/127)^2` (`engine/tests_sample_layers.rs`).
 - [x] Measurement plan written with exact commands (note s4), OQ75 added.
 - [x] LLE side measured for the 41 `sample_bc` programs with the stand-in sample (ns4-syl1, D400); code-read rows retagged ASSUMED.
