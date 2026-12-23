@@ -1344,6 +1344,7 @@ impl FirmwareOptions {
         o.fx.pump_clock_law |= has("--pump-clock-law");
         o.fx.compressor_response |= has("--fx-compressor-response");
         o.fx.delay_line |= has("--fx-delay-line");
+        o.fx.delay_fb_space |= has("--fx-delay-fb-space");
         o.fx.delay_fb_unit_rate |= has("--fx-delay-fb-rate");
         o.fx.delay_analog_fw |= has("--fx-delay-analog");
         o.fx.delay_swing |= has("--fx-delay-swing");
@@ -2284,6 +2285,7 @@ impl FirmwareOptions {
         }
         for (on, name) in [
             (self.fx.delay_line, "fx-delay-line"),
+            (self.fx.delay_fb_space, "fx-delay-fb-space"),
             (self.fx.delay_fb_unit_rate, "fx-delay-fb-rate"),
             (self.fx.delay_analog_fw, "fx-delay-analog"),
             (self.fx.delay_ping_pong, "fx-delay-ping-pong"),
