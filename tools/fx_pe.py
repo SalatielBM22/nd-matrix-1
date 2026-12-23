@@ -144,13 +144,12 @@ def deposit(x: int, pos: int, length: int) -> int:
 
 
 def fpack(x: int) -> int:
-    """`FPACK`: IEEE single to the 16-bit short float (`shifter.rs::fpack`, census verified)."""
+    """`FPACK`: IEEE single to the 16-bit short float (`shifter_bits.rs::fpack`; ties up, D1232)."""
     sign = (x >> 31) << 15
     e, frac = (x >> 23) & 0xFF, x & 0x7FFFFF
 
     def rnd(value: int, drop: int) -> int:
-        kept, rest, half = value >> drop, value & ((1 << drop) - 1), 1 << (drop - 1)
-        return kept + (1 if rest > half or (rest == half and kept & 1) else 0)
+        return (value >> drop) + ((value >> (drop - 1)) & 1)
 
     if e > 135:
         return sign | 0x7FFF
